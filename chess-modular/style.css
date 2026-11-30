@@ -505,18 +505,6 @@ input:focus-visible {
   min-height: 140px;
 }
 
-/* היסטוריית המהלכים משתמשת בכל השטח הפנוי בטור השמאלי. */
-.players-sidebar .moves-card {
-  flex: 1 1 240px;
-  min-height: 240px;
-}
-
-.players-sidebar .moves {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-}
-
 .panel-heading {
   display: flex;
   align-items: center;
