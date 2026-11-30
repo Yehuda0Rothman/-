@@ -29,7 +29,7 @@
 
       <div id="status" class="status" aria-live="polite">בחר משחק חדש כדי להתחיל.</div>
 
-      <section class="stats" aria-label="נתוני חיפוש המחשב">
+      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
         <div class="stat">
           <span>עומק</span>
           <strong id="depth">—</strong>
@@ -44,7 +44,14 @@
         </div>
       </section>
 
-      <p class="side-note">במשחק נגד המחשב, בחר כלי ולאחר מכן משבצת יעד מסומנת.</p>
+      <section class="moves-card">
+        <div class="panel-heading">
+          <h2>מהלכים</h2>
+        </div>
+        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+      </section>
+
+      <p class="side-note">ההיסטוריה נשארת גלויה כאן לאורך המשחק.</p>
     </aside>
 
     <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
@@ -96,12 +103,7 @@
         </div>
       </section>
 
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
-        </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-      </section>
+
     </aside>
   </section>
 </main>
