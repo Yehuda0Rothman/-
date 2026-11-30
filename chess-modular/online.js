@@ -122,7 +122,9 @@ function leaveOnlineGame() {
   online.ready = false;
   online.color = null;
   onlineUi.info.hidden = true;
-  onlineUi.modeLabel.textContent = "אתה משחק בלבן · המחשב בשחור";
+  onlineUi.modeLabel.textContent = game.mode === "local"
+    ? "שני שחקנים · אותו מחשב"
+    : "אתה משחק בלבן · המחשב בשחור";
   const address = new URL(location.href);
   address.searchParams.delete("room");
   setAddress(address);
@@ -267,6 +269,7 @@ function startOnlineGame(action, room) {
   online.active = true;
   online.ready = false;
   online.color = null;
+  render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
   // The old address still works, but its rooms live on the newer server.
