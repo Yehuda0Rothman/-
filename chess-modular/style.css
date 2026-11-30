@@ -1,138 +1,316 @@
-/* =====================================================================
-   style.css — how the page looks
-   ===================================================================== */
+/* ================================================================
+   style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
+   הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
+   ================================================================ */
 
-/* Colors used throughout the page (CSS variables). */
 :root {
   color-scheme: dark;
-  --panel: #1b2635;
-  --panel-dark: #141e2b;
-  --line: #34465d;
-  --text: #edf3fb;
-  --muted: #aab9ca;
-  --gold: #e6bd72;
-  --light-square: #e9d6b4;
-  --dark-square: #8a674b;
+  --page: #211b17;
+  --surface: #2c241e;
+  --surface-raised: #3a2e25;
+  --line: #584333;
+  --text: #f6eddf;
+  --muted: #c2b29f;
+  --accent: #dab275;
+  --gold: #e9bc6b;
+  --board-light: #f0d9b5;
+  --board-dark: #b58863;
+  --danger: #ff8a80;
+
+  /* גודל הלוח מוגבל לפי גובה החלון ולפי המקום שנשאר בין שני הטורים. */
+  --side-min: 14rem;
+  --board-size: min(
+    calc(100dvh - 16px),
+    calc(100vw - var(--side-min) - var(--side-min) - 36px)
+  );
+
+  font-family: "Segoe UI", Arial, sans-serif;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
 body {
+  width: 100%;
+  height: 100%;
+  min-width: 320px;
   margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(circle at top, #243348 0, #111722 55%);
+}
+
+body {
+  overflow: hidden;
   color: var(--text);
-  font-family: Arial, "Noto Sans Hebrew", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 0%, #3a2b20 0%, transparent 48rem),
+    var(--page);
+  font-size: 1rem;
+  line-height: 1.45;
 }
 
-/* ---------- Page layout ---------- */
-
-main {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px;
+button,
+input {
+  font: inherit;
 }
 
-header {
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- מעטפת ופריסת שלושת האזורים ---------- */
+
+.app-shell {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "players play controls";
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  direction: ltr;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: linear-gradient(160deg, #33281f, var(--surface) 55%);
+  box-shadow: 0 12px 34px #0005;
+  direction: rtl;
+  scrollbar-color: #70543b #241c17;
+  scrollbar-width: thin;
+}
+
+.players-sidebar {
+  grid-area: players;
+}
+
+.controls-sidebar {
+  grid-area: controls;
+}
+
+.app-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-h1 {
+.brand-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.app-header h1 {
   margin: 0;
-  font-size: clamp(25px, 4vw, 38px);
-  color: var(--gold);
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
 }
 
-.subtitle {
-  margin-top: 6px;
+.app-header p {
+  margin: 4px 0 0;
   color: var(--muted);
+  font-size: 0.84rem;
 }
 
-/* Two columns: board on one side, info panel on the other. */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 640px) minmax(240px, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.panel {
-  padding: 16px;
-  background: var(--panel);
+.mode-card,
+.status,
+.control-card,
+.moves-card {
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 18px 50px #0004;
+  border-radius: 7px;
+  background: rgba(18, 14, 11, 0.38);
 }
 
-/* ---------- The board: an 8x8 CSS grid ---------- */
+.panel-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.mode-label {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.status {
+  min-height: 64px;
+  color: var(--text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.side-note {
+  margin: auto 0 0;
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* ---------- נתוני חיפוש ---------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.stat {
+  min-width: 0;
+  padding: 9px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #211a15;
+  text-align: center;
+}
+
+.stat span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.stat strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: clamp(0.9rem, 1.4vw, 1.15rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- הלוח המרכזי ---------- */
+
+.play-area {
+  grid-area: play;
+  align-self: center;
+  justify-self: center;
+  width: var(--board-size);
+  height: var(--board-size);
+  min-width: 0;
+  min-height: 0;
+}
+
+.board-frame {
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  border: 1px solid #a27a51;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #8c6340 0%, #513621 45%, #745032 100%);
+  box-shadow:
+    inset 0 0 0 1px #2b1c12,
+    0 12px 36px #0007;
+}
 
 #board {
-  width: 100%;
-  aspect-ratio: 1;                       /* always square */
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-  direction: ltr;                        /* file "a" on the left even in a Hebrew page */
-  border: 5px solid #443629;
-  border-radius: 9px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  box-shadow: 0 12px 30px #0005;
+  border: 1px solid #382519;
+  direction: ltr;
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .square {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   padding: 0;
   border: 0;
-  cursor: pointer;
+  border-radius: 0;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.square.light { background: var(--light-square); }
-.square.dark  { background: var(--dark-square); }
+.square.light {
+  background: var(--board-light);
+}
 
-/* Highlights */
+.square.dark {
+  background: var(--board-dark);
+}
+
+.square:hover {
+  filter: brightness(1.06);
+}
+
+.square:focus-visible {
+  z-index: 4;
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+
 .square.selected {
-  box-shadow: inset 0 0 0 5px #f2c14e;
+  box-shadow: inset 0 0 0 5px #e6b84f;
 }
 
 .square.last-move {
   background-image: linear-gradient(#f5d35d66, #f5d35d66);
 }
 
-/* A dot on empty squares the selected piece can move to. */
 .square.legal-target::after {
-  content: "";
   position: absolute;
   width: 23%;
   height: 23%;
   border-radius: 50%;
   background: #263a4c70;
+  content: "";
 }
 
-/* A ring on enemy pieces the selected piece can capture. */
 .square.capture-target::after {
-  content: "";
   position: absolute;
   inset: 4px;
   border: 5px solid #d84f4f9c;
   border-radius: 50%;
+  content: "";
 }
-
-/* ---------- Pieces and coordinates ---------- */
 
 .piece {
   z-index: 1;
-  font-size: clamp(25px, 6.3vw, 65px);
+  font-size: clamp(24px, calc(var(--board-size) / 10), 92px);
   line-height: 1;
   user-select: none;
 }
@@ -150,39 +328,74 @@ h1 {
 .coordinate {
   position: absolute;
   z-index: 2;
-  font-size: clamp(9px, 1.4vw, 13px);
-  font-weight: bold;
+  font-size: clamp(9px, calc(var(--board-size) / 75), 14px);
+  font-weight: 700;
   pointer-events: none;
 }
 
-.file-coordinate { right: 4px; bottom: 2px; }
-.rank-coordinate { left: 4px; top: 2px; }
-.light .coordinate { color: #795b40; }
-.dark .coordinate  { color: #f3dfc4; }
+.file-coordinate {
+  right: 4px;
+  bottom: 2px;
+}
 
-/* ---------- Buttons and inputs ---------- */
+.rank-coordinate {
+  left: 4px;
+  top: 2px;
+}
+
+.square.light .coordinate {
+  color: #795b40;
+}
+
+.square.dark .coordinate {
+  color: #f3dfc4;
+}
+
+/* ---------- כפתורים, שדות וקבוצות פעולות ---------- */
+
+h2 {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 1.02rem;
+}
 
 .controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
+}
+
+.main-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 button.action {
-  padding: 10px 13px;
-  background: #29394c;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #70543b;
+  border-radius: 5px;
+  background: var(--surface-raised);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-weight: bold;
-  cursor: pointer;
+  font-weight: 700;
+  transition: border-color 120ms ease, filter 120ms ease;
+}
+
+button.action:hover:not(:disabled) {
+  border-color: var(--accent);
+  filter: brightness(1.1);
+}
+
+button.action:active:not(:disabled) {
+  transform: none;
+  filter: brightness(1.04);
 }
 
 button.action.primary {
-  background: var(--gold);
-  color: #20202a;
-  border-color: var(--gold);
+  border-color: var(--accent);
+  background: linear-gradient(145deg, #e4c18a, #c99a5e);
+  color: #2a1d13;
 }
 
 button.action:disabled {
@@ -191,25 +404,19 @@ button.action:disabled {
 }
 
 input {
-  width: 115px;
-  padding: 9px;
-  background: #121b27;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #70543b;
+  border-radius: 5px;
+  background: #19130f;
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 16px;
+  font-size: 0.95rem;
 }
 
-/* ---------- Side panel ---------- */
-
-.status {
-  min-height: 45px;
-  margin-bottom: 14px;
-  padding: 12px;
-  background: var(--panel-dark);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  line-height: 1.5;
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .setting {
@@ -217,50 +424,89 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 14px 0;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 12px 0;
+.setting label {
+  color: var(--muted);
+  font-size: 0.87rem;
 }
 
-.stat {
-  padding: 9px;
-  background: var(--panel-dark);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.setting input {
+  flex: 0 0 74px;
+  width: 74px;
   text-align: center;
 }
 
-.stat span {
-  color: var(--muted);
-  font-size: 12px;
+.online-tools .controls {
+  display: grid;
+  grid-template-columns: auto minmax(70px, 1fr) auto;
+  align-items: center;
 }
 
-.stat strong {
-  display: block;
-  margin-top: 4px;
-  color: var(--gold);
-  font-size: 18px;
+.online-tools input {
+  width: 100%;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.online-info {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #211a15;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.online-info .invite-controls {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.online-info input {
+  direction: ltr;
+  text-align: left;
+  text-transform: none;
+  font-size: 0.78rem;
+}
+
+.moves-card {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  min-height: 140px;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-heading h2 {
+  margin: 0;
 }
 
 .moves {
-  max-height: 240px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 7px;
   overflow: auto;
-  padding: 8px;
-  background: var(--panel-dark);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 5px;
+  background: #19130f;
+  scrollbar-color: #70543b #241c17;
+  scrollbar-width: thin;
 }
 
 .move-row {
   display: grid;
-  grid-template-columns: 35px 1fr 1fr;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px;
   padding: 6px 4px;
-  border-bottom: 1px solid #293849;
+  border-bottom: 1px solid #392c22;
   direction: ltr;
   text-align: left;
   font-variant-numeric: tabular-nums;
@@ -270,52 +516,102 @@ input {
   color: var(--muted);
 }
 
-details {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  line-height: 1.65;
+/* ---------- חלונות בינוניים: הלוח נשאר גדול והמידע עובר לטור אחד ---------- */
+
+@media (max-width: 1200px), (max-aspect-ratio: 3 / 2) {
+  :root {
+    --side-min: 16rem;
+    --board-size: min(
+      calc(100dvh - 16px),
+      calc(100vw - var(--side-min) - 28px)
+    );
+  }
+
+  .game-layout {
+    grid-template-columns: var(--board-size) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      "play players"
+      "play controls";
+    gap: 10px;
+  }
+
+  .side-panel {
+    padding: 10px;
+    gap: 9px;
+  }
+
+  .players-sidebar,
+  .controls-sidebar {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .play-area {
+    align-self: center;
+  }
+
+  .moves-card {
+    min-height: 0;
+  }
 }
 
-summary {
-  color: var(--gold);
-  font-weight: bold;
-  cursor: pointer;
-}
-
-/* ---------- Online play ---------- */
-
-.online-tools input {
-  max-width: 130px;
-}
-
-.online-info {
-  margin-top: 10px;
-  padding: 10px;
-  background: var(--panel-dark);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  line-height: 1.5;
-}
-
-.online-info[hidden] {
-  display: none;
-}
-
-.online-info input {
-  width: min(100%, 340px);
-  max-width: none;
-  direction: ltr;
-  text-align: left;
-}
-
-/* ---------- Small screens: one column ---------- */
+/* ---------- טלפון: לוח תחילה, ואז פעולות ומידע ---------- */
 
 @media (max-width: 800px) {
-  main { padding: 12px; }
-  header { flex-direction: column; align-items: flex-start; }
-  .layout { grid-template-columns: 1fr; }
-  .panel { padding: 12px; }
-  .piece { font-size: clamp(25px, 9vw, 58px); }
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+
+  body {
+    overflow: auto;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    padding: 8px;
+    overflow: visible;
+  }
+
+  .game-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    height: auto;
+  }
+
+  .play-area {
+    order: 1;
+    width: min(calc(100vw - 16px), calc(100dvh - 16px));
+    height: auto;
+    aspect-ratio: 1;
+    flex: 0 0 auto;
+  }
+
+  .players-sidebar {
+    order: 2;
+  }
+
+  .controls-sidebar {
+    order: 3;
+  }
+
+  .side-panel {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .moves-card {
+    min-height: 180px;
+  }
+
+  .side-note {
+    margin-top: 0;
+  }
 }
