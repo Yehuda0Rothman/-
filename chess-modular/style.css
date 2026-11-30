@@ -77,7 +77,7 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "players play controls";
+  grid-template-areas: "actions play info";
   align-items: stretch;
   gap: 12px;
   width: 100%;
@@ -106,12 +106,12 @@ button {
   scrollbar-width: thin;
 }
 
-.players-sidebar {
-  grid-area: players;
+.actions-sidebar {
+  grid-area: actions;
 }
 
-.controls-sidebar {
-  grid-area: controls;
+.info-sidebar {
+  grid-area: info;
 }
 
 .app-header {
@@ -148,12 +148,6 @@ button {
 .mode-card,
 .status,
 .control-card,
-/* טור ימין מוקדש למהלכים; הרשימה ממלאת את כל הגובה הפנוי. */
-.controls-sidebar .moves-card {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
 .moves-card {
   padding: 12px;
   border: 1px solid var(--line);
@@ -511,6 +505,12 @@ input:focus-visible {
   min-height: 140px;
 }
 
+/* טור המידע: היסטוריית המהלכים ממלאת את כל הגובה שנותר. */
+.info-sidebar .moves-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .panel-heading {
   display: flex;
   align-items: center;
@@ -564,8 +564,8 @@ input:focus-visible {
     grid-template-columns: var(--board-size) minmax(0, 1fr);
     grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
     grid-template-areas:
-      "play players"
-      "play controls";
+      "play info"
+      "play actions";
     gap: 10px;
   }
 
@@ -574,8 +574,8 @@ input:focus-visible {
     gap: 9px;
   }
 
-  .players-sidebar,
-  .controls-sidebar {
+  .actions-sidebar,
+  .info-sidebar {
     height: 100%;
     min-height: 0;
   }
@@ -625,11 +625,11 @@ input:focus-visible {
     flex: 0 0 auto;
   }
 
-  .players-sidebar {
+  .actions-sidebar {
     order: 2;
   }
 
-  .controls-sidebar {
+  .info-sidebar {
     order: 3;
   }
 
