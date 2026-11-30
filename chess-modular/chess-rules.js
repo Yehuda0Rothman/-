@@ -467,6 +467,23 @@ function addCastlingMoves(position, row, col, moves) {
 //   מלך → צעדי מלך רגילים + בדיקת הצרחה.
 // משבצות ריקות או כלים של היריב — מדלגים עליהם (continue).
 // כל הפונקציות מוסיפות לאותה רשימה moves, ובסוף מחזירים אותה.
+function addPiecePseudoMoves(position, row, col, moves) {
+  const piece = position.board[row][col];
+  if (!piece || colorOf(piece) !== position.turn) return;
+
+  switch (typeOf(piece)) {
+    case "P": addPawnMoves(position, row, col, moves); break;
+    case "N": addStepMoves(position, row, col, KNIGHT_JUMPS, moves); break;
+    case "B": addSlidingMoves(position, row, col, BISHOP_DIRECTIONS, moves); break;
+    case "R": addSlidingMoves(position, row, col, ROOK_DIRECTIONS, moves); break;
+    case "Q": addSlidingMoves(position, row, col, QUEEN_DIRECTIONS, moves); break;
+    case "K":
+      addStepMoves(position, row, col, KING_STEPS, moves);
+      addCastlingMoves(position, row, col, moves);
+      break;
+  }
+}
+
 function generatePseudoMoves(position, fromSquare = null) {
   const moves = [];
   const firstRow = fromSquare ? fromSquare.row : 0;
@@ -476,20 +493,7 @@ function generatePseudoMoves(position, fromSquare = null) {
 
   for (let row = firstRow; row < lastRow; row++) {
     for (let col = firstCol; col < lastCol; col++) {
-      const piece = position.board[row][col];
-      if (!piece || colorOf(piece) !== position.turn) continue;
-
-      switch (typeOf(piece)) {
-        case "P": addPawnMoves(position, row, col, moves); break;
-        case "N": addStepMoves(position, row, col, KNIGHT_JUMPS, moves); break;
-        case "B": addSlidingMoves(position, row, col, BISHOP_DIRECTIONS, moves); break;
-        case "R": addSlidingMoves(position, row, col, ROOK_DIRECTIONS, moves); break;
-        case "Q": addSlidingMoves(position, row, col, QUEEN_DIRECTIONS, moves); break;
-        case "K":
-          addStepMoves(position, row, col, KING_STEPS, moves);
-          addCastlingMoves(position, row, col, moves);
-          break;
-      }
+      addPiecePseudoMoves(position, row, col, moves);
     }
   }
   return moves;
@@ -521,22 +525,30 @@ function isCapture(position, move) {
 // מלך שמנסה לזוז למשבצת מותקפת, וחובה לצאת משח.
 // בדיקה מהירה האם קיים לפחות מהלך חוקי אחד, בלי לבנות רשימה מלאה.
 function hasLegalMove(position) {
-  const moves = generatePseudoMoves(position);
-  for (const move of moves) {
-    if (!isInCheck(makeMove(position, move), position.turn)) return true;
+  // בודקים כלי אחד בכל פעם, ועוצרים ברגע שמוצאים מהלך חוקי.
+  // כך לא יוצרים מראש רשימת מהלכים של כל הכלים בעמדה.
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const moves = [];
+      addPiecePseudoMoves(position, row, col, moves);
+
+      for (const move of moves) {
+        if (!isInCheck(makeMove(position, move), position.turn)) return true;
+      }
+    }
   }
   return false;
 }
 
 function generateLegalMoves(position, capturesOnly = false, fromSquare = null) {
-  let moves = generatePseudoMoves(position, fromSquare);
-  if (capturesOnly) {
-    moves = moves.filter(move => isCapture(position, move) || move.promotion);
-  }
+  const pseudoMoves = generatePseudoMoves(position, fromSquare);
 
-  // שומרים את העמדה שכבר יצרנו לבדיקת החוקיות, כדי שהחיפוש לא יעתיק את הלוח שוב.
+  // בודקים ומסננים באותה לולאה, בלי ליצור רשימת ביניים להכאות.
   const legalMoves = [];
-  for (const move of moves) {
+  for (const move of pseudoMoves) {
+    if (capturesOnly && !isCapture(position, move) && !move.promotion) continue;
+
+    // שומרים את העמדה שכבר יצרנו לבדיקת החוקיות, כדי שהחיפוש לא יעתיק שוב את הלוח.
     const nextPosition = makeMove(position, move);
     if (isInCheck(nextPosition, position.turn)) continue;
     move.nextPosition = nextPosition;
