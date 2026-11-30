@@ -109,6 +109,7 @@ function lastMove() {
 function renderBoard() {
   ui.board.replaceChildren();
   const last = lastMove();
+  const targetSquares = new Set(game.targets.map(move => move.toRow * 8 + move.toCol));
 
   for (let screenRow = 0; screenRow < 8; screenRow++) {
     for (let screenCol = 0; screenCol < 8; screenCol++) {
@@ -131,7 +132,7 @@ function renderBoard() {
       if (last && ((last.fromRow === row && last.fromCol === col) || (last.toRow === row && last.toCol === col))) {
         square.classList.add("last-move");
       }
-      if (game.targets.some(move => move.toRow === row && move.toCol === col)) {
+      if (targetSquares.has(row * 8 + col)) {
         square.classList.add(piece ? "capture-target" : "legal-target");
       }
 
@@ -167,7 +168,12 @@ function addCoordinate(square, className, text) {
 //   • game.moveList[i + 1] || "" — ייתכן שהשחור עוד לא שיחק, ואז
 //     התא ריק.
 // בסוף גוללים את הרשימה לתחתית, כדי שהמהלך האחרון תמיד ייראה.
+let renderedMoveListKey = null;
+
 function renderMoveList() {
+  const moveListKey = game.moveList.join("|");
+  if (moveListKey === renderedMoveListKey) return;
+  renderedMoveListKey = moveListKey;
   ui.moves.replaceChildren();
   for (let i = 0; i < game.moveList.length; i += 2) {
     const row = document.createElement("div");
@@ -259,7 +265,7 @@ function playMove(move) {
 function afterMove() {
   checkGameEnd();
   render();
-  if (game.started && !game.finished && !online.active && game.position.turn === "b") {
+  if (!game.finished && !online.active && game.position.turn === "b") {
     setTimeout(computerMove, 50);
   }
 }
@@ -314,8 +320,7 @@ function onBoardClick(event) {
   const piece = game.position.board[row][col];
   if (piece && colorOf(piece) === myColor()) {
     game.selected = { row, col };
-    game.targets = generateLegalMoves(game.position)
-      .filter(move => move.fromRow === row && move.fromCol === col);
+    game.targets = generateLegalMoves(game.position, false, { row, col });
   } else {
     clearSelection();
   }
@@ -416,7 +421,7 @@ function endGame(message) {
 function checkGameEnd() {
   const position = game.position;
 
-  if (generateLegalMoves(position).length === 0) {
+  if (!hasLegalMove(position)) {
     if (isInCheck(position)) endGame("מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח."));
     else endGame("פט — תיקו.");
     return;
