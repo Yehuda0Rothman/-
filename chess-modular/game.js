@@ -52,7 +52,11 @@ const ui = {
   newGame: document.getElementById("newGame"),
   undo: document.getElementById("undo"),
   flip: document.getElementById("flip"),
-  resign: document.getElementById("resign")
+  resign: document.getElementById("resign"),
+  gameMode: document.getElementById("gameMode"),
+  modeLabel: document.getElementById("modeLabel"),
+  searchStats: document.getElementById("searchStats"),
+  searchSettings: document.getElementById("searchSettings")
 };
 
 // Everything about the current game.
@@ -68,7 +72,8 @@ const game = {
   flipped: false,  // draw the board from black's side?
   thinking: false, // is the computer searching right now?
   finished: false,
-  started: false // the board is idle until the player presses "New Game"
+  started: false, // the board is idle until the player presses "New Game"
+  mode: "computer" // "computer" or "local" — the selected type of local game
 };
 
 // Online-play state. Filled in by online.js; when active, the opponent
@@ -204,20 +209,40 @@ function render() {
   renderBoard();
   renderMoveList();
   ui.undo.disabled = online.active || game.thinking || game.moveList.length === 0;
+  ui.undo.textContent = game.mode === "local" ? "בטל מהלך" : "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
+  ui.gameMode.disabled = online.active;
+  ui.searchStats.hidden = game.mode === "local" && !online.active;
+  ui.searchSettings.hidden = game.mode === "local" && !online.active;
 
   // Keep the idle message until the player explicitly starts a game.
   if (!game.started) {
+    const localMode = ui.gameMode.value === "local";
+    ui.modeLabel.textContent = localMode ? "שני שחקנים · אותו מחשב" : "אתה משחק בלבן · המחשב בשחור";
+    ui.searchStats.hidden = localMode;
+    ui.searchSettings.hidden = localMode;
     setStatus('לחץ על "משחק חדש" כדי להתחיל.');
     return;
   }
-  if (game.finished || game.thinking) return;
   if (online.active) {
+    ui.modeLabel.textContent = online.color === "w"
+      ? "אתה בלבן · היריב בשחור"
+      : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
+    if (game.finished || game.thinking) return;
     if (!online.ready) setStatus("ממתין לחיבור השחקן השני…");
-    else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב חושב…");
-  } else {
-    setStatus(game.position.turn === "w" ? "תורך — הלבן משחק." : "תור המחשב.");
+    else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+    return;
   }
+  if (game.mode === "local") {
+    ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
+    if (game.finished || game.thinking) return;
+    setStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
+    return;
+  }
+
+  ui.modeLabel.textContent = "אתה משחק בלבן · המחשב בשחור";
+  if (game.finished || game.thinking) return;
+  setStatus(game.position.turn === "w" ? "תורך — הלבן משחק." : "תור המחשב.");
 }
 
 // הסבר: כותבת הודעה בשורת הסטטוס שמעל/מתחת ללוח.
@@ -265,7 +290,7 @@ function playMove(move) {
 function afterMove() {
   checkGameEnd();
   render();
-  if (!game.finished && !online.active && game.position.turn === "b") {
+  if (!game.finished && !online.active && game.mode === "computer" && game.position.turn === "b") {
     setTimeout(computerMove, 50);
   }
 }
@@ -273,7 +298,8 @@ function afterMove() {
 // הסבר: באיזה צבע אני משחק? במשחק מקוון — הצבע שהשרת נתן לי.
 // מול המחשב — תמיד לבן.
 function myColor() {
-  return online.active ? online.color : "w";
+  if (online.active) return online.color;
+  return game.mode === "local" ? game.position.turn : "w";
 }
 
 // הסבר: האם מותר לשחקן ללחוץ ולזוז עכשיו? בודקים את כל הסיבות שלא:
@@ -345,7 +371,7 @@ function getSearchDepth() {
 //   5. מריצים את findBestMove, מציגים סטטיסטיקות (עומק, עמדות, זמן),
 //      משחקים את המהלך, וקוראים ל-afterMove.
 function computerMove() {
-  if (game.finished || online.active || game.position.turn !== "b") return;
+  if (game.finished || online.active || game.mode !== "computer" || game.position.turn !== "b") return;
   game.thinking = true;
   setStatus("המחשב חושב…");
   render();
@@ -354,7 +380,7 @@ function computerMove() {
   // setTimeout gives the browser a moment to show "thinking" first.
   setTimeout(() => {
     // The player may have started a new game in the meantime.
-    if (!game.thinking || game.position.turn !== "b") return;
+    if (!game.thinking || online.active || game.mode !== "computer" || game.position.turn !== "b") return;
 
     const result = findBestMove(game.position, getSearchDepth());
     game.thinking = false;
@@ -453,6 +479,7 @@ function checkGameEnd() {
 // רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
 function newGame() {
   if (online.active) leaveOnlineGame();
+  game.mode = ui.gameMode.value === "local" ? "local" : "computer";
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
@@ -461,7 +488,7 @@ function newGame() {
   game.started = true;
   clearSelection();
   clearStats();
-  setStatus("משחק חדש — אתה בלבן.");
+  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל." : "משחק חדש — אתה בלבן.");
   render();
 }
 
@@ -474,7 +501,8 @@ function newGame() {
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
   if (online.active || game.thinking || game.moveList.length === 0) return;
-  const count = Math.min(2, game.moveList.length);
+  const movesToUndo = game.mode === "local" ? 1 : 2;
+  const count = Math.min(movesToUndo, game.moveList.length);
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
@@ -493,7 +521,13 @@ function resign() {
     resignOnlineGame();
     return;
   }
-  endGame("נכנעת — המחשב ניצח.");
+  if (game.mode === "local") {
+    const resigned = game.position.turn === "w" ? "הלבן" : "השחור";
+    const winner = game.position.turn === "w" ? "השחור" : "הלבן";
+    endGame(resigned + " נכנע — " + winner + " ניצח.");
+  } else {
+    endGame("נכנעת — המחשב ניצח.");
+  }
   render();
 }
 
@@ -507,6 +541,13 @@ ui.newGame.addEventListener("click", newGame);
 ui.undo.addEventListener("click", undoTurn);
 ui.resign.addEventListener("click", resign);
 ui.searchDepth.addEventListener("change", getSearchDepth);
+ui.gameMode.addEventListener("change", () => {
+  if (!game.started) {
+    render();
+  } else {
+    setStatus("המצב החדש ייכנס לתוקף במשחק הבא.");
+  }
+});
 ui.flip.addEventListener("click", () => {
   game.flipped = !game.flipped;
   renderBoard();
