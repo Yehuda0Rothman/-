@@ -169,7 +169,13 @@ function onRoomEntered(message) {
 //      יש הבדל — השרת צודק, טוענים את המצב שלו.
 //   5. afterMove — בודק סוף משחק ומצייר.
 function onOpponentMove(message) {
-  const move = generateLegalMoves(game.position).find(m => moveToUci(m) === message.uci);
+  const requested = typeof message.uci === "string" && message.uci.length >= 4
+    ? uciToMove(message.uci)
+    : null;
+  const move = requested && generateLegalMoves(game.position, false, {
+    row: requested.fromRow,
+    col: requested.fromCol
+  }).find(m => moveToUci(m) === message.uci);
   if (!move) {
     applyServerState(message);
     setStatus("סנכרנתי מחדש את מצב הלוח.");
@@ -241,8 +247,7 @@ function onServerMessage(event) {
 
 /** action is "create" (new room) or "join" (existing room code). */
 // הסבר: מתחילה משחק מקוון — יצירת חדר חדש או הצטרפות לחדר קיים.
-//   1. אם כבר היינו במשחק מקוון — יוצאים ממנו. מתחילים משחק חדש
-//      (כל חדר מתחיל מעמדת הפתיחה) ומסמנים שאנחנו במצב מקוון.
+//   1. newGame() עוזרת לצאת מחדר פעיל אם יש כזה, ומתחילה מעמדת הפתיחה.
 //   2. בוחרים לאיזה שרת להתחבר: בדרך כלל לאותו שרת שממנו נטען הדף.
 //      (יש מקרה מיוחד: כתובת ישנה שהחדרים שלה עברו לשרת חדש.)
 //   3. בוחרים פרוטוקול: אם הדף מאובטח (https) — חייבים חיבור מאובטח
@@ -258,8 +263,7 @@ function onServerMessage(event) {
 //        איזה חיבור זה היה (זה נקרא closure).
 //      • error — שגיאת חיבור: מציגים הודעה.
 function startOnlineGame(action, room) {
-  if (online.active) leaveOnlineGame();
-  newGame(); // every room starts from the opening position
+  newGame(); // also leaves an existing online room before resetting
   online.active = true;
   online.ready = false;
   online.color = null;
