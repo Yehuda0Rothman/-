@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="#2c241e" stroke="#dab275" stroke-width="2"/>
-  <!-- Horse head in profile, facing left, on the base of a chess piece. -->
-  <path fill="#dab275" d="M30 7l6 10c8 2 14 9 15 19l1 8c0 4-3 7-7 7h-4c0-7-5-13-12-15-5-1-9 1-12 5l-4 10h-5l2-10c1-6 5-11 10-15l-5 1c-5 1-8-2-8-6 0-4 4-7 9-7h7L30 7z"/>
-  <path d="M35 17l5 5m-8 13c4 1 7 4 8 7" fill="none" stroke="#8b633f" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="24" cy="23" r="1.6" fill="#2c241e"/>
-  <path d="M11 52h42l2 5H9z" fill="#dab275"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="פרש שחמט">
+  <text x="50%" y="52%" text-anchor="middle" dominant-baseline="central"
+        font-family="Segoe UI Symbol, Noto Sans Symbols 2, DejaVu Sans, serif"
+        font-size="56" fill="#dab275">♞</text>
 </svg>
