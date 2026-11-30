@@ -107,18 +107,14 @@ function evaluate(position) {
 
 // ---------------------------------------------------------------------
 // 4. Move ordering
-// Try first the move whose resulting position has the best static evaluation.
+// Try first the move with the largest static evaluation improvement.
 //
-// הסבר: סידור מהלכים לפי הערכת העמדה שתתקבל אחרי המהלך.
-// לכל מהלך:
-//   1. יוצרים את העמדה החדשה שמתקבלת אחרי ביצועו.
-//   2. evaluate() מחזירה ציון מנקודת המבט של מי שתורו בעמדה החדשה —
-//      כלומר, היריב. לכן הופכים את הסימן כדי לקבל ציון עבור השחקן
-//      שבחר את המהלך.
-//   3. מסדרים מהציון הגבוה לנמוך.
-// כך Alpha-Beta מתחיל בענף שנראה הטוב ביותר לפי הערכת העמדה הנוכחית,
-// ורק אחר כך עובר לשאר המהלכים. החיפוש המלא עדיין קובע את התוצאה;
-// ההערכה הזאת קובעת את סדר הבדיקה בלבד.
+// הסבר: סידור מהלכים לפי השינוי בציון שמביא כל מהלך.
+// מחשבים רק את השינוי: הכלי עוזב משבצת, מגיע ליעד, ואם הייתה הכאה
+// מפחיתים את ערך הכלי שנאכל. בהצרחה מזיזים גם את הצריח.
+// הציון של העמדה המקורית זהה לכל המהלכים, ולכן אין צורך לחשב אותו.
+// כך הסידור אינו מעתיק לוח ואינו סורק 64 משבצות עבור כל מהלך.
+// הסידור משפיע על סדר הבדיקה בלבד; החיפוש המלא קובע את התוצאה.
 // ---------------------------------------------------------------------
 
 // הסבר: ציון הסידור של מהלך הוא הערכת העמדה מיד לאחר ביצועו,
@@ -126,7 +122,37 @@ function evaluate(position) {
 // evaluate() מסתכלת מנקודת המבט של הצד שתורו בעמדה החדשה (היריב),
 // ולכן מכפילים במינוס 1 כדי להפוך לנקודת המבט שלנו.
 function moveOrderScore(position, move) {
-  return -evaluate(makeMove(position, move));
+  const board = position.board;
+  const { fromRow, fromCol, toRow, toCol, promotion } = move;
+  const piece = board[fromRow][fromCol];
+  const type = typeOf(piece);
+  let delta = -pieceScore(piece, fromRow, fromCol);
+
+  const captured = board[toRow][toCol];
+  if (captured) {
+    delta -= pieceScore(captured, toRow, toCol);
+  } else if (type === "P" && fromCol !== toCol) {
+    // הכאה דרך הילוכו: הרגלי שנאכל נמצא לצד משבצת הנחיתה.
+    const enPassantPawn = board[fromRow][toCol];
+    if (enPassantPawn) delta -= pieceScore(enPassantPawn, fromRow, toCol);
+  }
+
+  const movedPiece = promotion
+    ? (position.turn === "w" ? promotion : promotion.toLowerCase())
+    : piece;
+  delta += pieceScore(movedPiece, toRow, toCol);
+
+  if (type === "K" && Math.abs(toCol - fromCol) === 2) {
+    const rookFromCol = toCol === 6 ? 7 : 0;
+    const rookToCol = toCol === 6 ? 5 : 3;
+    const rook = board[fromRow][rookFromCol];
+    if (rook) {
+      delta -= pieceScore(rook, fromRow, rookFromCol);
+      delta += pieceScore(rook, fromRow, rookToCol);
+    }
+  }
+
+  return position.turn === "w" ? delta : -delta;
 }
 
 // הסבר: ממיינת את רשימת המהלכים מהציון הגבוה לנמוך:
@@ -194,7 +220,7 @@ function quiescence(position, alpha, beta, ply, search) {
 
   for (const move of moves) {
     const score = -quiescence(
-      makeMove(position, move), -beta, -alpha, ply + 1, search
+      move.nextPosition, -beta, -alpha, ply + 1, search
     );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
@@ -250,7 +276,7 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
 
   let bestScore = -Infinity;
   for (const move of orderMoves(position, moves)) {
-    const score = -alphaBeta(makeMove(position, move), depth - 1, -beta, -alpha, ply + 1, search);
+    const score = -alphaBeta(move.nextPosition, depth - 1, -beta, -alpha, ply + 1, search);
     if (score > bestScore) bestScore = score;
     if (score > alpha) alpha = score;
     if (alpha >= beta) break; // beta cut-off
@@ -271,7 +297,7 @@ function searchRoot(position, rootMoves, depth, search) {
   let bestMove = rootMoves[0];
 
   for (const move of rootMoves) {
-    const score = -alphaBeta(makeMove(position, move), depth - 1, -Infinity, -alpha, 1, search);
+    const score = -alphaBeta(move.nextPosition, depth - 1, -Infinity, -alpha, 1, search);
 
     if (score > alpha) {
       alpha = score;
@@ -297,9 +323,8 @@ function searchRoot(position, rootMoves, depth, search) {
 // הרבה יותר זמן חישוב.
 //
 // "אבל זה בזבוז — אנחנו מחפשים שוב ושוב!" — לא ממש. כל עומק לוקח
-// בערך פי כמה מהקודם, אז העמקים הקודמים הם רק חלק קטן מהזמן.
-// ובונוס: המהלך הטוב ביותר מהעומק הקודם נבדק ראשון בעומק הבא, וזה
-// משפר מאוד את הגיזום של אלפא-בטא.
+// בדרך כלל הרבה יותר מהקודם, ולכן העמקים הקודמים הם חלק קטן יחסית
+// מהחיפוש הכולל. סדר המהלכים בכל עומק נקבע לפי השינוי בהערכת העמדה.
 //
 // עוד פרטים:
 //   • אם אין מהלכים חוקיים בכלל — מחזירים move: null.
@@ -322,8 +347,6 @@ function findBestMove(position, maxDepth) {
     const result = searchRoot(position, rootMoves, depth, search);
     bestMove = result.move;
     completedDepth = depth;
-
-    // סדר המהלכים נשאר לפי הערכת העמדה שמתקבלת אחרי כל מהלך.
 
     // אם נמצא מט כפוי, אין צורך להמשיך לחפש.
     if (Math.abs(result.score) > MATE_SCORE - 1000) break;
