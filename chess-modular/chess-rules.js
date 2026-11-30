@@ -148,30 +148,31 @@ function parseSquare(name) {
 //   2. את חלק הכלים מפרקים לפי "/" לשמונה שורות. בכל שורה עוברים
 //      תו אחרי תו: אם זו ספרה (נניח 3) — מוסיפים 3 משבצות ריקות;
 //      אם זו אות — מוסיפים את הכלי עצמו.
-//   3. בודקים שיצא לוח תקין של 8 על 8, אחרת זורקים שגיאה.
+//   3. מזהים תוך כדי הבנייה את מיקום שני המלכים ושומרים אותו בעמדה.
 //   4. ממלאים את שאר השדות: תור, זכויות הצרחה (האם האות מופיעה
 //      בטקסט), משבצת הכאה דרך הילוכו, ומוני המהלכים.
 // שימו לב: אם לא מעבירים FEN בכלל, מקבלים את עמדת הפתיחה.
 function parseFEN(fen = START_FEN) {
   const [placement, turn, castling, enPassant, halfmove, fullmove] = fen.trim().split(/\s+/);
 
-  const board = placement.split("/").map(rankText => {
+  const kingSquares = {};
+  const board = placement.split("/").map((rankText, rowIndex) => {
     const row = [];
     for (const char of rankText) {
       if (char >= "1" && char <= "8") {
         for (let i = 0; i < Number(char); i++) row.push(null);
       } else {
+        if (char === "K") kingSquares.w = { row: rowIndex, col: row.length };
+        if (char === "k") kingSquares.b = { row: rowIndex, col: row.length };
         row.push(char);
       }
     }
     return row;
   });
-  if (board.length !== 8 || board.some(row => row.length !== 8)) {
-    throw new Error("Invalid FEN: " + fen);
-  }
 
   return {
     board,
+    kingSquares,
     turn: turn === "b" ? "b" : "w",
     castling: {
       K: castling.includes("K"), // white king-side
@@ -292,29 +293,11 @@ function isSquareAttacked(board, row, col, byColor) {
   return false;
 }
 
-// הסבר: מחפשת איפה המלך של צבע מסוים נמצא על הלוח.
-// פשוט עוברים על כל 64 המשבצות (שתי לולאות מקוננות — שורות ועמודות)
-// עד שמוצאים את האות "K" (לבן) או "k" (שחור), ומחזירים את המיקום.
-// אם לא נמצא מלך — זה מצב בלתי אפשרי, ולכן זורקים שגיאה.
-function findKing(board, color) {
-  const king = color === "w" ? "K" : "k";
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      if (board[row][col] === king) return { row, col };
-    }
-  }
-  throw new Error("No " + color + " king on the board");
-}
-
-/** Is the king of `color` (default: side to move) currently in check? */
-// הסבר: מה זה "שח"? זה מצב שבו המלך עומד על משבצת מותקפת.
-// אז הפונקציה פשוטה מאוד — היא משלבת שתי פונקציות שכבר כתבנו:
-//   1. מוצאים את המלך (findKing).
-//   2. שואלים אם המשבצת שלו מותקפת על ידי היריב (isSquareAttacked).
-// זו דוגמה יפה לכך שפונקציות קטנות וברורות מאפשרות לבנות פונקציות
-// גדולות בקלות.
+// מיקום המלכים נשמר בתוך העמדה: parseFEN מאתרת אותם בזמן יצירת
+// העמדה, ו-makeMove מעדכנת את המיקום כאשר מלך זז.
+// לכן בדיקת שח אינה סורקת שוב את כל 64 המשבצות.
 function isInCheck(position, color = position.turn) {
-  const king = findKing(position.board, color);
+  const king = position.kingSquares[color];
   return isSquareAttacked(position.board, king.row, king.col, opponent(color));
 }
 
@@ -484,10 +467,15 @@ function addCastlingMoves(position, row, col, moves) {
 //   מלך → צעדי מלך רגילים + בדיקת הצרחה.
 // משבצות ריקות או כלים של היריב — מדלגים עליהם (continue).
 // כל הפונקציות מוסיפות לאותה רשימה moves, ובסוף מחזירים אותה.
-function generatePseudoMoves(position) {
+function generatePseudoMoves(position, fromSquare = null) {
   const moves = [];
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
+  const firstRow = fromSquare ? fromSquare.row : 0;
+  const lastRow = fromSquare ? firstRow + 1 : 8;
+  const firstCol = fromSquare ? fromSquare.col : 0;
+  const lastCol = fromSquare ? firstCol + 1 : 8;
+
+  for (let row = firstRow; row < lastRow; row++) {
+    for (let col = firstCol; col < lastCol; col++) {
       const piece = position.board[row][col];
       if (!piece || colorOf(piece) !== position.turn) continue;
 
@@ -540,13 +528,21 @@ function hasLegalMove(position) {
   return false;
 }
 
-function generateLegalMoves(position, capturesOnly = false) {
-  let moves = generatePseudoMoves(position);
+function generateLegalMoves(position, capturesOnly = false, fromSquare = null) {
+  let moves = generatePseudoMoves(position, fromSquare);
   if (capturesOnly) {
     moves = moves.filter(move => isCapture(position, move) || move.promotion);
   }
-  // Try each move; keep it only if our own king is safe afterwards.
-  return moves.filter(move => !isInCheck(makeMove(position, move), position.turn));
+
+  // שומרים את העמדה שכבר יצרנו לבדיקת החוקיות, כדי שהחיפוש לא יעתיק את הלוח שוב.
+  const legalMoves = [];
+  for (const move of moves) {
+    const nextPosition = makeMove(position, move);
+    if (isInCheck(nextPosition, position.turn)) continue;
+    move.nextPosition = nextPosition;
+    legalMoves.push(move);
+  }
+  return legalMoves;
 }
 
 // ---------------------------------------------------------------------
@@ -590,6 +586,9 @@ function makeMove(position, move) {
   const piece = board[fromRow][fromCol];
   const type = typeOf(piece);
   const color = position.turn;
+  const kingSquares = type === "K"
+    ? { ...position.kingSquares, [color]: { row: toRow, col: toCol } }
+    : position.kingSquares;
   let captured = board[toRow][toCol] !== null;
 
   // En passant: a pawn moves diagonally onto an empty square and captures
@@ -629,6 +628,7 @@ function makeMove(position, move) {
 
   return {
     board,
+    kingSquares,
     turn: opponent(color),
     castling,
     enPassant,
