@@ -208,8 +208,13 @@ function renderMoveList() {
 function render() {
   renderBoard();
   renderMoveList();
-  ui.undo.disabled = online.active || game.thinking || game.moveList.length === 0;
-  ui.undo.textContent = game.mode === "local" ? "בטל מהלך" : "בטל תור";
+  // ביטול תור זמין רק במשחק נגד המחשב. במשחק אנושי (מקומי או מקוון)
+  // הכפתור מוסתר, כדי שאף צד לא יוכל לשנות מהלך שכבר שוחק.
+  const undoAllowed = !online.active &&
+    (game.started ? game.mode === "computer" : ui.gameMode.value === "computer");
+  ui.undo.hidden = !undoAllowed;
+  ui.undo.disabled = game.thinking || game.moveList.length === 0;
+  ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
   ui.searchStats.hidden = game.mode === "local" && !online.active;
@@ -492,17 +497,15 @@ function newGame() {
   render();
 }
 
-/** Takes back the player's last move and the computer's reply. */
-// הסבר: ביטול מהלך. למה מבטלים 2 מהלכים ולא 1? כי אם נבטל רק את
-// תשובת המחשב, יהיה שוב תור המחשב — והוא פשוט ישחק אותו מהלך שוב!
-// לכן מבטלים גם את המהלך שלנו וגם את תשובתו. (Math.min מטפל במקרה
-// שיש רק מהלך אחד ברשימה.)
+/** Takes back the player's last move and the computer's reply (computer mode only). */
+// הסבר: ביטול תור זמין רק נגד המחשב. מוחקים את מהלך השחקן ואת
+// תשובת המחשב, כדי להחזיר את התור אל השחקן. במשחקים נגד אדם
+// הכפתור מוסתר והפונקציה מסרבת לבטל מהלך.
 // הטריק היפה: כי שמרנו את כל העמדות בהיסטוריה, אין צורך "לחשב אחורה".
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
-  if (online.active || game.thinking || game.moveList.length === 0) return;
-  const movesToUndo = game.mode === "local" ? 1 : 2;
-  const count = Math.min(movesToUndo, game.moveList.length);
+  if (online.active || game.mode !== "computer" || game.thinking || game.moveList.length === 0) return;
+  const count = Math.min(2, game.moveList.length);
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
