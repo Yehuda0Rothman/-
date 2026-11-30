@@ -220,13 +220,13 @@ function render() {
   ui.searchStats.hidden = game.mode === "local" && !online.active;
   ui.searchSettings.hidden = game.mode === "local" && !online.active;
 
-  // Keep the idle message until the player explicitly starts a game.
+  // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
     const localMode = ui.gameMode.value === "local";
     ui.modeLabel.textContent = localMode ? "שני שחקנים · אותו מחשב" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = localMode;
     ui.searchSettings.hidden = localMode;
-    setStatus('לחץ על "משחק חדש" כדי להתחיל.');
+    ui.status.hidden = true;
     return;
   }
   if (online.active) {
@@ -252,6 +252,7 @@ function render() {
 
 // הסבר: כותבת הודעה בשורת הסטטוס שמעל/מתחת ללוח.
 function setStatus(text) {
+  ui.status.hidden = false;
   ui.status.textContent = text;
 }
 
