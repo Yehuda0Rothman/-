@@ -431,9 +431,12 @@ function checkGameEnd() {
     return;
   }
   const key = repetitionKey(toFEN(position));
-  if (game.history.filter(fen => repetitionKey(fen) === key).length >= 3) {
-    endGame("תיקו בחזרה משולשת.");
-    return;
+  let repetitions = 0;
+  for (const fen of game.history) {
+    if (repetitionKey(fen) === key && ++repetitions === 3) {
+      endGame("תיקו בחזרה משולשת.");
+      return;
+    }
   }
   if (insufficientMaterial(position.board)) {
     endGame("תיקו בגלל חומר לא מספיק למט.");
