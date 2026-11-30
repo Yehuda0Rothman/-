@@ -148,6 +148,12 @@ button {
 .mode-card,
 .status,
 .control-card,
+/* טור ימין מוקדש למהלכים; הרשימה ממלאת את כל הגובה הפנוי. */
+.controls-sidebar .moves-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .moves-card {
   padding: 12px;
   border: 1px solid var(--line);
