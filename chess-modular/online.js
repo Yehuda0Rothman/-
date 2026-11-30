@@ -274,7 +274,7 @@ function startOnlineGame(action, room) {
 
   // The old address still works, but its rooms live on the newer server.
   // The game page and WebSocket service are deployed separately.
-  const host = "mate-pcqg.onrender.com";
+  const host = "shach-online.onrender.com";
   const protocol = location.protocol === "https:" ? "wss://" : "ws://";
   const thisSocket = new WebSocket(protocol + host + "/ws");
   socket = thisSocket;
