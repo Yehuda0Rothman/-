@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Chess knight">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect x="2" y="2" width="60" height="60" rx="12" fill="#2c241e" stroke="#dab275" stroke-width="2"/>
-  <!-- Silhouette of a horse head facing right, with two ears and a visible muzzle. -->
-  <path fill="#dab275" d="M11 53l3-5 4-4 1-6 4-5-1-5-4-3 2-5 6-2 2-8 7 6 5-3 4-8 4 11 6 4 6 6 1 5-4 4-7 1-5 4 1 6 6 5 3 4H11z"/>
-  <!-- Cut-ins make the mane and jawline read as a horse rather than a generic shape. -->
-  <path d="M20 20l-3 3 4 2m-1 6 4 2" fill="none" stroke="#8b633f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M44 20l3 5 5 2" fill="none" stroke="#f4d49a" stroke-width="1.6" stroke-linecap="round"/>
-  <circle cx="46" cy="25" r="1.7" fill="#2c241e"/>
-  <circle cx="53" cy="30" r="1" fill="#2c241e"/>
-  <!-- Traditional chess-piece base. -->
-  <path d="M13 53h39l2 4H11z" fill="#dab275"/>
+  <!-- Horse head in profile, facing left, on the base of a chess piece. -->
+  <path fill="#dab275" d="M30 7l6 10c8 2 14 9 15 19l1 8c0 4-3 7-7 7h-4c0-7-5-13-12-15-5-1-9 1-12 5l-4 10h-5l2-10c1-6 5-11 10-15l-5 1c-5 1-8-2-8-6 0-4 4-7 9-7h7L30 7z"/>
+  <path d="M35 17l5 5m-8 13c4 1 7 4 8 7" fill="none" stroke="#8b633f" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="24" cy="23" r="1.6" fill="#2c241e"/>
+  <path d="M11 52h42l2 5H9z" fill="#dab275"/>
 </svg>
