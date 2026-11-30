@@ -3,79 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#151b28">
-  <title>שחמט — משחק נגד המחשב ואונליין</title>
+  <meta name="theme-color" content="#211b17">
+  <title>שחמט — נגד המחשב ואונליין</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <header>
-    <div>
-      <h1>שחמט</h1>
-      <div class="subtitle">מנוע Alpha-Beta עם העמקה הדרגתית</div>
-    </div>
-    <div id="modeLabel" class="subtitle">אתה משחק בלבן · המחשב בשחור</div>
-  </header>
+<main class="app-shell">
+  <section class="game-layout" aria-label="משחק שחמט">
 
-  <div class="layout">
-    <!-- Left/right column: the board and its buttons -->
-    <section class="panel">
-      <div id="board" role="grid" aria-label="לוח שחמט"></div>
-
-      <div class="controls">
-        <button id="newGame" class="action primary">משחק חדש</button>
-        <button id="undo" class="action" disabled>בטל תור</button>
-        <button id="flip" class="action">הפוך לוח</button>
-        <button id="resign" class="action">כניעה</button>
-      </div>
-
-      <div class="online-tools">
-        <div class="controls">
-          <button id="createRoom" class="action primary">צור חדר אונליין</button>
-          <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
-          <button id="joinRoom" class="action">הצטרף לחדר</button>
+    <!-- צד מידע: שם המשחק, מצב המשחק ונתוני החיפוש. -->
+    <aside class="side-panel players-sidebar">
+      <header class="app-header">
+        <img class="brand-mark" src="knight.svg" alt="" aria-hidden="true">
+        <div>
+          <h1>שחמט</h1>
+          <p>משחק נגד המחשב ואונליין</p>
         </div>
-        <div id="onlineInfo" class="online-info" hidden>
-          <span id="onlineInfoText"></span>
-          <div class="controls">
-            <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
-            <button id="copyInvite" class="action">העתק קישור</button>
-          </div>
+      </header>
+
+      <section class="mode-card" aria-label="מצב המשחק">
+        <span class="panel-label">מצב המשחק</span>
+        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
+      </section>
+
+      <div id="status" class="status" aria-live="polite">בחר משחק חדש כדי להתחיל.</div>
+
+      <section class="stats" aria-label="נתוני חיפוש המחשב">
+        <div class="stat">
+          <span>עומק</span>
+          <strong id="depth">—</strong>
         </div>
+        <div class="stat">
+          <span>צמתים</span>
+          <strong id="nodes">—</strong>
+        </div>
+        <div class="stat">
+          <span>זמן</span>
+          <strong id="elapsed">—</strong>
+        </div>
+      </section>
+
+      <p class="side-note">במשחק נגד המחשב, בחר כלי ולאחר מכן משבצת יעד מסומנת.</p>
+    </aside>
+
+    <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
+    <section class="play-area" aria-label="לוח המשחק">
+      <div class="board-frame">
+        <div id="board" role="grid" aria-label="לוח שחמט"></div>
       </div>
     </section>
 
-    <!-- Other column: status, settings, statistics, move list -->
-    <aside class="panel">
-      <div id="status" class="status" aria-live="polite"></div>
+    <!-- צד פעולות: משחק חדש, אונליין, הגדרות והיסטוריית מהלכים. -->
+    <aside class="side-panel controls-sidebar">
+      <section class="control-card">
+        <h2>משחק נגד המחשב</h2>
+        <div class="controls main-controls">
+          <button id="newGame" class="action primary">משחק חדש</button>
+          <button id="undo" class="action" disabled>בטל תור</button>
+          <button id="flip" class="action">הפוך לוח</button>
+          <button id="resign" class="action">כניעה</button>
+        </div>
+      </section>
 
-      <div class="setting">
-        <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
-        <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
-      </div>
+      <section class="control-card online-card">
+        <h2>משחק אונליין</h2>
+        <div class="online-tools">
+          <div class="controls">
+            <button id="createRoom" class="action primary">צור חדר</button>
+            <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
+            <button id="joinRoom" class="action">הצטרף</button>
+          </div>
+          <div id="onlineInfo" class="online-info" hidden>
+            <span id="onlineInfoText"></span>
+            <div class="controls invite-controls">
+              <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
+              <button id="copyInvite" class="action">העתק קישור</button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <div class="stats">
-        <div class="stat"><span>עומק</span><strong id="depth">—</strong></div>
-        <div class="stat"><span>צמתים</span><strong id="nodes">—</strong></div>
-        <div class="stat"><span>זמן</span><strong id="elapsed">—</strong></div>
-      </div>
+      <section class="control-card search-settings">
+        <div class="setting">
+          <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
+          <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
+        </div>
+      </section>
 
-      <h3>מהלכים</h3>
-      <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-
-      <details>
-        <summary>איך המחשב בוחר מהלך?</summary>
-        <p><b>הערכת עמדה:</b> כל כלי מקבל ערך (רגלי 100, פרש 320, רץ 330, צריח 500, מלכה 900), ועוד בונוס קטן לפרשים ורצים במרכז ולרגלים שהתקדמו.</p>
-        <p><b>Minimax / Negamax:</b> המחשב בודק את כל המהלכים שלו, את כל התגובות של היריב, וכן הלאה, ומניח שכל צד בוחר את המהלך הטוב ביותר עבורו.</p>
-        <p><b>Alpha-Beta:</b> אם כבר ברור שענף מסוים גרוע ממה שנמצא קודם, מפסיקים לבדוק אותו.</p>
-        <p><b>Quiescence:</b> בסוף החיפוש ממשיכים לבדוק לכידות, כדי לא לעצור באמצע חילוף כלים.</p>
-        <p><b>העמקה הדרגתית:</b> מחפשים בעומק 1, אחר כך 2, 3… עד לעומק שהוגדר, ומשתמשים בתוצאה של העומק האחרון שהושלם.</p>
-      </details>
+      <section class="moves-card">
+        <div class="panel-heading">
+          <h2>מהלכים</h2>
+        </div>
+        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+      </section>
     </aside>
-  </div>
+  </section>
 </main>
 
-<!-- Order matters: each file uses functions from the files above it. -->
+<!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
 <script src="chess-rules.js"></script>
 <script src="ai.js"></script>
 <script src="game.js"></script>
