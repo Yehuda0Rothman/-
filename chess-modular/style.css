@@ -414,6 +414,33 @@ input {
   font-size: 0.95rem;
 }
 
+select {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #70543b;
+  border-radius: 5px;
+  background: #19130f;
+  color: var(--text);
+  font: inherit;
+}
+
+.mode-select-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+select:disabled {
+  opacity: 0.6;
+}
+
 input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
