@@ -1,0 +1,472 @@
+"use strict";
+
+const http = require("node:http");
+const crypto = require("node:crypto");
+const { WebSocketServer, WebSocket } = require("ws");
+const { Chess } = require("chess.js");
+
+const PORT = Number(process.env.PORT) || 10000;
+const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
+const ALLOWED_ORIGINS = new Set([
+  "https://shach.onrender.com",
+  "http://localhost:8000",
+  "http://127.0.0.1:8000"
+]);
+
+const rooms = new Map();
+
+function send(ws, message) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(message));
+  }
+}
+
+function createRoomCode() {
+  let code;
+  do {
+    code = crypto.randomBytes(3).toString("hex").toUpperCase();
+  } while (rooms.has(code));
+  return code;
+}
+
+function createToken() {
+  return crypto.randomBytes(24).toString("hex");
+}
+
+function connectedPlayers(room) {
+  return room.players.filter(player =>
+    player && player.ws && player.ws.readyState === WebSocket.OPEN
+  ).length;
+}
+
+function clockSnapshot(room) {
+  const remaining = room.clock.remainingMs.slice();
+  const activeSide = room.game.turn() === "w" ? 0 : 1;
+
+  if (room.clock.startedAt !== null && !room.finished) {
+    remaining[activeSide] = Math.max(
+      0,
+      remaining[activeSide] - (Date.now() - room.clock.startedAt)
+    );
+  }
+
+  return {
+    initialMs: room.clock.initialMs,
+    incrementMs: room.clock.incrementMs,
+    remaining,
+    activeColor: room.game.turn(),
+    running: room.clock.startedAt !== null && !room.finished,
+    serverNow: Date.now()
+  };
+}
+
+function sendRoomState(ws, room, color, token, type) {
+  send(ws, {
+    type,
+    room: room.id,
+    color,
+    token,
+    fen: room.game.fen(),
+    history: room.history.slice(),
+    moves: room.moves.slice(),
+    finished: room.finished,
+    clock: clockSnapshot(room)
+  });
+}
+
+function sendRoomError(ws, room, message) {
+  send(ws, {
+    type: "room_error",
+    message,
+    fen: room.game.fen(),
+    history: room.history.slice(),
+    moves: room.moves.slice(),
+    finished: room.finished,
+    clock: clockSnapshot(room)
+  });
+}
+
+function finishGame(room, message) {
+  if (room.finished) return;
+
+  const clock = clockSnapshot(room);
+  if (room.clock.startedAt !== null && room.clock.initialMs > 0) {
+    const activeSide = room.game.turn() === "w" ? 0 : 1;
+    room.clock.remainingMs[activeSide] = clock.remaining[activeSide];
+  }
+
+  room.clock.startedAt = null;
+  room.finished = true;
+
+  const finalState = {
+    fen: room.game.fen(),
+    history: room.history.slice(),
+    moves: room.moves.slice(),
+    finished: true,
+    clock: clockSnapshot(room)
+  };
+
+  for (const player of room.players) {
+    if (player) send(player.ws, { type: "game_over", message, ...finalState });
+  }
+}
+
+function expireClock(room, side) {
+  if (room.finished) return;
+
+  room.clock.remainingMs[side] = 0;
+  room.clock.startedAt = null;
+
+  const loser = side === 0 ? "הלבן" : "השחור";
+  const winner = side === 0 ? "השחור" : "הלבן";
+  const message = room.game.isInsufficientMaterial()
+    ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
+    : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
+
+  finishGame(room, message);
+}
+
+function sendRoomStatus(room) {
+  const count = connectedPlayers(room);
+
+  if (
+    count === 2 &&
+    room.clock.initialMs > 0 &&
+    room.clock.startedAt === null &&
+    !room.finished
+  ) {
+    room.clock.startedAt = Date.now();
+  }
+
+  const status = {
+    type: "room_status",
+    connectedPlayers: count,
+    ready: count === 2,
+    clock: clockSnapshot(room)
+  };
+
+  for (const player of room.players) {
+    if (player) send(player.ws, status);
+  }
+}
+
+function attachPlayer(room, color, ws, token) {
+  const previous = room.players[color] && room.players[color].ws;
+
+  if (previous && previous !== ws && previous.readyState === WebSocket.OPEN) {
+    previous.close(4001, "Reconnected in another tab");
+  }
+
+  room.players[color] = { token, ws };
+  ws.roomId = room.id;
+  ws.color = color;
+  room.lastActivity = Date.now();
+}
+
+function createGameRoom(ws, message) {
+  const id = createRoomCode();
+  const allowedTimes = [0, 60000, 180000, 300000, 600000, 900000, 1800000];
+  const allowedIncrements = [0, 1000, 2000, 3000, 5000, 10000];
+
+  const requestedTime = Number(message.initialMs);
+  const requestedIncrement = Number(message.incrementMs);
+  const initialMs = allowedTimes.includes(requestedTime) ? requestedTime : 600000;
+  const incrementMs =
+    initialMs && allowedIncrements.includes(requestedIncrement)
+      ? requestedIncrement
+      : 0;
+
+  const room = {
+    id,
+    game: new Chess(),
+    players: [null, null],
+    moves: [],
+    history: [],
+    finished: false,
+    lastActivity: Date.now(),
+    clock: {
+      initialMs,
+      incrementMs,
+      remainingMs: [initialMs, initialMs],
+      startedAt: null
+    }
+  };
+
+  room.history.push(room.game.fen());
+  const token = createToken();
+
+  attachPlayer(room, 0, ws, token);
+  rooms.set(id, room);
+
+  sendRoomState(ws, room, 0, token, "room_created");
+  sendRoomStatus(room);
+}
+
+function joinGameRoom(ws, message) {
+  const id = String(message.room || "").toUpperCase();
+
+  if (!ROOM_CODE_PATTERN.test(id)) {
+    send(ws, { type: "room_error", message: "קוד החדר אינו תקין." });
+    return;
+  }
+
+  const room = rooms.get(id);
+  if (!room) {
+    send(ws, {
+      type: "room_error",
+      message: "החדר לא נמצא. בקש מהמארח ליצור חדר חדש."
+    });
+    return;
+  }
+
+  let color = -1;
+  let token = String(message.token || "");
+
+  if (token) {
+    color = room.players.findIndex(player => player && player.token === token);
+  }
+
+  if (color < 0) {
+    if (token) {
+      send(ws, {
+        type: "room_error",
+        message: "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי."
+      });
+      return;
+    }
+
+    color = room.players[0] === null ? 0 : room.players[1] === null ? 1 : -1;
+    if (color < 0) {
+      send(ws, { type: "room_error", message: "החדר מלא. אפשר להצטרף רק שני שחקנים." });
+      return;
+    }
+
+    token = createToken();
+  }
+
+  attachPlayer(room, color, ws, token);
+  sendRoomState(ws, room, color, token, "room_joined");
+  sendRoomStatus(room);
+}
+
+function handleMove(ws, room, message) {
+  if (room.finished || connectedPlayers(room) !== 2) {
+    sendRoomError(ws, room, "המשחק אינו מוכן לקבל מהלכים.");
+    return;
+  }
+
+  const side = room.game.turn() === "w" ? 0 : 1;
+  if (ws.color !== side) {
+    sendRoomError(ws, room, "זה לא התור שלך.");
+    return;
+  }
+
+  const uci = String(message.uci || "");
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+    sendRoomError(ws, room, "קידוד המהלך אינו תקין.");
+    return;
+  }
+
+  const now = Date.now();
+  let timeAfterMove = null;
+
+  if (room.clock.initialMs > 0) {
+    const elapsed = room.clock.startedAt === null ? 0 : now - room.clock.startedAt;
+    timeAfterMove = room.clock.remainingMs[side] - elapsed;
+
+    if (timeAfterMove <= 0) {
+      expireClock(room, side);
+      return;
+    }
+  }
+
+  let result;
+  try {
+    result = room.game.move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      ...(uci.length === 5 ? { promotion: uci[4] } : {})
+    });
+  } catch (_) {
+    result = null;
+  }
+
+  if (!result) {
+    sendRoomError(ws, room, "המהלך אינו חוקי לפי חוקי השחמט.");
+    return;
+  }
+
+  if (room.clock.initialMs > 0) {
+    room.clock.remainingMs[side] = timeAfterMove + room.clock.incrementMs;
+    room.clock.startedAt = null;
+  }
+
+  room.moves.push(uci);
+  room.history.push(room.game.fen());
+
+  let endMessage = null;
+  if (room.game.isGameOver()) {
+    if (room.game.isCheckmate()) {
+      endMessage = room.game.turn() === "w" ? "מט! השחור ניצח." : "מט! הלבן ניצח.";
+    } else if (room.game.isStalemate()) {
+      endMessage = "תיקו — פט.";
+    } else if (room.game.isThreefoldRepetition()) {
+      endMessage = "תיקו — חזרה משולשת.";
+    } else if (room.game.isInsufficientMaterial()) {
+      endMessage = "תיקו — אין מספיק חומר למט.";
+    } else {
+      endMessage = "המשחק הסתיים בתיקו.";
+    }
+  } else if (room.clock.initialMs > 0 && connectedPlayers(room) === 2) {
+    room.clock.startedAt = Date.now();
+  }
+
+  const state = {
+    fen: room.game.fen(),
+    history: room.history.slice(),
+    moves: room.moves.slice(),
+    finished: Boolean(endMessage),
+    clock: clockSnapshot(room)
+  };
+
+  send(ws, { type: "move_accepted", ...state });
+
+  const opponent = room.players[1 - ws.color];
+  if (opponent) {
+    send(opponent.ws, { type: "opponent_move", uci, color: ws.color, ...state });
+  }
+
+  if (endMessage) finishGame(room, endMessage);
+}
+
+function handleMessage(ws, raw) {
+  let message;
+  try {
+    message = JSON.parse(raw.toString());
+  } catch (_) {
+    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
+    return;
+  }
+
+  if (!message || typeof message !== "object") {
+    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
+    return;
+  }
+
+  if (message.type === "create") {
+    createGameRoom(ws, message);
+    return;
+  }
+
+  if (message.type === "join") {
+    joinGameRoom(ws, message);
+    return;
+  }
+
+  const room = rooms.get(ws.roomId);
+  if (!room || !room.players[ws.color] || room.players[ws.color].ws !== ws) {
+    send(ws, {
+      type: "room_error",
+      message: "החיבור לחדר אינו פעיל. פתח את קישור החדר מחדש."
+    });
+    return;
+  }
+
+  room.lastActivity = Date.now();
+
+  if (message.type === "move") {
+    handleMove(ws, room, message);
+  } else if (message.type === "resign") {
+    if (!room.finished) {
+      finishGame(
+        room,
+        ws.color === 0
+          ? "הלבן נכנע — השחור ניצח."
+          : "השחור נכנע — הלבן ניצח."
+      );
+    }
+  }
+}
+
+const server = http.createServer((request, response) => {
+  const pathname = new URL(request.url || "/", "http://localhost").pathname;
+
+  if (pathname === "/health") {
+    response.writeHead(200, {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    });
+    response.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+
+  response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+  response.end("Not found");
+});
+
+const wss = new WebSocketServer({
+  server,
+  path: "/ws",
+  maxPayload: 2048,
+  verifyClient: ({ origin }, callback) => {
+    callback(!origin || ALLOWED_ORIGINS.has(origin), false, 403, "Origin not allowed");
+  }
+});
+
+wss.on("connection", ws => {
+  ws.on("message", raw => handleMessage(ws, raw));
+
+  ws.on("close", () => {
+    const room = rooms.get(ws.roomId);
+    if (!room) return;
+
+    const player = room.players[ws.color];
+    if (player && player.ws === ws) {
+      player.ws = null;
+      room.lastActivity = Date.now();
+
+      const opponent = room.players[1 - ws.color];
+      send(opponent && opponent.ws, { type: "peer_disconnected" });
+      sendRoomStatus(room);
+    }
+  });
+
+  ws.on("error", () => {});
+});
+
+// חדרים ריקים נשמרים שלוש שעות כדי לאפשר חיבור מחדש אחרי רענון.
+const cleanup = setInterval(() => {
+  const cutoff = Date.now() - 3 * 60 * 60 * 1000;
+  for (const [id, room] of rooms) {
+    if (connectedPlayers(room) === 0 && room.lastActivity < cutoff) {
+      rooms.delete(id);
+    }
+  }
+}, 60 * 1000);
+
+// השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
+const clockMonitor = setInterval(() => {
+  const now = Date.now();
+
+  for (const room of rooms.values()) {
+    if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) {
+      continue;
+    }
+
+    const side = room.game.turn() === "w" ? 0 : 1;
+    if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
+      expireClock(room, side);
+    }
+  }
+}, 250);
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("SHACH online server listening on " + PORT);
+});
+
+process.on("SIGTERM", () => {
+  clearInterval(cleanup);
+  clearInterval(clockMonitor);
+  for (const ws of wss.clients) ws.close(1001, "Server restarting");
+  server.close(() => process.exit(0));
+});
