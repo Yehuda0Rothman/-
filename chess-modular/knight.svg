@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="פרש שחמט">
-  <text x="50%" y="52%" text-anchor="middle" dominant-baseline="central"
-        font-family="Segoe UI Symbol, Noto Sans Symbols 2, DejaVu Sans, serif"
-        font-size="56" fill="#dab275">♞</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#2c241e" stroke="#dab275" stroke-width="2"/>
+  <path d="M13 53h39v-5h-6l-2-8c-1-4-4-7-9-10l-4-2 4-5c2-3 2-6 0-9l-5-6-10 2-8 9 3 7 7 2-5 8-6 5-1 12h3z" fill="#dab275"/>
+  <path d="M20 18l7-5 7 2 4 6-3 7-8-1-6-4z" fill="#dab275"/>
+  <circle cx="31" cy="19" r="1.8" fill="#2c241e"/>
+  <path d="M26 29l7 1 5 5-10-2z" fill="#2c241e" opacity=".35"/>
+  <path d="M17 49h31" stroke="#f6d493" stroke-width="2" stroke-linecap="round"/>
 </svg>
