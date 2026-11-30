@@ -12,30 +12,8 @@
 <main class="app-shell">
   <section class="game-layout" aria-label="משחק שחמט">
 
-    <!-- צד מידע: שם המשחק, מצב המשחק ונתוני החיפוש. -->
-    <aside class="side-panel players-sidebar">
-
-      <section class="mode-card" aria-label="מצב המשחק">
-        <span class="panel-label">מצב המשחק</span>
-        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
-      </section>
-
-      <div id="status" class="status" aria-live="polite" hidden></div>
-
-      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
-        <div class="stat">
-          <span>עומק</span>
-          <strong id="depth">—</strong>
-        </div>
-        <div class="stat">
-          <span>צמתים</span>
-          <strong id="nodes">—</strong>
-        </div>
-        <div class="stat">
-          <span>זמן</span>
-          <strong id="elapsed">—</strong>
-        </div>
-      </section>
+    <!-- טור הכפתורים וההגדרות. -->
+    <aside class="side-panel actions-sidebar">
 
       <section class="control-card">
         <h2>משחק חדש</h2>
@@ -87,8 +65,30 @@
       </div>
     </section>
 
-    <!-- צד פעולות: משחק חדש, אונליין, הגדרות והיסטוריית מהלכים. -->
-    <aside class="side-panel controls-sidebar">
+    <!-- טור המידע והיסטוריית המהלכים. -->
+    <aside class="side-panel info-sidebar">
+      <section class="mode-card" aria-label="מצב המשחק">
+        <span class="panel-label">מצב המשחק</span>
+        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
+      </section>
+
+      <div id="status" class="status" aria-live="polite" hidden></div>
+
+      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
+        <div class="stat">
+          <span>עומק</span>
+          <strong id="depth">—</strong>
+        </div>
+        <div class="stat">
+          <span>צמתים</span>
+          <strong id="nodes">—</strong>
+        </div>
+        <div class="stat">
+          <span>זמן</span>
+          <strong id="elapsed">—</strong>
+        </div>
+      </section>
+
       <section class="moves-card">
         <div class="panel-heading">
           <h2>מהלכים</h2>
