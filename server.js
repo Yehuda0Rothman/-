@@ -3,6 +3,20 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const httpProxy = require("http-proxy");
+
+// שרת האונליין עצמו פועל בנפרד; המשתמשים מתחברים אליו דרך כתובת SHACH.
+const onlineProxy = httpProxy.createProxyServer({
+  target: "https://shach-online.onrender.com",
+  changeOrigin: true,
+  ws: true,
+  secure: true
+});
+
+onlineProxy.on("error", (error, request, socket) => {
+  console.error("Online WebSocket proxy error:", error.message);
+  if (socket && !socket.destroyed) socket.destroy();
+});
 
 // הקבצים שמותר לשרת להגיש. כך אין אפשרות לבקש קבצים שרירותיים מהשרת.
 const siteDirectory = path.join(__dirname, "chess-modular");
@@ -59,6 +73,17 @@ const server = http.createServer((request, response) => {
     });
     response.end(request.method === "HEAD" ? undefined : content);
   });
+});
+
+// כל חיבור WebSocket ל-/ws מועבר לשרת האונליין, בלי לשנות את כתובת הדפדפן.
+server.on("upgrade", (request, socket, head) => {
+  const pathname = new URL(request.url || "/", "http://localhost").pathname;
+  if (pathname !== "/ws") {
+    socket.destroy();
+    return;
+  }
+
+  onlineProxy.ws(request, socket, head);
 });
 
 const port = Number(process.env.PORT) || 10000;

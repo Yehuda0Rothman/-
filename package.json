@@ -2,8 +2,11 @@
   "name": "shach-host",
   "version": "1.0.0",
   "private": true,
-  "description": "Small Node.js host for the standalone V31 chess game",
+  "description": "Node.js host for the SHACH modular chess game",
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "http-proxy": "1.18.1"
   }
 }

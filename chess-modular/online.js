@@ -250,11 +250,11 @@ function onServerMessage(event) {
 /** action is "create" (new room) or "join" (existing room code). */
 // הסבר: מתחילה משחק מקוון — יצירת חדר חדש או הצטרפות לחדר קיים.
 //   1. newGame() עוזרת לצאת מחדר פעיל אם יש כזה, ומתחילה מעמדת הפתיחה.
-//   2. בוחרים לאיזה שרת להתחבר: בדרך כלל לאותו שרת שממנו נטען הדף.
-//      (יש מקרה מיוחד: כתובת ישנה שהחדרים שלה עברו לשרת חדש.)
+//   2. החיבור נפתח באותה כתובת שממנה נטען האתר. שרת SHACH מעביר
+//      אותו מבפנים לשרת המשחק המקוון.
 //   3. בוחרים פרוטוקול: אם הדף מאובטח (https) — חייבים חיבור מאובטח
 //      (wss), אחרת — ws רגיל.
-//   4. פותחים את החיבור ומגדירים ארבעה "מאזינים" לאירועים:
+//   4. מגדירים ארבעה "מאזינים" לאירועים:
 //      • open — החיבור נפתח: שולחים לשרת "צור חדר" או "הצטרף לחדר".
 //        בהצטרפות — שולחים גם את האסימון השמור (אם יש), כדי לחזור
 //        לאותו כיסא אחרי רענון.
@@ -272,11 +272,8 @@ function startOnlineGame(action, room) {
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
-  // The old address still works, but its rooms live on the newer server.
-  // The game page and WebSocket service are deployed separately.
-  const host = "shach-online.onrender.com";
   const protocol = location.protocol === "https:" ? "wss://" : "ws://";
-  const thisSocket = new WebSocket(protocol + host + "/ws");
+  const thisSocket = new WebSocket(protocol + location.host + "/ws");
   socket = thisSocket;
 
   thisSocket.addEventListener("open", () => {
@@ -321,8 +318,8 @@ document.getElementById("joinRoom").addEventListener("click", () => {
 
 // הסבר: כפתור "העתק קישור" — מנסה להעתיק את קישור ההזמנה ללוח.
 // הפונקציה היא async, כי העתקה ללוח היא פעולה שלוקחת זמן (await).
-// לפעמים הדפדפן לא מרשה להעתיק (למשל באתר לא מאובטח) — אז בתוך
-// ה-catch מבקשים מהמשתמש להעתיק בעצמו. שימו לב שקודם עושים select(),
+// לפעמים הדפדפן לא מרשה להעתיק (למשל באתר לא מאובטח) — אז בתוך ה-catch
+// מבקשים מהמשתמש להעתיק בעצמו. שימו לב שקודם עושים select(),
 // כך שהטקסט כבר מסומן ונוח להעתקה ידנית.
 document.getElementById("copyInvite").addEventListener("click", async () => {
   onlineUi.inviteLink.select();
