@@ -1,144 +1,7 @@
-SHACH — FULL PROJECT SOURCE
-Combined from the current modular SHACH project on GitHub.
-Each section below is the complete content of the named file.
-Archived chess-v31 files and unrelated workflows are intentionally not included.
-
-
-==========================================================================================
-FILE: package.json
-==========================================================================================
-
-{
-  "name": "shach-host",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Node.js host for the SHACH modular chess game",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "http-proxy": "1.18.1"
-  }
-}
-
-
-==========================================================================================
-FILE: server.js
-==========================================================================================
-
-"use strict";
-
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
-const httpProxy = require("http-proxy");
-
-// שרת האונליין עצמו פועל בנפרד; המשתמשים מתחברים אליו דרך כתובת SHACH.
-const onlineProxy = httpProxy.createProxyServer({
-  target: "https://shach-online.onrender.com",
-  changeOrigin: true,
-  ws: true,
-  secure: true
-});
-
-onlineProxy.on("error", (error, request, socket) => {
-  console.error("Online WebSocket proxy error:", error.message);
-  if (socket && !socket.destroyed) socket.destroy();
-});
-
-// הקבצים שמותר לשרת להגיש. כך אין אפשרות לבקש קבצים שרירותיים מהשרת.
-const siteDirectory = path.join(__dirname, "chess-modular");
-const publicFiles = new Map([
-  ["/", "index.html"],
-  ["/index.html", "index.html"],
-  ["/style.css", "style.css"],
-  ["/chess-rules.js", "chess-rules.js"],
-  ["/ai.js", "ai.js"],
-  ["/game.js", "game.js"],
-  ["/online.js", "online.js"],
-  ["/knight.svg", "knight.svg"]
-]);
-const contentTypes = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml"
-};
-
-const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url || "/", "http://localhost").pathname;
-
-  if (pathname === "/health") {
-    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-    response.end("ok");
-    return;
-  }
-
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.writeHead(405, { allow: "GET, HEAD" });
-    response.end();
-    return;
-  }
-
-  const fileName = publicFiles.get(pathname);
-  if (!fileName) {
-    response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    response.end("Not found");
-    return;
-  }
-
-  const filePath = path.join(siteDirectory, fileName);
-  fs.readFile(filePath, (error, content) => {
-    if (error) {
-      response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
-      response.end("Could not load the game file");
-      return;
-    }
-
-    response.writeHead(200, {
-      "content-type": contentTypes[path.extname(fileName)],
-      "cache-control": "no-cache"
-    });
-    response.end(request.method === "HEAD" ? undefined : content);
-  });
-});
-
-// כל חיבור WebSocket ל-/ws מועבר לשרת האונליין, בלי לשנות את כתובת הדפדפן.
-server.on("upgrade", (request, socket, head) => {
-  const pathname = new URL(request.url || "/", "http://localhost").pathname;
-  if (pathname !== "/ws") {
-    socket.destroy();
-    return;
-  }
-
-  onlineProxy.ws(request, socket, head);
-});
-
-const port = Number(process.env.PORT) || 10000;
-server.listen(port, "0.0.0.0");
-
-
-==========================================================================================
-FILE: render.yaml
-==========================================================================================
-
-services:
-  - type: web
-    name: shach
-    repo: https://github.com/Yehuda0Rothman/-
-    runtime: node
-    plan: free
-    region: frankfurt
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /health
-    autoDeployTrigger: commit
-
-
-==========================================================================================
-FILE: chess-modular/index.html
-==========================================================================================
-
+<!-- SHACH: קובץ HTML עצמאי אחד.
+שנה את סיומת הקובץ מ-TXT ל-HTML כדי להפעיל בדפדפן.
+משחק מקוון מתחבר לשרת הקיים בכתובת SHACH.
+-->
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
@@ -146,115 +9,8 @@ FILE: chess-modular/index.html
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#211b17">
   <title>שחמט — משחק לכל המצבים</title>
-  <link rel="icon" type="image/svg+xml" href="knight.svg?v=4">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<main class="app-shell">
-  <section class="game-layout" aria-label="משחק שחמט">
-
-    <!-- טור הכפתורים וההגדרות. -->
-    <aside class="side-panel actions-sidebar">
-
-      <section class="control-card">
-        <h2>משחק חדש</h2>
-        <label class="mode-select-label" for="gameMode">בחר מצב משחק</label>
-        <select id="gameMode" class="game-mode-select">
-          <option value="computer">נגד המחשב</option>
-          <option value="local">שני שחקנים באותו מחשב</option>
-        </select>
-        <div class="controls main-controls">
-          <button id="newGame" class="action primary">משחק חדש</button>
-          <button id="undo" class="action" disabled>בטל תור</button>
-          <button id="flip" class="action">הפוך לוח</button>
-          <button id="resign" class="action">כניעה</button>
-        </div>
-      </section>
-
-      <section class="control-card online-card">
-        <h2>משחק אונליין</h2>
-        <div class="online-tools">
-          <div class="controls">
-            <button id="createRoom" class="action primary">צור חדר</button>
-            <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
-            <button id="joinRoom" class="action">הצטרף</button>
-          </div>
-          <div id="onlineInfo" class="online-info" hidden>
-            <span id="onlineInfoText"></span>
-            <div class="controls invite-controls">
-              <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
-              <button id="copyInvite" class="action">העתק קישור</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="control-card search-settings" id="searchSettings">
-        <div class="setting">
-          <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
-          <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
-        </div>
-      </section>
-
-
-    </aside>
-
-    <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
-    <section class="play-area" aria-label="לוח המשחק">
-      <div class="board-frame">
-        <div id="board" role="grid" aria-label="לוח שחמט"></div>
-      </div>
-    </section>
-
-    <!-- טור המידע והיסטוריית המהלכים. -->
-    <aside class="side-panel info-sidebar">
-      <section class="mode-card" aria-label="מצב המשחק">
-        <span class="panel-label">מצב המשחק</span>
-        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
-      </section>
-
-      <div id="status" class="status" aria-live="polite" hidden></div>
-
-      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
-        <div class="stat">
-          <span>עומק</span>
-          <strong id="depth">—</strong>
-        </div>
-        <div class="stat">
-          <span>צמתים</span>
-          <strong id="nodes">—</strong>
-        </div>
-        <div class="stat">
-          <span>זמן</span>
-          <strong id="elapsed">—</strong>
-        </div>
-      </section>
-
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
-        </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-      </section>
-
-
-    </aside>
-  </section>
-</main>
-
-<!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
-<script src="chess-rules.js"></script>
-<script src="ai.js"></script>
-<script src="game.js"></script>
-<script src="online.js"></script>
-</body>
-</html>
-
-
-==========================================================================================
-FILE: chess-modular/style.css
-==========================================================================================
-
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23dab275%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
+  <style>
 /* ================================================================
    style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
    הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
@@ -906,11 +662,104 @@ input:focus-visible {
   }
 }
 
+  </style>
+</head>
+<body>
+<main class="app-shell">
+  <section class="game-layout" aria-label="משחק שחמט">
 
-==========================================================================================
-FILE: chess-modular/chess-rules.js
-==========================================================================================
+    <!-- טור הכפתורים וההגדרות. -->
+    <aside class="side-panel actions-sidebar">
 
+      <section class="control-card">
+        <h2>משחק חדש</h2>
+        <label class="mode-select-label" for="gameMode">בחר מצב משחק</label>
+        <select id="gameMode" class="game-mode-select">
+          <option value="computer">נגד המחשב</option>
+          <option value="local">שני שחקנים באותו מחשב</option>
+        </select>
+        <div class="controls main-controls">
+          <button id="newGame" class="action primary">משחק חדש</button>
+          <button id="undo" class="action" disabled>בטל תור</button>
+          <button id="flip" class="action">הפוך לוח</button>
+          <button id="resign" class="action">כניעה</button>
+        </div>
+      </section>
+
+      <section class="control-card online-card">
+        <h2>משחק אונליין</h2>
+        <div class="online-tools">
+          <div class="controls">
+            <button id="createRoom" class="action primary">צור חדר</button>
+            <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
+            <button id="joinRoom" class="action">הצטרף</button>
+          </div>
+          <div id="onlineInfo" class="online-info" hidden>
+            <span id="onlineInfoText"></span>
+            <div class="controls invite-controls">
+              <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
+              <button id="copyInvite" class="action">העתק קישור</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="control-card search-settings" id="searchSettings">
+        <div class="setting">
+          <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
+          <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
+        </div>
+      </section>
+
+
+    </aside>
+
+    <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
+    <section class="play-area" aria-label="לוח המשחק">
+      <div class="board-frame">
+        <div id="board" role="grid" aria-label="לוח שחמט"></div>
+      </div>
+    </section>
+
+    <!-- טור המידע והיסטוריית המהלכים. -->
+    <aside class="side-panel info-sidebar">
+      <section class="mode-card" aria-label="מצב המשחק">
+        <span class="panel-label">מצב המשחק</span>
+        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
+      </section>
+
+      <div id="status" class="status" aria-live="polite" hidden></div>
+
+      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
+        <div class="stat">
+          <span>עומק</span>
+          <strong id="depth">—</strong>
+        </div>
+        <div class="stat">
+          <span>צמתים</span>
+          <strong id="nodes">—</strong>
+        </div>
+        <div class="stat">
+          <span>זמן</span>
+          <strong id="elapsed">—</strong>
+        </div>
+      </section>
+
+      <section class="moves-card">
+        <div class="panel-heading">
+          <h2>מהלכים</h2>
+        </div>
+        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+      </section>
+
+
+    </aside>
+  </section>
+</main>
+
+<!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
+<script>
+// ===== חוקי השחמט =====
 "use strict";
 // =====================================================================
 // chess-rules.js — THE RULES OF CHESS
@@ -1590,12 +1439,9 @@ function uciToMove(uci) {
     promotion: uci[4] ? uci[4].toUpperCase() : null
   };
 }
-
-
-==========================================================================================
-FILE: chess-modular/ai.js
-==========================================================================================
-
+</script>
+<script>
+// ===== מנוע המחשב =====
 "use strict";
 // =====================================================================
 // ai.js — THE COMPUTER PLAYER
@@ -1953,12 +1799,9 @@ function findBestMove(position, maxDepth) {
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
   return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
-
-
-==========================================================================================
-FILE: chess-modular/game.js
-==========================================================================================
-
+</script>
+<script>
+// ===== ניהול המשחק =====
 "use strict";
 // =====================================================================
 // game.js — THE USER INTERFACE
@@ -2521,12 +2364,9 @@ ui.flip.addEventListener("click", () => {
 // הדף נטען במצב המתנה; משחק מתחיל רק אחרי לחיצה על "משחק חדש".
 game.history = [toFEN(game.position)];
 render();
-
-
-==========================================================================================
-FILE: chess-modular/online.js
-==========================================================================================
-
+</script>
+<script>
+// ===== משחק אונליין =====
 "use strict";
 // =====================================================================
 // online.js — PLAYING AGAINST ANOTHER PERSON OVER THE INTERNET
@@ -2593,6 +2433,7 @@ function showOnlineInfo(message, link = "") {
 // מחדש. כך, אם מרעננים את הדף, הכתובת עדיין מכילה את קוד החדר
 // ואפשר לחזור לאותו משחק.
 function setAddress(url) {
+  if (location.protocol === "file:") return;
   window.history.replaceState({}, "", url.pathname + url.search + url.hash);
 }
 
@@ -2677,11 +2518,17 @@ function onRoomEntered(message) {
   // The server sends color 0 for white and 1 for black.
   online.color = message.color === 0 ? "w" : "b";
   // The token lets us rejoin the same seat after a page refresh.
-  sessionStorage.setItem("chess-room-token:" + message.room, message.token);
+  try {
+    sessionStorage.setItem("chess-room-token:" + message.room, message.token);
+  } catch (error) {
+    // אחסון אינו חובה להפעלת המשחק.
+  }
   onlineUi.roomCode.value = message.room;
   onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
-  const shareLink = new URL(location.href);
+  const shareLink = location.protocol === "file:"
+    ? new URL("https://shach.onrender.com/")
+    : new URL(location.href);
   shareLink.searchParams.set("room", message.room);
   setAddress(shareLink);
   showOnlineInfo("קוד החדר: " + message.room + " · שלח את הקישור לחבר", shareLink.href);
@@ -2801,12 +2648,21 @@ function startOnlineGame(action, room) {
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
-  const protocol = location.protocol === "https:" ? "wss://" : "ws://";
-  const thisSocket = new WebSocket(protocol + location.host + "/ws");
+  const socketAddress = location.protocol === "file:"
+    ? "wss://shach.onrender.com/ws"
+    : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  const thisSocket = new WebSocket(socketAddress);
   socket = thisSocket;
 
   thisSocket.addEventListener("open", () => {
-    const token = action === "join" ? sessionStorage.getItem("chess-room-token:" + room) : null;
+    let token = null;
+    if (action === "join") {
+      try {
+        token = sessionStorage.getItem("chess-room-token:" + room);
+      } catch (error) {
+        token = null;
+      }
+    }
     send({ type: action, room, token });
   });
   thisSocket.addEventListener("message", onServerMessage);
@@ -2868,510 +2724,6 @@ if (ROOM_CODE_PATTERN.test(invitedRoom)) {
   setStatus('קישור הזמנה מוכן. לחץ על "הצטרף לחדר" כדי להצטרף.');
 }
 
-
-==========================================================================================
-FILE: chess-modular/knight.svg
-==========================================================================================
-
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="פרש שחמט">
-  <text x="50%" y="52%" text-anchor="middle" dominant-baseline="central"
-        font-family="Segoe UI Symbol, Noto Sans Symbols 2, DejaVu Sans, serif"
-        font-size="56" fill="#dab275">♞</text>
-</svg>
-
-
-==========================================================================================
-FILE: online-server/package.json
-==========================================================================================
-
-{
-  "name": "shach-online-server",
-  "version": "1.0.0",
-  "private": true,
-  "description": "WebSocket matchmaking and authoritative chess game server for SHACH",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "chess.js": "1.4.0",
-    "ws": "8.23.0"
-  }
-}
-
-
-==========================================================================================
-FILE: online-server/server.js
-==========================================================================================
-
-"use strict";
-
-const http = require("node:http");
-const crypto = require("node:crypto");
-const { WebSocketServer, WebSocket } = require("ws");
-const { Chess } = require("chess.js");
-
-const PORT = Number(process.env.PORT) || 10000;
-const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
-const ALLOWED_ORIGINS = new Set([
-  "https://shach.onrender.com",
-  "http://localhost:8000",
-  "http://127.0.0.1:8000"
-]);
-
-const rooms = new Map();
-
-function send(ws, message) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(message));
-  }
-}
-
-function createRoomCode() {
-  let code;
-  do {
-    code = crypto.randomBytes(3).toString("hex").toUpperCase();
-  } while (rooms.has(code));
-  return code;
-}
-
-function createToken() {
-  return crypto.randomBytes(24).toString("hex");
-}
-
-function connectedPlayers(room) {
-  return room.players.filter(player =>
-    player && player.ws && player.ws.readyState === WebSocket.OPEN
-  ).length;
-}
-
-function clockSnapshot(room) {
-  const remaining = room.clock.remainingMs.slice();
-  const activeSide = room.game.turn() === "w" ? 0 : 1;
-
-  if (room.clock.startedAt !== null && !room.finished) {
-    remaining[activeSide] = Math.max(
-      0,
-      remaining[activeSide] - (Date.now() - room.clock.startedAt)
-    );
-  }
-
-  return {
-    initialMs: room.clock.initialMs,
-    incrementMs: room.clock.incrementMs,
-    remaining,
-    activeColor: room.game.turn(),
-    running: room.clock.startedAt !== null && !room.finished,
-    serverNow: Date.now()
-  };
-}
-
-function sendRoomState(ws, room, color, token, type) {
-  send(ws, {
-    type,
-    room: room.id,
-    color,
-    token,
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: room.finished,
-    clock: clockSnapshot(room)
-  });
-}
-
-function sendRoomError(ws, room, message) {
-  send(ws, {
-    type: "room_error",
-    message,
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: room.finished,
-    clock: clockSnapshot(room)
-  });
-}
-
-function finishGame(room, message) {
-  if (room.finished) return;
-
-  const clock = clockSnapshot(room);
-  if (room.clock.startedAt !== null && room.clock.initialMs > 0) {
-    const activeSide = room.game.turn() === "w" ? 0 : 1;
-    room.clock.remainingMs[activeSide] = clock.remaining[activeSide];
-  }
-
-  room.clock.startedAt = null;
-  room.finished = true;
-
-  const finalState = {
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: true,
-    clock: clockSnapshot(room)
-  };
-
-  for (const player of room.players) {
-    if (player) send(player.ws, { type: "game_over", message, ...finalState });
-  }
-}
-
-function expireClock(room, side) {
-  if (room.finished) return;
-
-  room.clock.remainingMs[side] = 0;
-  room.clock.startedAt = null;
-
-  const loser = side === 0 ? "הלבן" : "השחור";
-  const winner = side === 0 ? "השחור" : "הלבן";
-  const message = room.game.isInsufficientMaterial()
-    ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
-    : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
-
-  finishGame(room, message);
-}
-
-function sendRoomStatus(room) {
-  const count = connectedPlayers(room);
-
-  if (
-    count === 2 &&
-    room.clock.initialMs > 0 &&
-    room.clock.startedAt === null &&
-    !room.finished
-  ) {
-    room.clock.startedAt = Date.now();
-  }
-
-  const status = {
-    type: "room_status",
-    connectedPlayers: count,
-    ready: count === 2,
-    clock: clockSnapshot(room)
-  };
-
-  for (const player of room.players) {
-    if (player) send(player.ws, status);
-  }
-}
-
-function attachPlayer(room, color, ws, token) {
-  const previous = room.players[color] && room.players[color].ws;
-
-  if (previous && previous !== ws && previous.readyState === WebSocket.OPEN) {
-    previous.close(4001, "Reconnected in another tab");
-  }
-
-  room.players[color] = { token, ws };
-  ws.roomId = room.id;
-  ws.color = color;
-  room.lastActivity = Date.now();
-}
-
-function createGameRoom(ws, message) {
-  const id = createRoomCode();
-  const allowedTimes = [0, 60000, 180000, 300000, 600000, 900000, 1800000];
-  const allowedIncrements = [0, 1000, 2000, 3000, 5000, 10000];
-
-  const requestedTime = Number(message.initialMs);
-  const requestedIncrement = Number(message.incrementMs);
-  const initialMs = allowedTimes.includes(requestedTime) ? requestedTime : 600000;
-  const incrementMs =
-    initialMs && allowedIncrements.includes(requestedIncrement)
-      ? requestedIncrement
-      : 0;
-
-  const room = {
-    id,
-    game: new Chess(),
-    players: [null, null],
-    moves: [],
-    history: [],
-    finished: false,
-    lastActivity: Date.now(),
-    clock: {
-      initialMs,
-      incrementMs,
-      remainingMs: [initialMs, initialMs],
-      startedAt: null
-    }
-  };
-
-  room.history.push(room.game.fen());
-  const token = createToken();
-
-  attachPlayer(room, 0, ws, token);
-  rooms.set(id, room);
-
-  sendRoomState(ws, room, 0, token, "room_created");
-  sendRoomStatus(room);
-}
-
-function joinGameRoom(ws, message) {
-  const id = String(message.room || "").toUpperCase();
-
-  if (!ROOM_CODE_PATTERN.test(id)) {
-    send(ws, { type: "room_error", message: "קוד החדר אינו תקין." });
-    return;
-  }
-
-  const room = rooms.get(id);
-  if (!room) {
-    send(ws, {
-      type: "room_error",
-      message: "החדר לא נמצא. בקש מהמארח ליצור חדר חדש."
-    });
-    return;
-  }
-
-  let color = -1;
-  let token = String(message.token || "");
-
-  if (token) {
-    color = room.players.findIndex(player => player && player.token === token);
-  }
-
-  if (color < 0) {
-    if (token) {
-      send(ws, {
-        type: "room_error",
-        message: "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי."
-      });
-      return;
-    }
-
-    color = room.players[0] === null ? 0 : room.players[1] === null ? 1 : -1;
-    if (color < 0) {
-      send(ws, { type: "room_error", message: "החדר מלא. אפשר להצטרף רק שני שחקנים." });
-      return;
-    }
-
-    token = createToken();
-  }
-
-  attachPlayer(room, color, ws, token);
-  sendRoomState(ws, room, color, token, "room_joined");
-  sendRoomStatus(room);
-}
-
-function handleMove(ws, room, message) {
-  if (room.finished || connectedPlayers(room) !== 2) {
-    sendRoomError(ws, room, "המשחק אינו מוכן לקבל מהלכים.");
-    return;
-  }
-
-  const side = room.game.turn() === "w" ? 0 : 1;
-  if (ws.color !== side) {
-    sendRoomError(ws, room, "זה לא התור שלך.");
-    return;
-  }
-
-  const uci = String(message.uci || "");
-  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
-    sendRoomError(ws, room, "קידוד המהלך אינו תקין.");
-    return;
-  }
-
-  const now = Date.now();
-  let timeAfterMove = null;
-
-  if (room.clock.initialMs > 0) {
-    const elapsed = room.clock.startedAt === null ? 0 : now - room.clock.startedAt;
-    timeAfterMove = room.clock.remainingMs[side] - elapsed;
-
-    if (timeAfterMove <= 0) {
-      expireClock(room, side);
-      return;
-    }
-  }
-
-  let result;
-  try {
-    result = room.game.move({
-      from: uci.slice(0, 2),
-      to: uci.slice(2, 4),
-      ...(uci.length === 5 ? { promotion: uci[4] } : {})
-    });
-  } catch (_) {
-    result = null;
-  }
-
-  if (!result) {
-    sendRoomError(ws, room, "המהלך אינו חוקי לפי חוקי השחמט.");
-    return;
-  }
-
-  if (room.clock.initialMs > 0) {
-    room.clock.remainingMs[side] = timeAfterMove + room.clock.incrementMs;
-    room.clock.startedAt = null;
-  }
-
-  room.moves.push(uci);
-  room.history.push(room.game.fen());
-
-  let endMessage = null;
-  if (room.game.isGameOver()) {
-    if (room.game.isCheckmate()) {
-      endMessage = room.game.turn() === "w" ? "מט! השחור ניצח." : "מט! הלבן ניצח.";
-    } else if (room.game.isStalemate()) {
-      endMessage = "תיקו — פט.";
-    } else if (room.game.isThreefoldRepetition()) {
-      endMessage = "תיקו — חזרה משולשת.";
-    } else if (room.game.isInsufficientMaterial()) {
-      endMessage = "תיקו — אין מספיק חומר למט.";
-    } else {
-      endMessage = "המשחק הסתיים בתיקו.";
-    }
-  } else if (room.clock.initialMs > 0 && connectedPlayers(room) === 2) {
-    room.clock.startedAt = Date.now();
-  }
-
-  const state = {
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: Boolean(endMessage),
-    clock: clockSnapshot(room)
-  };
-
-  send(ws, { type: "move_accepted", ...state });
-
-  const opponent = room.players[1 - ws.color];
-  if (opponent) {
-    send(opponent.ws, { type: "opponent_move", uci, color: ws.color, ...state });
-  }
-
-  if (endMessage) finishGame(room, endMessage);
-}
-
-function handleMessage(ws, raw) {
-  let message;
-  try {
-    message = JSON.parse(raw.toString());
-  } catch (_) {
-    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
-    return;
-  }
-
-  if (!message || typeof message !== "object") {
-    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
-    return;
-  }
-
-  if (message.type === "create") {
-    createGameRoom(ws, message);
-    return;
-  }
-
-  if (message.type === "join") {
-    joinGameRoom(ws, message);
-    return;
-  }
-
-  const room = rooms.get(ws.roomId);
-  if (!room || !room.players[ws.color] || room.players[ws.color].ws !== ws) {
-    send(ws, {
-      type: "room_error",
-      message: "החיבור לחדר אינו פעיל. פתח את קישור החדר מחדש."
-    });
-    return;
-  }
-
-  room.lastActivity = Date.now();
-
-  if (message.type === "move") {
-    handleMove(ws, room, message);
-  } else if (message.type === "resign") {
-    if (!room.finished) {
-      finishGame(
-        room,
-        ws.color === 0
-          ? "הלבן נכנע — השחור ניצח."
-          : "השחור נכנע — הלבן ניצח."
-      );
-    }
-  }
-}
-
-const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url || "/", "http://localhost").pathname;
-
-  if (pathname === "/health") {
-    response.writeHead(200, {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store"
-    });
-    response.end(JSON.stringify({ ok: true, rooms: rooms.size }));
-    return;
-  }
-
-  response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-  response.end("Not found");
-});
-
-const wss = new WebSocketServer({
-  server,
-  path: "/ws",
-  maxPayload: 2048,
-  verifyClient: ({ origin }, callback) => {
-    callback(!origin || ALLOWED_ORIGINS.has(origin), false, 403, "Origin not allowed");
-  }
-});
-
-wss.on("connection", ws => {
-  ws.on("message", raw => handleMessage(ws, raw));
-
-  ws.on("close", () => {
-    const room = rooms.get(ws.roomId);
-    if (!room) return;
-
-    const player = room.players[ws.color];
-    if (player && player.ws === ws) {
-      player.ws = null;
-      room.lastActivity = Date.now();
-
-      const opponent = room.players[1 - ws.color];
-      send(opponent && opponent.ws, { type: "peer_disconnected" });
-      sendRoomStatus(room);
-    }
-  });
-
-  ws.on("error", () => {});
-});
-
-// חדרים ריקים נשמרים שלוש שעות כדי לאפשר חיבור מחדש אחרי רענון.
-const cleanup = setInterval(() => {
-  const cutoff = Date.now() - 3 * 60 * 60 * 1000;
-  for (const [id, room] of rooms) {
-    if (connectedPlayers(room) === 0 && room.lastActivity < cutoff) {
-      rooms.delete(id);
-    }
-  }
-}, 60 * 1000);
-
-// השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
-const clockMonitor = setInterval(() => {
-  const now = Date.now();
-
-  for (const room of rooms.values()) {
-    if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) {
-      continue;
-    }
-
-    const side = room.game.turn() === "w" ? 0 : 1;
-    if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
-      expireClock(room, side);
-    }
-  }
-}, 250);
-
-server.listen(PORT, "0.0.0.0", () => {
-  console.log("SHACH online server listening on " + PORT);
-});
-
-process.on("SIGTERM", () => {
-  clearInterval(cleanup);
-  clearInterval(clockMonitor);
-  for (const ws of wss.clients) ws.close(1001, "Server restarting");
-  server.close(() => process.exit(0));
-});
+</script>
+</body>
+</html>
