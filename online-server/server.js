@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT) || 10000;
 const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
 const ALLOWED_ORIGINS = new Set([
   "https://shach.onrender.com",
+  "null",
   "http://localhost:8000",
   "http://127.0.0.1:8000"
 ]);
