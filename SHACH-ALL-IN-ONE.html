@@ -7,9 +7,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#211b17">
+  <meta name="theme-color" content="#111722">
   <title>שחמט — משחק לכל המצבים</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23dab275%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23e6bd72%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
   <style>
 /* ================================================================
    style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
@@ -18,16 +18,16 @@
 
 :root {
   color-scheme: dark;
-  --page: #211b17;
-  --surface: #2c241e;
-  --surface-raised: #3a2e25;
-  --line: #584333;
-  --text: #f6eddf;
-  --muted: #c2b29f;
-  --accent: #dab275;
-  --gold: #e9bc6b;
-  --board-light: #f0d9b5;
-  --board-dark: #b58863;
+  --page: #111722;
+  --surface: #1b2635;
+  --surface-raised: #29394c;
+  --line: #34465d;
+  --text: #edf3fb;
+  --muted: #aab9ca;
+  --accent: #e6bd72;
+  --gold: #e6bd72;
+  --board-light: #e9d6b4;
+  --board-dark: #8a674b;
   --danger: #ff8a80;
 
   /* גודל הלוח מוגבל לפי גובה החלון ולפי המקום שנשאר בין שני הטורים. */
@@ -55,9 +55,7 @@ body {
 body {
   overflow: hidden;
   color: var(--text);
-  background:
-    radial-gradient(ellipse at 50% 0%, #3a2b20 0%, transparent 48rem),
-    var(--page);
+  background: radial-gradient(circle at top, #243348 0, #111722 55%);
   font-size: 1rem;
   line-height: 1.45;
 }
@@ -112,10 +110,10 @@ button {
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: linear-gradient(160deg, #33281f, var(--surface) 55%);
+  background: linear-gradient(160deg, #243348, var(--surface) 55%);
   box-shadow: 0 12px 34px #0005;
   direction: rtl;
-  scrollbar-color: #70543b #241c17;
+  scrollbar-color: #34465d #141e2b;
   scrollbar-width: thin;
 }
 
@@ -165,7 +163,7 @@ button {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgba(18, 14, 11, 0.38);
+  background: rgba(20, 30, 43, 0.72);
 }
 
 .panel-label {
@@ -207,7 +205,7 @@ button {
   padding: 9px 5px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #211a15;
+  background: #141e2b;
   text-align: center;
 }
 
@@ -242,11 +240,11 @@ button {
   width: 100%;
   height: 100%;
   padding: 5px;
-  border: 1px solid #a27a51;
+  border: 1px solid #443629;
   border-radius: 3px;
-  background: linear-gradient(135deg, #8c6340 0%, #513621 45%, #745032 100%);
+  background: #443629;
   box-shadow:
-    inset 0 0 0 1px #2b1c12,
+    inset 0 0 0 1px #443629,
     0 12px 36px #0007;
 }
 
@@ -257,7 +255,7 @@ button {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border: 1px solid #382519;
+  border: 1px solid #443629;
   direction: ltr;
   user-select: none;
   touch-action: manipulation;
@@ -297,7 +295,7 @@ button {
 }
 
 .square.selected {
-  box-shadow: inset 0 0 0 5px #e6b84f;
+  box-shadow: inset 0 0 0 5px #f2c14e;
 }
 
 .square.last-move {
@@ -387,7 +385,7 @@ h2 {
 button.action {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
   background: var(--surface-raised);
   color: var(--text);
@@ -407,8 +405,8 @@ button.action:active:not(:disabled) {
 
 button.action.primary {
   border-color: var(--accent);
-  background: linear-gradient(145deg, #e4c18a, #c99a5e);
-  color: #2a1d13;
+  background: var(--gold);
+  color: #20202a;
 }
 
 button.action:disabled {
@@ -420,9 +418,9 @@ input {
   min-width: 0;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
-  background: #19130f;
+  background: #121b27;
   color: var(--text);
   font-size: 0.95rem;
 }
@@ -431,7 +429,7 @@ select {
   min-width: 0;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
   background: #19130f;
   color: var(--text);
@@ -543,7 +541,7 @@ input:focus-visible {
   border: 1px solid var(--line);
   border-radius: 5px;
   background: #19130f;
-  scrollbar-color: #70543b #241c17;
+  scrollbar-color: #34465d #141e2b;
   scrollbar-width: thin;
 }
 
@@ -552,7 +550,7 @@ input:focus-visible {
   grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr);
   gap: 5px;
   padding: 6px 4px;
-  border-bottom: 1px solid #392c22;
+  border-bottom: 1px solid #293849;
   direction: ltr;
   text-align: left;
   font-variant-numeric: tabular-nums;
