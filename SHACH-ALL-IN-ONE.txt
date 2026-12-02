@@ -2407,6 +2407,8 @@ function myColor() {
 //   • ולבסוף: מותר רק אם זה התור של הצבע שלי.
 function canPlayerMove() {
   if (!game.started || game.thinking || game.finished) return false;
+  // במצב אונליין לא משחקים על הלוח המקומי לפני יצירת חדר או הצטרפות אליו.
+  if (game.mode === "online" && !online.active) return false;
   if (online.active && !online.ready) return false;
   return game.position.turn === myColor();
 }
