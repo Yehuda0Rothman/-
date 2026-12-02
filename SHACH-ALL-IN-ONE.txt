@@ -518,8 +518,8 @@ input:focus-visible {
   min-height: 140px;
 }
 
-/* טור המידע: היסטוריית המהלכים ממלאת את כל הגובה שנותר. */
-.info-sidebar .moves-card {
+/* טור הכפתורים: אזור המהלכים ממלא את השטח הפנוי שמתחת לכפתורים. */
+.actions-sidebar .moves-card {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -846,6 +846,13 @@ input:focus-visible {
         </div>
       </section>
 
+      <section class="moves-card">
+        <div class="panel-heading">
+          <h2>מהלכים</h2>
+        </div>
+        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+      </section>
+
     </aside>
 
     <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
@@ -887,14 +894,6 @@ input:focus-visible {
           <span>♚ שחור</span><strong id="blackClock">05:00</strong>
         </div>
       </section>
-
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
-        </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-      </section>
-
 
     </aside>
   </section>
