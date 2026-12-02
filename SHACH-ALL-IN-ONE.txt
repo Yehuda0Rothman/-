@@ -662,10 +662,156 @@ input:focus-visible {
   }
 }
 
+/* ---------- מסך פתיחת משחק ---------- */
+.setup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at 50% 0%, #3a2b20 0%, transparent 48rem), var(--page);
+}
+.setup-card {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(160deg, #33281f, var(--surface) 65%);
+  box-shadow: 0 18px 60px #0009;
+}
+.setup-brand {
+  margin-bottom: 5px;
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+}
+.setup-subtitle {
+  margin: 0 0 22px;
+  color: var(--muted);
+  text-align: center;
+}
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0;
+}
+.setup-field label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.setup-field select,
+.setup-field input { min-height: 42px; }
+.setup-help {
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.setup-start {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  font-size: 1.05rem;
+}
+@media (max-width: 420px) {
+  .setup-card { padding: 18px; }
+}
+
+/* ---------- שעוני המשחק ---------- */
+.clock-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.clock-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #19130f;
+}
+.clock-player span { color: var(--muted); font-size: 0.85rem; }
+.clock-player strong {
+  color: var(--text);
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-variant-numeric: tabular-nums;
+}
+.clock-player.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.clock-player.active strong { color: var(--gold); }
+.clock-player.low strong { color: var(--danger); }
+
   </style>
 </head>
 <body>
-<main class="app-shell">
+<div class="setup-screen" id="setupScreen">
+  <section class="setup-card" aria-labelledby="setupTitle">
+    <div class="setup-brand">♞ SHACH</div>
+    <h1 id="setupTitle" style="margin:0;text-align:center;color:var(--text);font-size:1.25rem">הגדרות משחק</h1>
+    <p class="setup-subtitle">בחר את סוג המשחק ואת תנאי הזמן לפני תחילת המשחק</p>
+
+    <div class="setup-field">
+      <label for="setupMode">סוג המשחק</label>
+      <select id="setupMode">
+        <option value="computer">♞ נגד המחשב</option>
+        <option value="local">♙♟ שני שחקנים באותו מחשב</option>
+        <option value="online">♜ משחק אונליין</option>
+      </select>
+    </div>
+
+    <div class="setup-field">
+      <label for="setupTime">⏱ זמן לכל שחקן</label>
+      <select id="setupTime">
+        <option value="0">ללא הגבלה</option>
+        <option value="1">דקה אחת</option>
+        <option value="3">3 דקות</option>
+        <option value="5" selected>5 דקות</option>
+        <option value="10">10 דקות</option>
+        <option value="15">15 דקות</option>
+        <option value="30">30 דקות</option>
+      </select>
+    </div>
+
+    <div class="setup-field">
+      <label for="setupIncrement">↻ תוספת זמן לכל מהלך</label>
+      <select id="setupIncrement">
+        <option value="0">ללא תוספת</option>
+        <option value="1">שנייה אחת</option>
+        <option value="2">2 שניות</option>
+        <option value="3" selected>3 שניות</option>
+        <option value="5">5 שניות</option>
+        <option value="10">10 שניות</option>
+      </select>
+    </div>
+    <p class="setup-help">התוספת מתווספת לשעון של השחקן אחרי כל מהלך שביצע.</p>
+
+    <div class="setup-field" id="setupDepthRow">
+      <label for="setupDepth">♟ עומק חיפוש מרבי של המחשב (חצאי־מהלכים)</label>
+      <input id="setupDepth" type="number" min="1" max="20" step="1" value="5">
+    </div>
+
+    <button id="startGame" class="action primary setup-start" type="button">התחל משחק</button>
+  </section>
+</div>
+
+<main class="app-shell" id="gameApp" hidden>
+  <select id="gameMode" hidden>
+    <option value="computer">computer</option>
+    <option value="local">local</option>
+    <option value="online">online</option>
+  </select>
+  <div id="searchSettings" hidden></div>
   <section class="game-layout" aria-label="משחק שחמט">
 
     <!-- טור הכפתורים וההגדרות. -->
@@ -673,11 +819,7 @@ input:focus-visible {
 
       <section class="control-card">
         <h2>משחק חדש</h2>
-        <label class="mode-select-label" for="gameMode">בחר מצב משחק</label>
-        <select id="gameMode" class="game-mode-select">
-          <option value="computer">נגד המחשב</option>
-          <option value="local">שני שחקנים באותו מחשב</option>
-        </select>
+        <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
         <div class="controls main-controls">
           <button id="newGame" class="action primary">משחק חדש</button>
           <button id="undo" class="action" disabled>בטל תור</button>
@@ -686,7 +828,7 @@ input:focus-visible {
         </div>
       </section>
 
-      <section class="control-card online-card">
+      <section class="control-card online-card" id="onlineCard">
         <h2>משחק אונליין</h2>
         <div class="online-tools">
           <div class="controls">
@@ -703,14 +845,6 @@ input:focus-visible {
           </div>
         </div>
       </section>
-
-      <section class="control-card search-settings" id="searchSettings">
-        <div class="setting">
-          <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
-          <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
-        </div>
-      </section>
-
 
     </aside>
 
@@ -742,6 +876,15 @@ input:focus-visible {
         <div class="stat">
           <span>זמן</span>
           <strong id="elapsed">—</strong>
+        </div>
+      </section>
+
+      <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
+        <div class="clock-player" id="whiteClockCard">
+          <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
+        </div>
+        <div class="clock-player" id="blackClockCard">
+          <span>♚ שחור</span><strong id="blackClock">05:00</strong>
         </div>
       </section>
 
@@ -1852,7 +1995,20 @@ const ui = {
   depth: document.getElementById("depth"),
   nodes: document.getElementById("nodes"),
   elapsed: document.getElementById("elapsed"),
-  searchDepth: document.getElementById("searchDepth"),
+  searchDepth: document.getElementById("setupDepth"),
+  setupScreen: document.getElementById("setupScreen"),
+  setupMode: document.getElementById("setupMode"),
+  setupTime: document.getElementById("setupTime"),
+  setupIncrement: document.getElementById("setupIncrement"),
+  setupDepthRow: document.getElementById("setupDepthRow"),
+  startGame: document.getElementById("startGame"),
+  gameApp: document.getElementById("gameApp"),
+  onlineCard: document.getElementById("onlineCard"),
+  clockCard: document.getElementById("clockCard"),
+  whiteClock: document.getElementById("whiteClock"),
+  blackClock: document.getElementById("blackClock"),
+  whiteClockCard: document.getElementById("whiteClockCard"),
+  blackClockCard: document.getElementById("blackClockCard"),
   newGame: document.getElementById("newGame"),
   undo: document.getElementById("undo"),
   flip: document.getElementById("flip"),
@@ -1876,8 +2032,17 @@ const game = {
   flipped: false,  // draw the board from black's side?
   thinking: false, // is the computer searching right now?
   finished: false,
-  started: false, // the board is idle until the player presses "New Game"
-  mode: "computer" // "computer" or "local" — the selected type of local game
+  started: false,
+  mode: "computer",
+  clock: {
+    initialMs: 0,
+    incrementMs: 0,
+    remainingMs: [0, 0],
+    activeColor: "w",
+    startedAt: null,
+    enabled: false,
+    onlineSnapshot: null
+  }
 };
 
 // Online-play state. Filled in by online.js; when active, the opponent
@@ -2021,8 +2186,10 @@ function render() {
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
-  ui.searchStats.hidden = game.mode === "local" && !online.active;
-  ui.searchSettings.hidden = game.mode === "local" && !online.active;
+  ui.onlineCard.hidden = game.mode !== "online";
+  ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  ui.searchSettings.hidden = true;
+  updateClockDisplay();
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
@@ -2049,6 +2216,13 @@ function render() {
     return;
   }
 
+  if (game.mode === "online") {
+    ui.modeLabel.textContent = "משחק אונליין";
+    if (game.finished || game.thinking) return;
+    setStatus("צור חדר חדש או הצטרף לחדר בעזרת קוד שקיבלת.");
+    return;
+  }
+
   ui.modeLabel.textContent = "אתה משחק בלבן · המחשב בשחור";
   if (game.finished || game.thinking) return;
   setStatus(game.position.turn === "w" ? "תורך — הלבן משחק." : "תור המחשב.");
@@ -2065,6 +2239,99 @@ function setStatus(text) {
 function clearStats() {
   ui.depth.textContent = ui.nodes.textContent = ui.elapsed.textContent = "—";
 }
+
+function formatClock(ms) {
+  const safeMs = Math.max(0, ms);
+  if (safeMs < 10000) {
+    const seconds = Math.floor(safeMs / 1000);
+    const tenths = Math.floor((safeMs % 1000) / 100);
+    return "0:" + String(seconds).padStart(2, "0") + "." + tenths;
+  }
+  const totalSeconds = Math.ceil(safeMs / 1000);
+  return Math.floor(totalSeconds / 60) + ":" +
+    String(totalSeconds % 60).padStart(2, "0");
+}
+
+function setOnlineClock(snapshot) {
+  if (!snapshot) return;
+  game.clock.onlineSnapshot = { ...snapshot, receivedAt: Date.now() };
+  updateClockDisplay();
+}
+
+function clockValue(color) {
+  const index = color === "w" ? 0 : 1;
+
+  if (online.active) {
+    const snapshot = game.clock.onlineSnapshot;
+    if (!snapshot || snapshot.initialMs <= 0) return null;
+    const elapsed = snapshot.running && snapshot.activeColor === color
+      ? Math.max(0, Date.now() - snapshot.receivedAt)
+      : 0;
+    return Math.max(0, snapshot.remaining[index] - elapsed);
+  }
+
+  if (!game.clock.enabled) return null;
+  const elapsed = game.clock.startedAt !== null && game.clock.activeColor === color
+    ? Math.max(0, Date.now() - game.clock.startedAt)
+    : 0;
+  return Math.max(0, game.clock.remainingMs[index] - elapsed);
+}
+
+function updateClockDisplay() {
+  const whiteMs = clockValue("w");
+  const blackMs = clockValue("b");
+  const visible = whiteMs !== null && blackMs !== null;
+  ui.clockCard.hidden = !visible;
+  if (!visible) return;
+
+  ui.whiteClock.textContent = formatClock(whiteMs);
+  ui.blackClock.textContent = formatClock(blackMs);
+
+  const activeColor = online.active
+    ? game.clock.onlineSnapshot?.activeColor
+    : game.clock.activeColor;
+
+  for (const [color, card, value] of [
+    ["w", ui.whiteClockCard, whiteMs],
+    ["b", ui.blackClockCard, blackMs]
+  ]) {
+    card.classList.toggle("active", !game.finished && activeColor === color);
+    card.classList.toggle("low", value <= 10000);
+  }
+}
+
+function finishOnTime(color) {
+  const index = color === "w" ? 0 : 1;
+  game.clock.remainingMs[index] = 0;
+  game.clock.startedAt = null;
+
+  const loser = color === "w" ? "הלבן" : "השחור";
+  const winner = color === "w" ? "השחור" : "הלבן";
+  if (insufficientMaterial(game.position.board)) {
+    endGame("הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט.");
+  } else {
+    endGame("הזמן של " + loser + " אזל — " + winner + " ניצח.");
+  }
+  render();
+}
+
+function refreshClock() {
+  if (
+    game.started && !game.finished && !online.active &&
+    game.clock.enabled && game.clock.startedAt !== null
+  ) {
+    const index = game.clock.activeColor === "w" ? 0 : 1;
+    const remaining = game.clock.remainingMs[index] -
+      (Date.now() - game.clock.startedAt);
+    if (remaining <= 0) {
+      finishOnTime(game.clock.activeColor);
+      return;
+    }
+  }
+  updateClockDisplay();
+}
+
+setInterval(refreshClock, 100);
 
 // ---------------------------------------------------------------------
 // Playing moves
@@ -2084,10 +2351,32 @@ function clearSelection() {
 //   3. שומרת את העמדה החדשה בהיסטוריה (לביטול מהלך ולבדיקת חזרה משולשת).
 //   4. מבטלת את הבחירה.
 function playMove(move) {
+  const movingColor = game.position.turn;
+
+  if (!online.active && game.clock.enabled) {
+    const index = movingColor === "w" ? 0 : 1;
+    const elapsed = game.clock.startedAt === null ? 0 : Date.now() - game.clock.startedAt;
+    game.clock.remainingMs[index] -= elapsed;
+
+    if (game.clock.remainingMs[index] <= 0) {
+      finishOnTime(movingColor);
+      return false;
+    }
+
+    game.clock.remainingMs[index] += game.clock.incrementMs;
+  }
+
   game.moveList.push(moveToUci(move));
   game.position = makeMove(game.position, move);
   game.history.push(toFEN(game.position));
   clearSelection();
+
+  if (!online.active && game.clock.enabled) {
+    game.clock.activeColor = game.position.turn;
+    game.clock.startedAt = Date.now();
+  }
+  updateClockDisplay();
+  return true;
 }
 
 /** Called after every move: check for game end, redraw, maybe let the AI play. */
@@ -2146,7 +2435,7 @@ function onBoardClick(event) {
   if (choices.length > 0) {
     // Promotion creates 4 moves to the same square; always choose the queen.
     const move = choices.find(m => m.promotion === "Q") || choices[0];
-    playMove(move);
+    if (!playMove(move)) return;
     if (online.active) sendOnlineMove(moveToUci(move));
     afterMove();
     return;
@@ -2241,6 +2530,7 @@ function insufficientMaterial(board) {
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
 function endGame(message) {
   game.finished = true;
+  game.clock.startedAt = null;
   setStatus(message);
 }
 
@@ -2289,16 +2579,23 @@ function checkGameEnd() {
 // רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
 function newGame() {
   if (online.active) leaveOnlineGame();
-  game.mode = ui.gameMode.value === "local" ? "local" : "computer";
+  game.mode = ui.gameMode.value === "local" ? "local"
+    : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
   game.started = true;
+  game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
+  game.clock.activeColor = "w";
+  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? Date.now() : null;
+  game.clock.onlineSnapshot = null;
   clearSelection();
   clearStats();
-  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל." : "משחק חדש — אתה בלבן.");
+  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל."
+    : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
+    : "משחק חדש — אתה בלבן.");
   render();
 }
 
@@ -2315,6 +2612,10 @@ function undoTurn() {
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
+  if (game.clock.enabled) {
+    game.clock.activeColor = "w";
+    game.clock.startedAt = Date.now();
+  }
   clearSelection();
   clearStats();
   render();
@@ -2361,7 +2662,34 @@ ui.flip.addEventListener("click", () => {
   renderBoard();
 });
 
-// הדף נטען במצב המתנה; משחק מתחיל רק אחרי לחיצה על "משחק חדש".
+ui.setupMode.addEventListener("change", () => {
+  ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+});
+
+ui.setupTime.addEventListener("change", () => {
+  const unlimited = Number(ui.setupTime.value) === 0;
+  if (unlimited) ui.setupIncrement.value = "0";
+  ui.setupIncrement.disabled = unlimited;
+  if (!unlimited && ui.setupIncrement.value === "0") ui.setupIncrement.value = "3";
+});
+
+function startConfiguredGame() {
+  game.mode = ui.setupMode.value;
+  ui.gameMode.value = game.mode;
+  game.clock.initialMs = Number(ui.setupTime.value) * 60 * 1000;
+  game.clock.incrementMs = game.clock.initialMs ? Number(ui.setupIncrement.value) * 1000 : 0;
+  game.clock.enabled = game.mode !== "online" && game.clock.initialMs > 0;
+
+  getSearchDepth();
+  ui.gameApp.hidden = false;
+  ui.setupScreen.hidden = true;
+  newGame();
+}
+
+ui.startGame.addEventListener("click", startConfiguredGame);
+ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
+
 game.history = [toFEN(game.position)];
 render();
 </script>
@@ -2451,6 +2779,7 @@ function applyServerState(message) {
   if (Array.isArray(message.history) && message.history.length) game.history = message.history.slice();
   else if (message.fen) game.history = [message.fen];
   if (Array.isArray(message.moves)) game.moveList = message.moves.slice();
+  if (message.clock) setOnlineClock(message.clock);
   game.finished = Boolean(message.finished);
   game.thinking = false;
   clearSelection();
@@ -2547,6 +2876,7 @@ function onRoomEntered(message) {
 //      יש הבדל — השרת צודק, טוענים את המצב שלו.
 //   5. afterMove — בודק סוף משחק ומצייר.
 function onOpponentMove(message) {
+  if (message.clock) setOnlineClock(message.clock);
   const requested = typeof message.uci === "string" && message.uci.length >= 4
     ? uciToMove(message.uci)
     : null;
@@ -2592,6 +2922,7 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
+      if (message.clock) setOnlineClock(message.clock);
       setStatus(message.ready ? "שני השחקנים מחוברים. הלבן מתחיל!" : "ממתין לחיבור השחקן השני…");
       render();
       break;
@@ -2599,9 +2930,11 @@ function onServerMessage(event) {
       onOpponentMove(message);
       break;
     case "move_accepted":
+      if (message.clock) setOnlineClock(message.clock);
       if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
       break;
     case "game_over":
+      if (message.clock) setOnlineClock(message.clock);
       game.thinking = false;
       endGame(message.message || "המשחק הסתיים.");
       render();
@@ -2663,7 +2996,13 @@ function startOnlineGame(action, room) {
         token = null;
       }
     }
-    send({ type: action, room, token });
+    send({
+      type: action,
+      room,
+      token,
+      initialMs: game.clock.initialMs,
+      incrementMs: game.clock.incrementMs
+    });
   });
   thisSocket.addEventListener("message", onServerMessage);
   thisSocket.addEventListener("close", () => {
