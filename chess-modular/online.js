@@ -1,3 +1,4 @@
+// ===== משחק אונליין =====
 "use strict";
 // =====================================================================
 // online.js — PLAYING AGAINST ANOTHER PERSON OVER THE INTERNET
@@ -64,6 +65,7 @@ function showOnlineInfo(message, link = "") {
 // מחדש. כך, אם מרעננים את הדף, הכתובת עדיין מכילה את קוד החדר
 // ואפשר לחזור לאותו משחק.
 function setAddress(url) {
+  if (location.protocol === "file:") return;
   window.history.replaceState({}, "", url.pathname + url.search + url.hash);
 }
 
@@ -81,6 +83,7 @@ function applyServerState(message) {
   if (Array.isArray(message.history) && message.history.length) game.history = message.history.slice();
   else if (message.fen) game.history = [message.fen];
   if (Array.isArray(message.moves)) game.moveList = message.moves.slice();
+  if (message.clock) setOnlineClock(message.clock);
   game.finished = Boolean(message.finished);
   game.thinking = false;
   clearSelection();
@@ -148,11 +151,17 @@ function onRoomEntered(message) {
   // The server sends color 0 for white and 1 for black.
   online.color = message.color === 0 ? "w" : "b";
   // The token lets us rejoin the same seat after a page refresh.
-  sessionStorage.setItem("chess-room-token:" + message.room, message.token);
+  try {
+    sessionStorage.setItem("chess-room-token:" + message.room, message.token);
+  } catch (error) {
+    // אחסון אינו חובה להפעלת המשחק.
+  }
   onlineUi.roomCode.value = message.room;
   onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
-  const shareLink = new URL(location.href);
+  const shareLink = location.protocol === "file:"
+    ? new URL("https://shach.onrender.com/")
+    : new URL(location.href);
   shareLink.searchParams.set("room", message.room);
   setAddress(shareLink);
   showOnlineInfo("קוד החדר: " + message.room + " · שלח את הקישור לחבר", shareLink.href);
@@ -171,6 +180,7 @@ function onRoomEntered(message) {
 //      יש הבדל — השרת צודק, טוענים את המצב שלו.
 //   5. afterMove — בודק סוף משחק ומצייר.
 function onOpponentMove(message) {
+  if (message.clock) setOnlineClock(message.clock);
   const requested = typeof message.uci === "string" && message.uci.length >= 4
     ? uciToMove(message.uci)
     : null;
@@ -216,6 +226,7 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
+      if (message.clock) setOnlineClock(message.clock);
       setStatus(message.ready ? "שני השחקנים מחוברים. הלבן מתחיל!" : "ממתין לחיבור השחקן השני…");
       render();
       break;
@@ -223,9 +234,11 @@ function onServerMessage(event) {
       onOpponentMove(message);
       break;
     case "move_accepted":
+      if (message.clock) setOnlineClock(message.clock);
       if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
       break;
     case "game_over":
+      if (message.clock) setOnlineClock(message.clock);
       game.thinking = false;
       endGame(message.message || "המשחק הסתיים.");
       render();
@@ -272,13 +285,28 @@ function startOnlineGame(action, room) {
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
-  const protocol = location.protocol === "https:" ? "wss://" : "ws://";
-  const thisSocket = new WebSocket(protocol + location.host + "/ws");
+  const socketAddress = location.protocol === "file:"
+    ? "wss://shach.onrender.com/ws"
+    : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  const thisSocket = new WebSocket(socketAddress);
   socket = thisSocket;
 
   thisSocket.addEventListener("open", () => {
-    const token = action === "join" ? sessionStorage.getItem("chess-room-token:" + room) : null;
-    send({ type: action, room, token });
+    let token = null;
+    if (action === "join") {
+      try {
+        token = sessionStorage.getItem("chess-room-token:" + room);
+      } catch (error) {
+        token = null;
+      }
+    }
+    send({
+      type: action,
+      room,
+      token,
+      initialMs: game.clock.initialMs,
+      incrementMs: game.clock.incrementMs
+    });
   });
   thisSocket.addEventListener("message", onServerMessage);
   thisSocket.addEventListener("close", () => {

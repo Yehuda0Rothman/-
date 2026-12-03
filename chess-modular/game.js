@@ -1,3 +1,4 @@
+// ===== ניהול המשחק =====
 "use strict";
 // =====================================================================
 // game.js — THE USER INTERFACE
@@ -48,7 +49,20 @@ const ui = {
   depth: document.getElementById("depth"),
   nodes: document.getElementById("nodes"),
   elapsed: document.getElementById("elapsed"),
-  searchDepth: document.getElementById("searchDepth"),
+  searchDepth: document.getElementById("setupDepth"),
+  setupScreen: document.getElementById("setupScreen"),
+  setupMode: document.getElementById("setupMode"),
+  setupTime: document.getElementById("setupTime"),
+  setupIncrement: document.getElementById("setupIncrement"),
+  setupDepthRow: document.getElementById("setupDepthRow"),
+  startGame: document.getElementById("startGame"),
+  gameApp: document.getElementById("gameApp"),
+  onlineCard: document.getElementById("onlineCard"),
+  clockCard: document.getElementById("clockCard"),
+  whiteClock: document.getElementById("whiteClock"),
+  blackClock: document.getElementById("blackClock"),
+  whiteClockCard: document.getElementById("whiteClockCard"),
+  blackClockCard: document.getElementById("blackClockCard"),
   newGame: document.getElementById("newGame"),
   undo: document.getElementById("undo"),
   flip: document.getElementById("flip"),
@@ -72,8 +86,17 @@ const game = {
   flipped: false,  // draw the board from black's side?
   thinking: false, // is the computer searching right now?
   finished: false,
-  started: false, // the board is idle until the player presses "New Game"
-  mode: "computer" // "computer" or "local" — the selected type of local game
+  started: false,
+  mode: "computer",
+  clock: {
+    initialMs: 0,
+    incrementMs: 0,
+    remainingMs: [0, 0],
+    activeColor: "w",
+    startedAt: null,
+    enabled: false,
+    onlineSnapshot: null
+  }
 };
 
 // Online-play state. Filled in by online.js; when active, the opponent
@@ -217,8 +240,10 @@ function render() {
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
-  ui.searchStats.hidden = game.mode === "local" && !online.active;
-  ui.searchSettings.hidden = game.mode === "local" && !online.active;
+  ui.onlineCard.hidden = game.mode !== "online";
+  ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  ui.searchSettings.hidden = true;
+  updateClockDisplay();
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
@@ -245,6 +270,13 @@ function render() {
     return;
   }
 
+  if (game.mode === "online") {
+    ui.modeLabel.textContent = "משחק אונליין";
+    if (game.finished || game.thinking) return;
+    setStatus("צור חדר חדש או הצטרף לחדר בעזרת קוד שקיבלת.");
+    return;
+  }
+
   ui.modeLabel.textContent = "אתה משחק בלבן · המחשב בשחור";
   if (game.finished || game.thinking) return;
   setStatus(game.position.turn === "w" ? "תורך — הלבן משחק." : "תור המחשב.");
@@ -261,6 +293,99 @@ function setStatus(text) {
 function clearStats() {
   ui.depth.textContent = ui.nodes.textContent = ui.elapsed.textContent = "—";
 }
+
+function formatClock(ms) {
+  const safeMs = Math.max(0, ms);
+  if (safeMs < 10000) {
+    const seconds = Math.floor(safeMs / 1000);
+    const tenths = Math.floor((safeMs % 1000) / 100);
+    return "0:" + String(seconds).padStart(2, "0") + "." + tenths;
+  }
+  const totalSeconds = Math.ceil(safeMs / 1000);
+  return Math.floor(totalSeconds / 60) + ":" +
+    String(totalSeconds % 60).padStart(2, "0");
+}
+
+function setOnlineClock(snapshot) {
+  if (!snapshot) return;
+  game.clock.onlineSnapshot = { ...snapshot, receivedAt: Date.now() };
+  updateClockDisplay();
+}
+
+function clockValue(color) {
+  const index = color === "w" ? 0 : 1;
+
+  if (online.active) {
+    const snapshot = game.clock.onlineSnapshot;
+    if (!snapshot || snapshot.initialMs <= 0) return null;
+    const elapsed = snapshot.running && snapshot.activeColor === color
+      ? Math.max(0, Date.now() - snapshot.receivedAt)
+      : 0;
+    return Math.max(0, snapshot.remaining[index] - elapsed);
+  }
+
+  if (!game.clock.enabled) return null;
+  const elapsed = game.clock.startedAt !== null && game.clock.activeColor === color
+    ? Math.max(0, Date.now() - game.clock.startedAt)
+    : 0;
+  return Math.max(0, game.clock.remainingMs[index] - elapsed);
+}
+
+function updateClockDisplay() {
+  const whiteMs = clockValue("w");
+  const blackMs = clockValue("b");
+  const visible = whiteMs !== null && blackMs !== null;
+  ui.clockCard.hidden = !visible;
+  if (!visible) return;
+
+  ui.whiteClock.textContent = formatClock(whiteMs);
+  ui.blackClock.textContent = formatClock(blackMs);
+
+  const activeColor = online.active
+    ? game.clock.onlineSnapshot?.activeColor
+    : game.clock.activeColor;
+
+  for (const [color, card, value] of [
+    ["w", ui.whiteClockCard, whiteMs],
+    ["b", ui.blackClockCard, blackMs]
+  ]) {
+    card.classList.toggle("active", !game.finished && activeColor === color);
+    card.classList.toggle("low", value <= 10000);
+  }
+}
+
+function finishOnTime(color) {
+  const index = color === "w" ? 0 : 1;
+  game.clock.remainingMs[index] = 0;
+  game.clock.startedAt = null;
+
+  const loser = color === "w" ? "הלבן" : "השחור";
+  const winner = color === "w" ? "השחור" : "הלבן";
+  if (insufficientMaterial(game.position.board)) {
+    endGame("הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט.");
+  } else {
+    endGame("הזמן של " + loser + " אזל — " + winner + " ניצח.");
+  }
+  render();
+}
+
+function refreshClock() {
+  if (
+    game.started && !game.finished && !online.active &&
+    game.clock.enabled && game.clock.startedAt !== null
+  ) {
+    const index = game.clock.activeColor === "w" ? 0 : 1;
+    const remaining = game.clock.remainingMs[index] -
+      (Date.now() - game.clock.startedAt);
+    if (remaining <= 0) {
+      finishOnTime(game.clock.activeColor);
+      return;
+    }
+  }
+  updateClockDisplay();
+}
+
+setInterval(refreshClock, 100);
 
 // ---------------------------------------------------------------------
 // Playing moves
@@ -280,10 +405,32 @@ function clearSelection() {
 //   3. שומרת את העמדה החדשה בהיסטוריה (לביטול מהלך ולבדיקת חזרה משולשת).
 //   4. מבטלת את הבחירה.
 function playMove(move) {
+  const movingColor = game.position.turn;
+
+  if (!online.active && game.clock.enabled) {
+    const index = movingColor === "w" ? 0 : 1;
+    const elapsed = game.clock.startedAt === null ? 0 : Date.now() - game.clock.startedAt;
+    game.clock.remainingMs[index] -= elapsed;
+
+    if (game.clock.remainingMs[index] <= 0) {
+      finishOnTime(movingColor);
+      return false;
+    }
+
+    game.clock.remainingMs[index] += game.clock.incrementMs;
+  }
+
   game.moveList.push(moveToUci(move));
   game.position = makeMove(game.position, move);
   game.history.push(toFEN(game.position));
   clearSelection();
+
+  if (!online.active && game.clock.enabled) {
+    game.clock.activeColor = game.position.turn;
+    game.clock.startedAt = Date.now();
+  }
+  updateClockDisplay();
+  return true;
 }
 
 /** Called after every move: check for game end, redraw, maybe let the AI play. */
@@ -314,6 +461,8 @@ function myColor() {
 //   • ולבסוף: מותר רק אם זה התור של הצבע שלי.
 function canPlayerMove() {
   if (!game.started || game.thinking || game.finished) return false;
+  // במצב אונליין לא משחקים על הלוח המקומי לפני יצירת חדר או הצטרפות אליו.
+  if (game.mode === "online" && !online.active) return false;
   if (online.active && !online.ready) return false;
   return game.position.turn === myColor();
 }
@@ -342,7 +491,7 @@ function onBoardClick(event) {
   if (choices.length > 0) {
     // Promotion creates 4 moves to the same square; always choose the queen.
     const move = choices.find(m => m.promotion === "Q") || choices[0];
-    playMove(move);
+    if (!playMove(move)) return;
     if (online.active) sendOnlineMove(moveToUci(move));
     afterMove();
     return;
@@ -437,6 +586,7 @@ function insufficientMaterial(board) {
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
 function endGame(message) {
   game.finished = true;
+  game.clock.startedAt = null;
   setStatus(message);
 }
 
@@ -485,16 +635,23 @@ function checkGameEnd() {
 // רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
 function newGame() {
   if (online.active) leaveOnlineGame();
-  game.mode = ui.gameMode.value === "local" ? "local" : "computer";
+  game.mode = ui.gameMode.value === "local" ? "local"
+    : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
   game.started = true;
+  game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
+  game.clock.activeColor = "w";
+  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? Date.now() : null;
+  game.clock.onlineSnapshot = null;
   clearSelection();
   clearStats();
-  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל." : "משחק חדש — אתה בלבן.");
+  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל."
+    : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
+    : "משחק חדש — אתה בלבן.");
   render();
 }
 
@@ -511,6 +668,10 @@ function undoTurn() {
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
+  if (game.clock.enabled) {
+    game.clock.activeColor = "w";
+    game.clock.startedAt = Date.now();
+  }
   clearSelection();
   clearStats();
   render();
@@ -557,6 +718,33 @@ ui.flip.addEventListener("click", () => {
   renderBoard();
 });
 
-// הדף נטען במצב המתנה; משחק מתחיל רק אחרי לחיצה על "משחק חדש".
+ui.setupMode.addEventListener("change", () => {
+  ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+});
+
+ui.setupTime.addEventListener("change", () => {
+  const unlimited = Number(ui.setupTime.value) === 0;
+  if (unlimited) ui.setupIncrement.value = "0";
+  ui.setupIncrement.disabled = unlimited;
+  if (!unlimited && ui.setupIncrement.value === "0") ui.setupIncrement.value = "3";
+});
+
+function startConfiguredGame() {
+  game.mode = ui.setupMode.value;
+  ui.gameMode.value = game.mode;
+  game.clock.initialMs = Number(ui.setupTime.value) * 60 * 1000;
+  game.clock.incrementMs = game.clock.initialMs ? Number(ui.setupIncrement.value) * 1000 : 0;
+  game.clock.enabled = game.mode !== "online" && game.clock.initialMs > 0;
+
+  getSearchDepth();
+  ui.gameApp.hidden = false;
+  ui.setupScreen.hidden = true;
+  newGame();
+}
+
+ui.startGame.addEventListener("click", startConfiguredGame);
+ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
+
 game.history = [toFEN(game.position)];
 render();

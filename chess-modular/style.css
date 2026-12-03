@@ -5,16 +5,16 @@
 
 :root {
   color-scheme: dark;
-  --page: #211b17;
-  --surface: #2c241e;
-  --surface-raised: #3a2e25;
-  --line: #584333;
-  --text: #f6eddf;
-  --muted: #c2b29f;
-  --accent: #dab275;
-  --gold: #e9bc6b;
-  --board-light: #f0d9b5;
-  --board-dark: #b58863;
+  --page: #111722;
+  --surface: #1b2635;
+  --surface-raised: #29394c;
+  --line: #34465d;
+  --text: #edf3fb;
+  --muted: #aab9ca;
+  --accent: #e6bd72;
+  --gold: #e6bd72;
+  --board-light: #e9d6b4;
+  --board-dark: #8a674b;
   --danger: #ff8a80;
 
   /* גודל הלוח מוגבל לפי גובה החלון ולפי המקום שנשאר בין שני הטורים. */
@@ -42,9 +42,7 @@ body {
 body {
   overflow: hidden;
   color: var(--text);
-  background:
-    radial-gradient(ellipse at 50% 0%, #3a2b20 0%, transparent 48rem),
-    var(--page);
+  background: radial-gradient(circle at top, #243348 0, #111722 55%);
   font-size: 1rem;
   line-height: 1.45;
 }
@@ -99,10 +97,10 @@ button {
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: linear-gradient(160deg, #33281f, var(--surface) 55%);
+  background: linear-gradient(160deg, #243348, var(--surface) 55%);
   box-shadow: 0 12px 34px #0005;
   direction: rtl;
-  scrollbar-color: #70543b #241c17;
+  scrollbar-color: #34465d #141e2b;
   scrollbar-width: thin;
 }
 
@@ -152,7 +150,7 @@ button {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgba(18, 14, 11, 0.38);
+  background: rgba(20, 30, 43, 0.72);
 }
 
 .panel-label {
@@ -194,7 +192,7 @@ button {
   padding: 9px 5px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #211a15;
+  background: #141e2b;
   text-align: center;
 }
 
@@ -229,11 +227,11 @@ button {
   width: 100%;
   height: 100%;
   padding: 5px;
-  border: 1px solid #a27a51;
+  border: 1px solid #443629;
   border-radius: 3px;
-  background: linear-gradient(135deg, #8c6340 0%, #513621 45%, #745032 100%);
+  background: #443629;
   box-shadow:
-    inset 0 0 0 1px #2b1c12,
+    inset 0 0 0 1px #443629,
     0 12px 36px #0007;
 }
 
@@ -244,7 +242,7 @@ button {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border: 1px solid #382519;
+  border: 1px solid #443629;
   direction: ltr;
   user-select: none;
   touch-action: manipulation;
@@ -284,7 +282,7 @@ button {
 }
 
 .square.selected {
-  box-shadow: inset 0 0 0 5px #e6b84f;
+  box-shadow: inset 0 0 0 5px #f2c14e;
 }
 
 .square.last-move {
@@ -374,7 +372,7 @@ h2 {
 button.action {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
   background: var(--surface-raised);
   color: var(--text);
@@ -394,8 +392,8 @@ button.action:active:not(:disabled) {
 
 button.action.primary {
   border-color: var(--accent);
-  background: linear-gradient(145deg, #e4c18a, #c99a5e);
-  color: #2a1d13;
+  background: var(--gold);
+  color: #20202a;
 }
 
 button.action:disabled {
@@ -407,9 +405,9 @@ input {
   min-width: 0;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
-  background: #19130f;
+  background: #121b27;
   color: var(--text);
   font-size: 0.95rem;
 }
@@ -418,9 +416,9 @@ select {
   min-width: 0;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid #70543b;
+  border: 1px solid #34465d;
   border-radius: 5px;
-  background: #19130f;
+  background: #121b27;
   color: var(--text);
   font: inherit;
 }
@@ -481,7 +479,7 @@ input:focus-visible {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: #211a15;
+  background: #141e2b;
   color: var(--muted);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
@@ -505,8 +503,8 @@ input:focus-visible {
   min-height: 140px;
 }
 
-/* טור המידע: היסטוריית המהלכים ממלאת את כל הגובה שנותר. */
-.info-sidebar .moves-card {
+/* טור הכפתורים: אזור המהלכים ממלא את השטח הפנוי שמתחת לכפתורים. */
+.actions-sidebar .moves-card {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -529,8 +527,8 @@ input:focus-visible {
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: #19130f;
-  scrollbar-color: #70543b #241c17;
+  background: #121b27;
+  scrollbar-color: #34465d #141e2b;
   scrollbar-width: thin;
 }
 
@@ -539,7 +537,7 @@ input:focus-visible {
   grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr);
   gap: 5px;
   padding: 6px 4px;
-  border-bottom: 1px solid #392c22;
+  border-bottom: 1px solid #293849;
   direction: ltr;
   text-align: left;
   font-variant-numeric: tabular-nums;
@@ -648,3 +646,93 @@ input:focus-visible {
     margin-top: 0;
   }
 }
+
+/* ---------- מסך פתיחת משחק ---------- */
+.setup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, #243348 0, var(--page) 55%);
+}
+.setup-card {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(160deg, #243348, var(--surface) 65%);
+  box-shadow: 0 18px 60px #0009;
+}
+.setup-brand {
+  margin-bottom: 5px;
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+}
+.setup-subtitle {
+  margin: 0 0 22px;
+  color: var(--muted);
+  text-align: center;
+}
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0;
+}
+.setup-field label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.setup-field select,
+.setup-field input { min-height: 42px; }
+.setup-help {
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.setup-start {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  font-size: 1.05rem;
+}
+@media (max-width: 420px) {
+  .setup-card { padding: 18px; }
+}
+
+/* ---------- שעוני המשחק ---------- */
+.clock-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.clock-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #121b27;
+}
+.clock-player span { color: var(--muted); font-size: 0.85rem; }
+.clock-player strong {
+  color: var(--text);
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-variant-numeric: tabular-nums;
+}
+.clock-player.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.clock-player.active strong { color: var(--gold); }
+.clock-player.low strong { color: var(--danger); }

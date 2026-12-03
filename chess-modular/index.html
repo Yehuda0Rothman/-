@@ -1,15 +1,75 @@
+<!-- SHACH: קובץ HTML עצמאי אחד.
+שנה את סיומת הקובץ מ-TXT ל-HTML כדי להפעיל בדפדפן.
+משחק מקוון מתחבר לשרת הקיים בכתובת SHACH.
+-->
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#211b17">
+  <meta name="theme-color" content="#111722">
   <title>שחמט — משחק לכל המצבים</title>
-  <link rel="icon" type="image/svg+xml" href="knight.svg?v=4">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23e6bd72%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="app-shell">
+<div class="setup-screen" id="setupScreen">
+  <section class="setup-card" aria-labelledby="setupTitle">
+    <div class="setup-brand">♞ SHACH</div>
+    <h1 id="setupTitle" style="margin:0;text-align:center;color:var(--text);font-size:1.25rem">הגדרות משחק</h1>
+    <p class="setup-subtitle">בחר את סוג המשחק ואת תנאי הזמן לפני תחילת המשחק</p>
+
+    <div class="setup-field">
+      <label for="setupMode">סוג המשחק</label>
+      <select id="setupMode">
+        <option value="computer">♞ נגד המחשב</option>
+        <option value="local">♙♟ שני שחקנים באותו מחשב</option>
+        <option value="online">♜ משחק אונליין</option>
+      </select>
+    </div>
+
+    <div class="setup-field">
+      <label for="setupTime">⏱ זמן לכל שחקן</label>
+      <select id="setupTime">
+        <option value="0">ללא הגבלה</option>
+        <option value="1">דקה אחת</option>
+        <option value="3">3 דקות</option>
+        <option value="5" selected>5 דקות</option>
+        <option value="10">10 דקות</option>
+        <option value="15">15 דקות</option>
+        <option value="30">30 דקות</option>
+      </select>
+    </div>
+
+    <div class="setup-field">
+      <label for="setupIncrement">↻ תוספת זמן לכל מהלך</label>
+      <select id="setupIncrement">
+        <option value="0">ללא תוספת</option>
+        <option value="1">שנייה אחת</option>
+        <option value="2">2 שניות</option>
+        <option value="3" selected>3 שניות</option>
+        <option value="5">5 שניות</option>
+        <option value="10">10 שניות</option>
+      </select>
+    </div>
+    <p class="setup-help">התוספת מתווספת לשעון של השחקן אחרי כל מהלך שביצע.</p>
+
+    <div class="setup-field" id="setupDepthRow">
+      <label for="setupDepth">♟ עומק חיפוש מרבי של המחשב (חצאי־מהלכים)</label>
+      <input id="setupDepth" type="number" min="1" max="20" step="1" value="5">
+    </div>
+
+    <button id="startGame" class="action primary setup-start" type="button">התחל משחק</button>
+  </section>
+</div>
+
+<main class="app-shell" id="gameApp" hidden>
+  <select id="gameMode" hidden>
+    <option value="computer">computer</option>
+    <option value="local">local</option>
+    <option value="online">online</option>
+  </select>
+  <div id="searchSettings" hidden></div>
   <section class="game-layout" aria-label="משחק שחמט">
 
     <!-- טור הכפתורים וההגדרות. -->
@@ -17,11 +77,7 @@
 
       <section class="control-card">
         <h2>משחק חדש</h2>
-        <label class="mode-select-label" for="gameMode">בחר מצב משחק</label>
-        <select id="gameMode" class="game-mode-select">
-          <option value="computer">נגד המחשב</option>
-          <option value="local">שני שחקנים באותו מחשב</option>
-        </select>
+        <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
         <div class="controls main-controls">
           <button id="newGame" class="action primary">משחק חדש</button>
           <button id="undo" class="action" disabled>בטל תור</button>
@@ -30,7 +86,7 @@
         </div>
       </section>
 
-      <section class="control-card online-card">
+      <section class="control-card online-card" id="onlineCard">
         <h2>משחק אונליין</h2>
         <div class="online-tools">
           <div class="controls">
@@ -48,13 +104,12 @@
         </div>
       </section>
 
-      <section class="control-card search-settings" id="searchSettings">
-        <div class="setting">
-          <label for="searchDepth">עומק חיפוש (חצאי־מהלכים)</label>
-          <input id="searchDepth" type="number" min="1" max="20" step="1" value="5">
+      <section class="moves-card">
+        <div class="panel-heading">
+          <h2>מהלכים</h2>
         </div>
+        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
       </section>
-
 
     </aside>
 
@@ -89,13 +144,14 @@
         </div>
       </section>
 
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
+      <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
+        <div class="clock-player" id="whiteClockCard">
+          <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
         </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+        <div class="clock-player" id="blackClockCard">
+          <span>♚ שחור</span><strong id="blackClock">05:00</strong>
+        </div>
       </section>
-
 
     </aside>
   </section>
