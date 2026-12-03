@@ -775,6 +775,14 @@ input:focus-visible {
       </select>
     </div>
 
+    <div class="setup-field" id="setupColorRow">
+      <label for="setupColor">הצבע שלך במשחק נגד המחשב</label>
+      <select id="setupColor">
+        <option value="w">לבן — המחשב ישחק בשחור</option>
+        <option value="b">שחור — המחשב ישחק בלבן</option>
+      </select>
+    </div>
+
     <div class="setup-field">
       <label for="setupTime">⏱ זמן לכל שחקן</label>
       <select id="setupTime">
@@ -1951,7 +1959,6 @@ function findBestMove(position, maxDepth) {
 
 </script>
 <script>
-
 // ===== ניהול המשחק =====
 "use strict";
 // =====================================================================
@@ -2009,6 +2016,8 @@ const ui = {
   setupTime: document.getElementById("setupTime"),
   setupIncrement: document.getElementById("setupIncrement"),
   setupDepthRow: document.getElementById("setupDepthRow"),
+  setupColorRow: document.getElementById("setupColorRow"),
+  setupColor: document.getElementById("setupColor"),
   startGame: document.getElementById("startGame"),
   gameApp: document.getElementById("gameApp"),
   onlineCard: document.getElementById("onlineCard"),
@@ -2042,6 +2051,7 @@ const game = {
   finished: false,
   started: false,
   mode: "computer",
+  playerColor: "w", // הצבע שבו האדם משחק נגד המחשב
   clock: {
     initialMs: 0,
     incrementMs: 0,
@@ -2190,7 +2200,8 @@ function render() {
   const undoAllowed = !online.active &&
     (game.started ? game.mode === "computer" : ui.gameMode.value === "computer");
   ui.undo.hidden = !undoAllowed;
-  ui.undo.disabled = game.thinking || game.moveList.length === 0;
+  const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
+  ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
@@ -2201,10 +2212,12 @@ function render() {
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
-    const localMode = ui.gameMode.value === "local";
-    ui.modeLabel.textContent = localMode ? "שני שחקנים · אותו מחשב" : "אתה משחק בלבן · המחשב בשחור";
-    ui.searchStats.hidden = localMode;
-    ui.searchSettings.hidden = localMode;
+    const setupMode = ui.gameMode.value;
+    ui.modeLabel.textContent = setupMode === "local" ? "שני שחקנים · אותו מחשב"
+      : setupMode === "online" ? "משחק אונליין"
+      : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
+    ui.searchStats.hidden = setupMode !== "computer";
+    ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     return;
   }
@@ -2231,9 +2244,13 @@ function render() {
     return;
   }
 
-  ui.modeLabel.textContent = "אתה משחק בלבן · המחשב בשחור";
+  ui.modeLabel.textContent = game.playerColor === "b"
+    ? "אתה משחק בשחור · המחשב בלבן"
+    : "אתה משחק בלבן · המחשב בשחור";
   if (game.finished || game.thinking) return;
-  setStatus(game.position.turn === "w" ? "תורך — הלבן משחק." : "תור המחשב.");
+  setStatus(game.position.turn === game.playerColor
+    ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
+    : "תור המחשב.");
 }
 
 // הסבר: כותבת הודעה בשורת הסטטוס שמעל/מתחת ללוח.
@@ -2397,16 +2414,16 @@ function playMove(move) {
 function afterMove() {
   checkGameEnd();
   render();
-  if (!game.finished && !online.active && game.mode === "computer" && game.position.turn === "b") {
+  if (!game.finished && !online.active && game.mode === "computer" && game.position.turn !== game.playerColor) {
     setTimeout(computerMove, 50);
   }
 }
 
 // הסבר: באיזה צבע אני משחק? במשחק מקוון — הצבע שהשרת נתן לי.
-// מול המחשב — תמיד לבן.
+// במשחק מקומי — מי שתורו; מול המחשב — הצבע שנבחר במסך ההגדרות.
 function myColor() {
   if (online.active) return online.color;
-  return game.mode === "local" ? game.position.turn : "w";
+  return game.mode === "local" ? game.position.turn : game.playerColor;
 }
 
 // הסבר: האם מותר לשחקן ללחוץ ולזוז עכשיו? בודקים את כל הסיבות שלא:
@@ -2480,7 +2497,8 @@ function getSearchDepth() {
 //   5. מריצים את findBestMove, מציגים סטטיסטיקות (עומק, עמדות, זמן),
 //      משחקים את המהלך, וקוראים ל-afterMove.
 function computerMove() {
-  if (game.finished || online.active || game.mode !== "computer" || game.position.turn !== "b") return;
+  if (!game.started || game.finished || online.active || game.mode !== "computer" ||
+      game.position.turn === game.playerColor) return;
   game.thinking = true;
   setStatus("המחשב חושב…");
   render();
@@ -2489,7 +2507,8 @@ function computerMove() {
   // setTimeout gives the browser a moment to show "thinking" first.
   setTimeout(() => {
     // The player may have started a new game in the meantime.
-    if (!game.thinking || online.active || game.mode !== "computer" || game.position.turn !== "b") return;
+    if (!game.started || game.finished || !game.thinking || online.active ||
+        game.mode !== "computer" || game.position.turn === game.playerColor) return;
 
     const result = findBestMove(game.position, getSearchDepth());
     game.thinking = false;
@@ -2584,9 +2603,7 @@ function checkGameEnd() {
 // כפתורים — מה קורה כשלוחצים על כל אחד מהכפתורים בדף.
 // ---------------------------------------------------------------------
 
-// הסבר: מתחילה משחק חדש. אם היינו במשחק מקוון — קודם עוזבים אותו.
-// אחר כך מאפסים הכל: עמדת פתיחה, היסטוריה שמכילה רק את עמדת הפתיחה,
-// רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
+// הסבר: מאפסת את מצב המשחק אחרי שבוחרים את ההגדרות ולוחצים "התחל משחק".
 function resetGameState() {
   game.mode = ui.gameMode.value === "local" ? "local"
     : ui.gameMode.value === "online" ? "online" : "computer";
@@ -2604,38 +2621,40 @@ function resetGameState() {
   clearStats();
   setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל."
     : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
-    : "משחק חדש — אתה בלבן.");
+    : game.playerColor === "b" ? "משחק חדש — המחשב פותח בלבן."
+    : "משחק חדש — אתה פותח בלבן.");
   render();
 }
 
-// לאחר יציאה מאונליין חוזרים למסך ההגדרות כדי לבחור משחק אחר.
-function returnToSetupAfterOnline() {
+// בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
+function returnToSetup() {
+  // מאונליין חוזרים לברירת המחדל של משחק נגד המחשב; בשאר המצבים
+  // משאירים את סוג המשחק והצבע שנבחרו כדי שיהיה קל להתחיל שוב.
+  const nextMode = game.mode === "online" ? "computer" : game.mode;
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
   game.started = false;
-  game.mode = "computer";
+  game.mode = nextMode;
   game.clock.startedAt = null;
   game.clock.onlineSnapshot = null;
-  ui.gameMode.value = "computer";
-  ui.setupMode.value = "computer";
-  ui.setupDepthRow.hidden = false;
+  ui.gameMode.value = nextMode;
+  ui.setupMode.value = nextMode;
+  ui.setupColor.value = game.playerColor;
+  ui.setupDepthRow.hidden = nextMode !== "computer";
+  ui.setupColorRow.hidden = nextMode !== "computer";
   clearSelection();
   clearStats();
   ui.gameApp.hidden = true;
   ui.setupScreen.hidden = false;
 }
 
-// במשחק אונליין, "משחק חדש" יוצא מהחדר וחוזר לבחירת סוג המשחק.
+// "משחק חדש" חוזר לבחירת סוג המשחק וההגדרות, גם נגד המחשב וגם בשאר המצבים.
 function newGame() {
-  if (online.active) {
-    leaveOnlineGame();
-    returnToSetupAfterOnline();
-    return;
-  }
-  resetGameState();
+  if (online.active) leaveOnlineGame();
+  returnToSetup();
 }
 
 /** Takes back the player's last move and the computer's reply (computer mode only). */
@@ -2646,13 +2665,17 @@ function newGame() {
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
   if (online.active || game.mode !== "computer" || game.thinking || game.moveList.length === 0) return;
-  const count = Math.min(2, game.moveList.length);
+  // כשאנחנו בשחור, משאירים את מהלך הפתיחה של המחשב על הלוח.
+  const count = game.playerColor === "b"
+    ? Math.min(2, game.moveList.length - 1)
+    : Math.min(2, game.moveList.length);
+  if (count <= 0) return;
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
   if (game.clock.enabled) {
-    game.clock.activeColor = "w";
+    game.clock.activeColor = game.position.turn;
     game.clock.startedAt = Date.now();
   }
   clearSelection();
@@ -2702,7 +2725,9 @@ ui.flip.addEventListener("click", () => {
 });
 
 ui.setupMode.addEventListener("change", () => {
-  ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+  const computerMode = ui.setupMode.value === "computer";
+  ui.setupDepthRow.hidden = !computerMode;
+  ui.setupColorRow.hidden = !computerMode;
 });
 
 ui.setupTime.addEventListener("change", () => {
@@ -2715,18 +2740,26 @@ ui.setupTime.addEventListener("change", () => {
 function startConfiguredGame() {
   game.mode = ui.setupMode.value;
   ui.gameMode.value = game.mode;
+  game.playerColor = ui.setupColor.value === "b" ? "b" : "w";
   game.clock.initialMs = Number(ui.setupTime.value) * 60 * 1000;
   game.clock.incrementMs = game.clock.initialMs ? Number(ui.setupIncrement.value) * 1000 : 0;
   game.clock.enabled = game.mode !== "online" && game.clock.initialMs > 0;
+  game.flipped = game.mode === "computer" && game.playerColor === "b";
 
   getSearchDepth();
   ui.gameApp.hidden = false;
   ui.setupScreen.hidden = true;
-  newGame();
+  resetGameState();
+
+  // אם בחרת לשחק בשחור, המחשב מתחיל במהלך הפתיחה בלבן.
+  if (game.mode === "computer" && game.position.turn !== game.playerColor) {
+    setTimeout(computerMove, 50);
+  }
 }
 
 ui.startGame.addEventListener("click", startConfiguredGame);
 ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
+ui.setupColorRow.hidden = ui.setupMode.value !== "computer";
 ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 game.history = [toFEN(game.position)];
