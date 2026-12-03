@@ -328,8 +328,11 @@ button {
 }
 
 .white-piece {
-  color: #fff9e9;
-  text-shadow: 0 2px 3px #2e2419, 0 0 2px #30251a;
+  color: #fffdf5;
+  /* קו מתאר כהה מסביב לכלי: מבליט אותו גם על משבצת בהירה. */
+  -webkit-text-stroke: clamp(0.7px, calc(var(--board-size) / 520), 1.4px) #40372c;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px rgba(20, 16, 11, 0.9), 0 0 2px rgba(20, 16, 11, 0.75);
 }
 
 .black-piece {
