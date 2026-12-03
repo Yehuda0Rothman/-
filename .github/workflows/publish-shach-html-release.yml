@@ -1,0 +1,48 @@
+name: Publish SHACH standalone HTML
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-shach-html-release.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shach-single-html-release
+  cancel-in-progress: false
+
+jobs:
+  publish-html:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact standalone game
+        uses: actions/checkout@v4
+
+      - name: Verify the standalone HTML file
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "SHACH-ALL-IN-ONE.html"
+          grep -qi '<!doctype html>' "SHACH-ALL-IN-ONE.html"
+          echo "Standalone HTML verified: $(stat -c%s SHACH-ALL-IN-ONE.html) bytes"
+
+      - name: Publish as a direct-download GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="shach-single-html-2026-12-03"
+          asset="SHACH-ALL-IN-ONE.html"
+          notes="SHACH standalone chess game. One self-contained HTML file with CSS and JavaScript embedded. Download the asset and open it in a browser."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "SHACH — Standalone HTML" \
+              --notes "$notes"
+          fi
