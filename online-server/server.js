@@ -151,6 +151,36 @@ function sendRoomStatus(room) {
   }
 }
 
+function pauseRoomClock(room) {
+  if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) return;
+  const snapshot = clockSnapshot(room);
+  const side = room.game.turn() === "w" ? 0 : 1;
+  room.clock.remainingMs[side] = snapshot.remaining[side];
+  room.clock.startedAt = null;
+}
+
+function notifyRoomPlayerLeft(room, color) {
+  const opponent = room.players[1 - color];
+  send(opponent && opponent.ws, { type: "peer_disconnected" });
+  sendRoomStatus(room);
+
+  // כשאף שחקן לא מחובר, החדר נמחק מיד וקודו פנוי לשימוש חוזר.
+  if (connectedPlayers(room) === 0) rooms.delete(room.id);
+}
+
+function leaveRoom(ws, room) {
+  const color = ws.color;
+  const player = room.players[color];
+  if (!player || player.ws !== ws) return;
+
+  pauseRoomClock(room);
+  room.players[color] = null;
+  room.lastActivity = Date.now();
+  ws.roomId = null;
+  ws.color = null;
+  notifyRoomPlayerLeft(room, color);
+}
+
 function attachPlayer(room, color, ws, token) {
   const previous = room.players[color] && room.players[color].ws;
 
@@ -375,7 +405,9 @@ function handleMessage(ws, raw) {
 
   room.lastActivity = Date.now();
 
-  if (message.type === "move") {
+  if (message.type === "leave") {
+    leaveRoom(ws, room);
+  } else if (message.type === "move") {
     handleMove(ws, room, message);
   } else if (message.type === "resign") {
     if (!room.finished) {
@@ -421,29 +453,29 @@ wss.on("connection", ws => {
     const room = rooms.get(ws.roomId);
     if (!room) return;
 
-    const player = room.players[ws.color];
+    const color = ws.color;
+    const player = room.players[color];
     if (player && player.ws === ws) {
+      // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
+      pauseRoomClock(room);
       player.ws = null;
       room.lastActivity = Date.now();
-
-      const opponent = room.players[1 - ws.color];
-      send(opponent && opponent.ws, { type: "peer_disconnected" });
-      sendRoomStatus(room);
+      notifyRoomPlayerLeft(room, color);
     }
+
+    ws.roomId = null;
+    ws.color = null;
   });
 
   ws.on("error", () => {});
 });
 
-// חדרים ריקים נשמרים שלוש שעות כדי לאפשר חיבור מחדש אחרי רענון.
+// ניקוי גיבוי: גם אם אירוע close התפספס, חדר ללא חיבורים מתפנה.
 const cleanup = setInterval(() => {
-  const cutoff = Date.now() - 3 * 60 * 60 * 1000;
   for (const [id, room] of rooms) {
-    if (connectedPlayers(room) === 0 && room.lastActivity < cutoff) {
-      rooms.delete(id);
-    }
+    if (connectedPlayers(room) === 0) rooms.delete(id);
   }
-}, 60 * 1000);
+}, 15 * 1000);
 
 // השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
 const clockMonitor = setInterval(() => {

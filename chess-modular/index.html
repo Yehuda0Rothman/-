@@ -72,88 +72,87 @@
   <div id="searchSettings" hidden></div>
   <section class="game-layout" aria-label="משחק שחמט">
 
-    <!-- טור הכפתורים וההגדרות. -->
-    <aside class="side-panel actions-sidebar">
-
+    <!-- עמודה אחת לכל הכפתורים, ההגדרות והמידע. -->
+<aside class="side-panel actions-sidebar">
       <section class="control-card">
-        <h2>משחק חדש</h2>
-        <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
-        <div class="controls main-controls">
-          <button id="newGame" class="action primary">משחק חדש</button>
-          <button id="undo" class="action" disabled>בטל תור</button>
-          <button id="flip" class="action">הפוך לוח</button>
-          <button id="resign" class="action">כניעה</button>
-        </div>
-      </section>
+              <h2>משחק חדש</h2>
+              <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
+              <div class="controls main-controls">
+                <button id="newGame" class="action primary">משחק חדש</button>
+                <button id="undo" class="action" disabled>בטל תור</button>
+                <button id="flip" class="action">הפוך לוח</button>
+                <button id="resign" class="action">כניעה</button>
+              </div>
+            </section>
 
-      <section class="control-card online-card" id="onlineCard">
-        <h2>משחק אונליין</h2>
-        <div class="online-tools">
-          <div class="controls">
-            <button id="createRoom" class="action primary">צור חדר</button>
-            <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
-            <button id="joinRoom" class="action">הצטרף</button>
-          </div>
-          <div id="onlineInfo" class="online-info" hidden>
-            <span id="onlineInfoText"></span>
-            <div class="controls invite-controls">
-              <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
-              <button id="copyInvite" class="action">העתק קישור</button>
-            </div>
-          </div>
-        </div>
-      </section>
+            <section class="control-card online-card" id="onlineCard">
+              <h2>משחק אונליין</h2>
+              <div class="online-tools">
+                <div class="controls">
+                  <button id="createRoom" class="action primary">צור חדר</button>
+                  <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
+                  <button id="joinRoom" class="action">הצטרף</button>
+                </div>
+                <div id="onlineInfo" class="online-info" hidden>
+                  <span id="onlineInfoText"></span>
+                  <div class="controls invite-controls">
+                    <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
+                    <button id="copyInvite" class="action">העתק קישור</button>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
-        </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-      </section>
+      <!-- מצב המשחק, ההודעות, הנתונים והשעונים בעמודת הפעולות. -->
+      <section class="mode-card" aria-label="מצב המשחק">
+              <span class="panel-label">מצב המשחק</span>
+              <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
+            </section>
 
+            <div id="status" class="status" aria-live="polite" hidden></div>
+
+            <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
+              <div class="stat">
+                <span>עומק</span>
+                <strong id="depth">—</strong>
+              </div>
+              <div class="stat">
+                <span>צמתים</span>
+                <strong id="nodes">—</strong>
+              </div>
+              <div class="stat">
+                <span>זמן</span>
+                <strong id="elapsed">—</strong>
+              </div>
+            </section>
+
+            <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
+              <div class="clock-player" id="whiteClockCard">
+                <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
+              </div>
+              <div class="clock-player" id="blackClockCard">
+                <span>♚ שחור</span><strong id="blackClock">05:00</strong>
+              </div>
+            </section>
     </aside>
 
-    <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
-    <section class="play-area" aria-label="לוח המשחק">
+    <!-- הלוח במרכז. -->
+<section class="play-area" aria-label="לוח המשחק">
       <div class="board-frame">
         <div id="board" role="grid" aria-label="לוח שחמט"></div>
       </div>
     </section>
 
-    <!-- טור המידע והיסטוריית המהלכים. -->
-    <aside class="side-panel info-sidebar">
-      <section class="mode-card" aria-label="מצב המשחק">
-        <span class="panel-label">מצב המשחק</span>
-        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
-      </section>
-
-      <div id="status" class="status" aria-live="polite" hidden></div>
-
-      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
-        <div class="stat">
-          <span>עומק</span>
-          <strong id="depth">—</strong>
-        </div>
-        <div class="stat">
-          <span>צמתים</span>
-          <strong id="nodes">—</strong>
-        </div>
-        <div class="stat">
-          <span>זמן</span>
-          <strong id="elapsed">—</strong>
-        </div>
-      </section>
-
-      <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
-        <div class="clock-player" id="whiteClockCard">
-          <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
-        </div>
-        <div class="clock-player" id="blackClockCard">
-          <span>♚ שחור</span><strong id="blackClock">05:00</strong>
-        </div>
-      </section>
-
+    <!-- עמודה נפרדת שמכילה רק את רשימת המהלכים. -->
+<aside class="side-panel moves-sidebar">
+      <section class="moves-card">
+              <div class="panel-heading">
+                <h2>מהלכים</h2>
+              </div>
+              <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+            </section>
     </aside>
+
   </section>
 </main>
 

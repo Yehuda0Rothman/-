@@ -633,8 +633,7 @@ function checkGameEnd() {
 // הסבר: מתחילה משחק חדש. אם היינו במשחק מקוון — קודם עוזבים אותו.
 // אחר כך מאפסים הכל: עמדת פתיחה, היסטוריה שמכילה רק את עמדת הפתיחה,
 // רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
-function newGame() {
-  if (online.active) leaveOnlineGame();
+function resetGameState() {
   game.mode = ui.gameMode.value === "local" ? "local"
     : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
@@ -653,6 +652,36 @@ function newGame() {
     : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
     : "משחק חדש — אתה בלבן.");
   render();
+}
+
+// לאחר יציאה מאונליין חוזרים למסך ההגדרות כדי לבחור משחק אחר.
+function returnToSetupAfterOnline() {
+  game.position = parseFEN(START_FEN);
+  game.history = [toFEN(game.position)];
+  game.moveList = [];
+  game.thinking = false;
+  game.finished = false;
+  game.started = false;
+  game.mode = "computer";
+  game.clock.startedAt = null;
+  game.clock.onlineSnapshot = null;
+  ui.gameMode.value = "computer";
+  ui.setupMode.value = "computer";
+  ui.setupDepthRow.hidden = false;
+  clearSelection();
+  clearStats();
+  ui.gameApp.hidden = true;
+  ui.setupScreen.hidden = false;
+}
+
+// במשחק אונליין, "משחק חדש" יוצא מהחדר וחוזר לבחירת סוג המשחק.
+function newGame() {
+  if (online.active) {
+    leaveOnlineGame();
+    returnToSetupAfterOnline();
+    return;
+  }
+  resetGameState();
 }
 
 /** Takes back the player's last move and the computer's reply (computer mode only). */

@@ -11,6 +11,7 @@
   <title>שחמט — משחק לכל המצבים</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23e6bd72%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
   <style>
+
 /* ================================================================
    style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
    הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
@@ -88,7 +89,7 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "actions play info";
+  grid-template-areas: "actions play moves";
   align-items: stretch;
   gap: 12px;
   width: 100%;
@@ -121,8 +122,8 @@ button {
   grid-area: actions;
 }
 
-.info-sidebar {
-  grid-area: info;
+.moves-sidebar {
+  grid-area: moves;
 }
 
 .app-header {
@@ -517,7 +518,7 @@ input:focus-visible {
 }
 
 /* טור הכפתורים: אזור המהלכים ממלא את השטח הפנוי שמתחת לכפתורים. */
-.actions-sidebar .moves-card {
+.moves-sidebar .moves-card {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -560,33 +561,30 @@ input:focus-visible {
   color: var(--muted);
 }
 
-/* ---------- חלונות בינוניים: הלוח נשאר גדול והמידע עובר לטור אחד ---------- */
-
+/* ---------- מסכים בינוניים: שתי עמודות צד והלוח במרכז ---------- */
 @media (max-width: 1200px), (max-aspect-ratio: 3 / 2) {
   :root {
-    --side-min: 16rem;
+    --side-min: 12rem;
     --board-size: min(
       calc(100dvh - 16px),
-      calc(100vw - var(--side-min) - 28px)
+      calc(100vw - var(--side-min) - var(--side-min) - 40px)
     );
   }
 
   .game-layout {
-    grid-template-columns: var(--board-size) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    grid-template-areas:
-      "play info"
-      "play actions";
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "actions play moves";
+    gap: 8px;
   }
 
   .side-panel {
-    padding: 10px;
-    gap: 9px;
+    padding: 8px;
+    gap: 7px;
   }
 
   .actions-sidebar,
-  .info-sidebar {
+  .moves-sidebar {
     height: 100%;
     min-height: 0;
   }
@@ -595,12 +593,12 @@ input:focus-visible {
     align-self: center;
   }
 
-  .moves-card {
+  .moves-sidebar .moves-card {
     min-height: 0;
   }
 }
 
-/* ---------- טלפון: לוח תחילה, ואז פעולות ומידע ---------- */
+/* ---------- טלפון: הלוח תחילה, ואז מידע ומהלכים ---------- */
 
 @media (max-width: 800px) {
   html,
@@ -640,7 +638,7 @@ input:focus-visible {
     order: 2;
   }
 
-  .info-sidebar {
+  .moves-sidebar {
     order: 3;
   }
 
@@ -651,7 +649,15 @@ input:focus-visible {
     overflow: visible;
   }
 
-  .moves-card {
+  :root {
+    --board-size: min(calc(100vw - 16px), calc(100dvh - 16px));
+  }
+
+  .piece {
+    font-size: clamp(32px, calc(var(--board-size) / 8.2), 110px);
+  }
+
+  .moves-sidebar .moves-card {
     min-height: 180px;
   }
 
@@ -750,6 +756,7 @@ input:focus-visible {
 .clock-player.active strong { color: var(--gold); }
 .clock-player.low strong { color: var(--danger); }
 
+  
   </style>
 </head>
 <body>
@@ -812,93 +819,93 @@ input:focus-visible {
   <div id="searchSettings" hidden></div>
   <section class="game-layout" aria-label="משחק שחמט">
 
-    <!-- טור הכפתורים וההגדרות. -->
-    <aside class="side-panel actions-sidebar">
-
+    <!-- עמודה אחת לכל הכפתורים, ההגדרות והמידע. -->
+<aside class="side-panel actions-sidebar">
       <section class="control-card">
-        <h2>משחק חדש</h2>
-        <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
-        <div class="controls main-controls">
-          <button id="newGame" class="action primary">משחק חדש</button>
-          <button id="undo" class="action" disabled>בטל תור</button>
-          <button id="flip" class="action">הפוך לוח</button>
-          <button id="resign" class="action">כניעה</button>
-        </div>
-      </section>
+              <h2>משחק חדש</h2>
+              <p class="setup-help">המצב נקבע במסך הפתיחה.</p>
+              <div class="controls main-controls">
+                <button id="newGame" class="action primary">משחק חדש</button>
+                <button id="undo" class="action" disabled>בטל תור</button>
+                <button id="flip" class="action">הפוך לוח</button>
+                <button id="resign" class="action">כניעה</button>
+              </div>
+            </section>
 
-      <section class="control-card online-card" id="onlineCard">
-        <h2>משחק אונליין</h2>
-        <div class="online-tools">
-          <div class="controls">
-            <button id="createRoom" class="action primary">צור חדר</button>
-            <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
-            <button id="joinRoom" class="action">הצטרף</button>
-          </div>
-          <div id="onlineInfo" class="online-info" hidden>
-            <span id="onlineInfoText"></span>
-            <div class="controls invite-controls">
-              <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
-              <button id="copyInvite" class="action">העתק קישור</button>
-            </div>
-          </div>
-        </div>
-      </section>
+            <section class="control-card online-card" id="onlineCard">
+              <h2>משחק אונליין</h2>
+              <div class="online-tools">
+                <div class="controls">
+                  <button id="createRoom" class="action primary">צור חדר</button>
+                  <input id="roomCode" type="text" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר">
+                  <button id="joinRoom" class="action">הצטרף</button>
+                </div>
+                <div id="onlineInfo" class="online-info" hidden>
+                  <span id="onlineInfoText"></span>
+                  <div class="controls invite-controls">
+                    <input id="inviteLink" type="text" readonly aria-label="קישור הזמנה">
+                    <button id="copyInvite" class="action">העתק קישור</button>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-      <section class="moves-card">
-        <div class="panel-heading">
-          <h2>מהלכים</h2>
-        </div>
-        <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
-      </section>
+      <!-- מצב המשחק, ההודעות, הנתונים והשעונים בעמודת הפעולות. -->
+      <section class="mode-card" aria-label="מצב המשחק">
+              <span class="panel-label">מצב המשחק</span>
+              <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
+            </section>
 
+            <div id="status" class="status" aria-live="polite" hidden></div>
+
+            <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
+              <div class="stat">
+                <span>עומק</span>
+                <strong id="depth">—</strong>
+              </div>
+              <div class="stat">
+                <span>צמתים</span>
+                <strong id="nodes">—</strong>
+              </div>
+              <div class="stat">
+                <span>זמן</span>
+                <strong id="elapsed">—</strong>
+              </div>
+            </section>
+
+            <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
+              <div class="clock-player" id="whiteClockCard">
+                <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
+              </div>
+              <div class="clock-player" id="blackClockCard">
+                <span>♚ שחור</span><strong id="blackClock">05:00</strong>
+              </div>
+            </section>
     </aside>
 
-    <!-- הלוח במרכז; גודלו מחושב לפי גובה החלון והרוחב הפנוי. -->
-    <section class="play-area" aria-label="לוח המשחק">
+    <!-- הלוח במרכז. -->
+<section class="play-area" aria-label="לוח המשחק">
       <div class="board-frame">
         <div id="board" role="grid" aria-label="לוח שחמט"></div>
       </div>
     </section>
 
-    <!-- טור המידע והיסטוריית המהלכים. -->
-    <aside class="side-panel info-sidebar">
-      <section class="mode-card" aria-label="מצב המשחק">
-        <span class="panel-label">מצב המשחק</span>
-        <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
-      </section>
-
-      <div id="status" class="status" aria-live="polite" hidden></div>
-
-      <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
-        <div class="stat">
-          <span>עומק</span>
-          <strong id="depth">—</strong>
-        </div>
-        <div class="stat">
-          <span>צמתים</span>
-          <strong id="nodes">—</strong>
-        </div>
-        <div class="stat">
-          <span>זמן</span>
-          <strong id="elapsed">—</strong>
-        </div>
-      </section>
-
-      <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
-        <div class="clock-player" id="whiteClockCard">
-          <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
-        </div>
-        <div class="clock-player" id="blackClockCard">
-          <span>♚ שחור</span><strong id="blackClock">05:00</strong>
-        </div>
-      </section>
-
+    <!-- עמודה נפרדת שמכילה רק את רשימת המהלכים. -->
+<aside class="side-panel moves-sidebar">
+      <section class="moves-card">
+              <div class="panel-heading">
+                <h2>מהלכים</h2>
+              </div>
+              <div id="moves" class="moves" aria-label="היסטוריית מהלכים"></div>
+            </section>
     </aside>
+
   </section>
 </main>
 
 <!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
 <script>
+
 // ===== חוקי השחמט =====
 "use strict";
 // =====================================================================
@@ -1579,8 +1586,10 @@ function uciToMove(uci) {
     promotion: uci[4] ? uci[4].toUpperCase() : null
   };
 }
+
 </script>
 <script>
+
 // ===== מנוע המחשב =====
 "use strict";
 // =====================================================================
@@ -1939,8 +1948,10 @@ function findBestMove(position, maxDepth) {
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
   return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
+
 </script>
 <script>
+
 // ===== ניהול המשחק =====
 "use strict";
 // =====================================================================
@@ -2576,8 +2587,7 @@ function checkGameEnd() {
 // הסבר: מתחילה משחק חדש. אם היינו במשחק מקוון — קודם עוזבים אותו.
 // אחר כך מאפסים הכל: עמדת פתיחה, היסטוריה שמכילה רק את עמדת הפתיחה,
 // רשימת מהלכים ריקה, אין בחירה, אין סטטיסטיקות — ומציירים.
-function newGame() {
-  if (online.active) leaveOnlineGame();
+function resetGameState() {
   game.mode = ui.gameMode.value === "local" ? "local"
     : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
@@ -2596,6 +2606,36 @@ function newGame() {
     : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
     : "משחק חדש — אתה בלבן.");
   render();
+}
+
+// לאחר יציאה מאונליין חוזרים למסך ההגדרות כדי לבחור משחק אחר.
+function returnToSetupAfterOnline() {
+  game.position = parseFEN(START_FEN);
+  game.history = [toFEN(game.position)];
+  game.moveList = [];
+  game.thinking = false;
+  game.finished = false;
+  game.started = false;
+  game.mode = "computer";
+  game.clock.startedAt = null;
+  game.clock.onlineSnapshot = null;
+  ui.gameMode.value = "computer";
+  ui.setupMode.value = "computer";
+  ui.setupDepthRow.hidden = false;
+  clearSelection();
+  clearStats();
+  ui.gameApp.hidden = true;
+  ui.setupScreen.hidden = false;
+}
+
+// במשחק אונליין, "משחק חדש" יוצא מהחדר וחוזר לבחירת סוג המשחק.
+function newGame() {
+  if (online.active) {
+    leaveOnlineGame();
+    returnToSetupAfterOnline();
+    return;
+  }
+  resetGameState();
 }
 
 /** Takes back the player's last move and the computer's reply (computer mode only). */
@@ -2691,8 +2731,10 @@ ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 game.history = [toFEN(game.position)];
 render();
+
 </script>
 <script>
+
 // ===== משחק אונליין =====
 "use strict";
 // =====================================================================
@@ -2801,6 +2843,17 @@ function send(payload) {
 function sendOnlineMove(uci) {
   send({ type: "move", uci });
 }
+// מציג את הגדרות הזמן שנקבעו לחדר על ידי יוצר החדר.
+function describeRoomClock(clock) {
+  const initialMs = Number(clock && clock.initialMs) || 0;
+  const incrementMs = Number(clock && clock.incrementMs) || 0;
+  if (!initialMs) return "ללא הגבלת זמן";
+  const minutes = Math.round(initialMs / 60000);
+  const duration = minutes === 1 ? "דקה אחת" : minutes + " דקות";
+  const increment = Math.round(incrementMs / 1000);
+  return duration + (increment ? " + " + increment + " שניות תוספת" : " ללא תוספת");
+}
+
 
 // הסבר: מודיעה לשרת שאנחנו נכנעים.
 function resignOnlineGame() {
@@ -2814,12 +2867,33 @@ function resignOnlineGame() {
 //   4. מוחקים את ?room=... מהכתובת, כדי שרענון לא יחזיר אותנו לחדר.
 //   5. מציירים מחדש.
 function leaveOnlineGame() {
-  if (socket) socket.close();
+  const oldSocket = socket;
+  const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
+
+  // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
+  if (oldSocket && oldSocket.readyState === WebSocket.OPEN) {
+    oldSocket.send(JSON.stringify({ type: "leave" }));
+  }
   socket = null;
+  if (oldSocket && oldSocket.readyState < WebSocket.CLOSING) {
+    oldSocket.close(1000, "Player left the room");
+  }
+
+  // אסימון של יציאה מכוונת נמחק כדי לאפשר לשחקן אחר להשתמש במקום.
+  if (roomCode) {
+    try {
+      sessionStorage.removeItem("chess-room-token:" + roomCode);
+    } catch (error) {
+      // האחסון אינו חובה להפעלת המשחק.
+    }
+  }
+
   online.active = false;
   online.ready = false;
   online.color = null;
   onlineUi.info.hidden = true;
+  onlineUi.roomCode.value = "";
+  onlineUi.inviteLink.value = "";
   onlineUi.modeLabel.textContent = game.mode === "local"
     ? "שני שחקנים · אותו מחשב"
     : "אתה משחק בלבן · המחשב בשחור";
@@ -2854,12 +2928,22 @@ function onRoomEntered(message) {
   onlineUi.roomCode.value = message.room;
   onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
+  // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
+  if (message.clock) {
+    game.clock.initialMs = Number(message.clock.initialMs) || 0;
+    game.clock.incrementMs = Number(message.clock.incrementMs) || 0;
+  }
+
   const shareLink = location.protocol === "file:"
     ? new URL("https://shach.onrender.com/")
     : new URL(location.href);
   shareLink.searchParams.set("room", message.room);
   setAddress(shareLink);
-  showOnlineInfo("קוד החדר: " + message.room + " · שלח את הקישור לחבר", shareLink.href);
+  const clockDescription = describeRoomClock(message.clock);
+  const clockNote = message.type === "room_joined"
+    ? "הזמן נקבע על ידי יוצר החדר"
+    : "שלח את הקישור לחבר";
+  showOnlineInfo("קוד החדר: " + message.room + " · זמן בחדר: " + clockDescription + " · " + clockNote, shareLink.href);
 
   applyServerState(message);
   setStatus(online.color === "w" ? "החדר נוצר. ממתין לשחקן השני…" : "הצטרפת לחדר. ממתין לשחקן השני…");
@@ -2940,7 +3024,9 @@ function onServerMessage(event) {
       break;
     case "peer_disconnected":
       online.ready = false;
-      setStatus("היריב התנתק. אפשר להמתין שיתחבר מחדש.");
+      setStatus(message.seatFreed
+        ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
+        : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
       render();
       break;
     case "room_error":
@@ -2973,7 +3059,9 @@ function onServerMessage(event) {
 //        איזה חיבור זה היה (זה נקרא closure).
 //      • error — שגיאת חיבור: מציגים הודעה.
 function startOnlineGame(action, room) {
-  newGame(); // also leaves an existing online room before resetting
+  // אם יוצרים חדר חדש מתוך חדר פעיל, מפנים קודם את המקום הקודם.
+  if (online.active) leaveOnlineGame();
+  resetGameState();
   online.active = true;
   online.ready = false;
   online.color = null;
@@ -3061,6 +3149,7 @@ if (ROOM_CODE_PATTERN.test(invitedRoom)) {
   showOnlineInfo('קיבלת הזמנה למשחק. לחץ על "הצטרף לחדר" כדי להיכנס.');
   setStatus('קישור הזמנה מוכן. לחץ על "הצטרף לחדר" כדי להצטרף.');
 }
+
 
 </script>
 </body>

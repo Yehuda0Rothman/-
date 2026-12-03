@@ -106,6 +106,17 @@ function send(payload) {
 function sendOnlineMove(uci) {
   send({ type: "move", uci });
 }
+// מציג את הגדרות הזמן שנקבעו לחדר על ידי יוצר החדר.
+function describeRoomClock(clock) {
+  const initialMs = Number(clock && clock.initialMs) || 0;
+  const incrementMs = Number(clock && clock.incrementMs) || 0;
+  if (!initialMs) return "ללא הגבלת זמן";
+  const minutes = Math.round(initialMs / 60000);
+  const duration = minutes === 1 ? "דקה אחת" : minutes + " דקות";
+  const increment = Math.round(incrementMs / 1000);
+  return duration + (increment ? " + " + increment + " שניות תוספת" : " ללא תוספת");
+}
+
 
 // הסבר: מודיעה לשרת שאנחנו נכנעים.
 function resignOnlineGame() {
@@ -119,12 +130,33 @@ function resignOnlineGame() {
 //   4. מוחקים את ?room=... מהכתובת, כדי שרענון לא יחזיר אותנו לחדר.
 //   5. מציירים מחדש.
 function leaveOnlineGame() {
-  if (socket) socket.close();
+  const oldSocket = socket;
+  const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
+
+  // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
+  if (oldSocket && oldSocket.readyState === WebSocket.OPEN) {
+    oldSocket.send(JSON.stringify({ type: "leave" }));
+  }
   socket = null;
+  if (oldSocket && oldSocket.readyState < WebSocket.CLOSING) {
+    oldSocket.close(1000, "Player left the room");
+  }
+
+  // אסימון של יציאה מכוונת נמחק כדי לאפשר לשחקן אחר להשתמש במקום.
+  if (roomCode) {
+    try {
+      sessionStorage.removeItem("chess-room-token:" + roomCode);
+    } catch (error) {
+      // האחסון אינו חובה להפעלת המשחק.
+    }
+  }
+
   online.active = false;
   online.ready = false;
   online.color = null;
   onlineUi.info.hidden = true;
+  onlineUi.roomCode.value = "";
+  onlineUi.inviteLink.value = "";
   onlineUi.modeLabel.textContent = game.mode === "local"
     ? "שני שחקנים · אותו מחשב"
     : "אתה משחק בלבן · המחשב בשחור";
@@ -159,12 +191,22 @@ function onRoomEntered(message) {
   onlineUi.roomCode.value = message.room;
   onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
+  // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
+  if (message.clock) {
+    game.clock.initialMs = Number(message.clock.initialMs) || 0;
+    game.clock.incrementMs = Number(message.clock.incrementMs) || 0;
+  }
+
   const shareLink = location.protocol === "file:"
     ? new URL("https://shach.onrender.com/")
     : new URL(location.href);
   shareLink.searchParams.set("room", message.room);
   setAddress(shareLink);
-  showOnlineInfo("קוד החדר: " + message.room + " · שלח את הקישור לחבר", shareLink.href);
+  const clockDescription = describeRoomClock(message.clock);
+  const clockNote = message.type === "room_joined"
+    ? "הזמן נקבע על ידי יוצר החדר"
+    : "שלח את הקישור לחבר";
+  showOnlineInfo("קוד החדר: " + message.room + " · זמן בחדר: " + clockDescription + " · " + clockNote, shareLink.href);
 
   applyServerState(message);
   setStatus(online.color === "w" ? "החדר נוצר. ממתין לשחקן השני…" : "הצטרפת לחדר. ממתין לשחקן השני…");
@@ -245,7 +287,9 @@ function onServerMessage(event) {
       break;
     case "peer_disconnected":
       online.ready = false;
-      setStatus("היריב התנתק. אפשר להמתין שיתחבר מחדש.");
+      setStatus(message.seatFreed
+        ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
+        : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
       render();
       break;
     case "room_error":
@@ -278,7 +322,9 @@ function onServerMessage(event) {
 //        איזה חיבור זה היה (זה נקרא closure).
 //      • error — שגיאת חיבור: מציגים הודעה.
 function startOnlineGame(action, room) {
-  newGame(); // also leaves an existing online room before resetting
+  // אם יוצרים חדר חדש מתוך חדר פעיל, מפנים קודם את המקום הקודם.
+  if (online.active) leaveOnlineGame();
+  resetGameState();
   online.active = true;
   online.ready = false;
   online.color = null;
@@ -366,3 +412,4 @@ if (ROOM_CODE_PATTERN.test(invitedRoom)) {
   showOnlineInfo('קיבלת הזמנה למשחק. לחץ על "הצטרף לחדר" כדי להיכנס.');
   setStatus('קישור הזמנה מוכן. לחץ על "הצטרף לחדר" כדי להצטרף.');
 }
+

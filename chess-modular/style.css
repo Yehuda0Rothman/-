@@ -1,3 +1,4 @@
+
 /* ================================================================
    style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
    הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
@@ -75,7 +76,7 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "actions play info";
+  grid-template-areas: "actions play moves";
   align-items: stretch;
   gap: 12px;
   width: 100%;
@@ -108,8 +109,8 @@ button {
   grid-area: actions;
 }
 
-.info-sidebar {
-  grid-area: info;
+.moves-sidebar {
+  grid-area: moves;
 }
 
 .app-header {
@@ -504,7 +505,7 @@ input:focus-visible {
 }
 
 /* טור הכפתורים: אזור המהלכים ממלא את השטח הפנוי שמתחת לכפתורים. */
-.actions-sidebar .moves-card {
+.moves-sidebar .moves-card {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -547,33 +548,30 @@ input:focus-visible {
   color: var(--muted);
 }
 
-/* ---------- חלונות בינוניים: הלוח נשאר גדול והמידע עובר לטור אחד ---------- */
-
+/* ---------- מסכים בינוניים: שתי עמודות צד והלוח במרכז ---------- */
 @media (max-width: 1200px), (max-aspect-ratio: 3 / 2) {
   :root {
-    --side-min: 16rem;
+    --side-min: 12rem;
     --board-size: min(
       calc(100dvh - 16px),
-      calc(100vw - var(--side-min) - 28px)
+      calc(100vw - var(--side-min) - var(--side-min) - 40px)
     );
   }
 
   .game-layout {
-    grid-template-columns: var(--board-size) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    grid-template-areas:
-      "play info"
-      "play actions";
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "actions play moves";
+    gap: 8px;
   }
 
   .side-panel {
-    padding: 10px;
-    gap: 9px;
+    padding: 8px;
+    gap: 7px;
   }
 
   .actions-sidebar,
-  .info-sidebar {
+  .moves-sidebar {
     height: 100%;
     min-height: 0;
   }
@@ -582,12 +580,12 @@ input:focus-visible {
     align-self: center;
   }
 
-  .moves-card {
+  .moves-sidebar .moves-card {
     min-height: 0;
   }
 }
 
-/* ---------- טלפון: לוח תחילה, ואז פעולות ומידע ---------- */
+/* ---------- טלפון: הלוח תחילה, ואז מידע ומהלכים ---------- */
 
 @media (max-width: 800px) {
   html,
@@ -627,7 +625,7 @@ input:focus-visible {
     order: 2;
   }
 
-  .info-sidebar {
+  .moves-sidebar {
     order: 3;
   }
 
@@ -638,7 +636,15 @@ input:focus-visible {
     overflow: visible;
   }
 
-  .moves-card {
+  :root {
+    --board-size: min(calc(100vw - 16px), calc(100dvh - 16px));
+  }
+
+  .piece {
+    font-size: clamp(32px, calc(var(--board-size) / 8.2), 110px);
+  }
+
+  .moves-sidebar .moves-card {
     min-height: 180px;
   }
 
@@ -736,3 +742,5 @@ input:focus-visible {
 }
 .clock-player.active strong { color: var(--gold); }
 .clock-player.low strong { color: var(--danger); }
+
+  
