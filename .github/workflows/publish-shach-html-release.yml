@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - ".github/workflows/publish-shach-html-release.yml"
+      - "SHACH-ALL-IN-ONE.html"
 
 permissions:
   contents: write
