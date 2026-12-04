@@ -56,7 +56,7 @@ jobs:
           cp -a "node-runtime-unpacked/node-${NODE_VERSION}-win-x64/." release-package/node-runtime/
           rm -rf node-runtime-unpacked node-win.zip
 
-          zip -qr "SHACH-OFFLINE-LAN-WINDOWS.zip" release-package
+          (cd release-package && zip -qr "../SHACH-OFFLINE-LAN-WINDOWS.zip" .)
           unzip -l "SHACH-OFFLINE-LAN-WINDOWS.zip"
           echo "Offline LAN package verified: $(stat -c%s SHACH-OFFLINE-LAN-WINDOWS.zip) bytes"
 
