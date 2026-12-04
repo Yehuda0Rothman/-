@@ -3,12 +3,14 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const { attachOnline } = require("./online-server/server");
 
 // הקבצים שמותר לשרת להגיש. כך אין אפשרות לבקש קבצים שרירותיים מהשרת.
 const siteDirectory = path.join(__dirname, "chess-modular");
 const publicFiles = new Map([
   ["/", "index.html"],
+  ["/lan", "../SHACH-ALL-IN-ONE.html"],
   ["/index.html", "index.html"],
   ["/style.css", "style.css"],
   ["/chess-rules.js", "chess-rules.js"],
@@ -75,6 +77,14 @@ const closeOnline = attachOnline(server);
 const port = Number(process.env.PORT) || 10000;
 server.listen(port, "0.0.0.0", () => {
   console.log("SHACH server listening on " + port);
+  console.log("On this computer: http://localhost:" + port + "/lan");
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses || []) {
+      if (!address.internal && (address.family === "IPv4" || address.family === 4)) {
+        console.log("On another device in the same network: http://" + address.address + ":" + port + "/lan");
+      }
+    }
+  }
 });
 
 process.on("SIGTERM", () => {
