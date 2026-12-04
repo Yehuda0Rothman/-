@@ -10,6 +10,8 @@ on:
       - "server.js"
       - "package.json"
       - "render.yaml"
+      - "START-SHACH-LAN.bat"
+      - "SHACH-LAN-README.txt"
       - "online-server/**"
       - "chess-modular/**"
 
@@ -27,7 +29,10 @@ jobs:
       - name: Check out the exact SHACH source
         uses: actions/checkout@v4
 
-      - name: Verify source files and package complete project
+      - name: Install server dependencies for the offline package
+        run: npm install --omit=dev
+
+      - name: Verify source files and prepare the offline LAN package
         shell: bash
         run: |
           set -euo pipefail
@@ -36,16 +41,24 @@ jobs:
           test -s "online-server/server.js"
           test -s "package.json"
           test -s "chess-modular/index.html"
-          mkdir -p release-package
-          zip -r "SHACH-SOURCE-WITH-SERVER.zip" \
-            "SHACH-ALL-IN-ONE.html" \
-            "server.js" \
-            "package.json" \
-            "render.yaml" \
-            "chess-modular" \
-            "online-server"
-          unzip -l "SHACH-SOURCE-WITH-SERVER.zip"
-          echo "Source package verified: $(stat -c%s SHACH-SOURCE-WITH-SERVER.zip) bytes"
+          test -s "START-SHACH-LAN.bat"
+          test -s "SHACH-LAN-README.txt"
+          mkdir -p release-package/node-runtime
+          cp "SHACH-ALL-IN-ONE.html" release-package/
+          cp "server.js" "package.json" "render.yaml" release-package/
+          cp "START-SHACH-LAN.bat" "SHACH-LAN-README.txt" release-package/
+          cp -a "online-server" "chess-modular" "node_modules" release-package/
+
+          NODE_VERSION="$(curl -fsSL https://nodejs.org/dist/index.json | python3 -c 'import json,sys; print(next(item["version"] for item in json.load(sys.stdin) if item.get("lts")))')"
+          curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-win-x64.zip" -o node-win.zip
+          mkdir -p node-runtime-unpacked
+          unzip -q node-win.zip -d node-runtime-unpacked
+          cp -a "node-runtime-unpacked/node-${NODE_VERSION}-win-x64/." release-package/node-runtime/
+          rm -rf node-runtime-unpacked node-win.zip
+
+          zip -qr "SHACH-OFFLINE-LAN-WINDOWS.zip" release-package
+          unzip -l "SHACH-OFFLINE-LAN-WINDOWS.zip"
+          echo "Offline LAN package verified: $(stat -c%s SHACH-OFFLINE-LAN-WINDOWS.zip) bytes"
 
       - name: Verify the standalone HTML file
         shell: bash
@@ -53,7 +66,7 @@ jobs:
           set -euo pipefail
           grep -qi '<!doctype html>' "SHACH-ALL-IN-ONE.html"
 
-      - name: Publish both downloads to the existing GitHub Release
+      - name: Publish downloads to the existing GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -63,11 +76,11 @@ jobs:
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "SHACH — Game and full source" \
-              --notes "SHACH standalone game and full source package, including the online WebSocket server."
+              --title "SHACH — Game and offline LAN package" \
+              --notes "Standalone SHACH game and complete offline LAN package for Windows."
           fi
           gh release upload "$tag" \
             "SHACH-ALL-IN-ONE.html" \
-            "SHACH-SOURCE-WITH-SERVER.zip" \
+            "SHACH-OFFLINE-LAN-WINDOWS.zip" \
             --clobber \
             --repo "$GITHUB_REPOSITORY"
