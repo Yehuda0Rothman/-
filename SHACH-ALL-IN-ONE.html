@@ -3105,7 +3105,7 @@ function startOnlineGame(action, room) {
   setStatus("מתחבר לשרת המשחק…");
 
   const socketAddress = location.protocol === "file:"
-    ? "wss://shach.onrender.com/ws"
+    ? "wss://shach-online.onrender.com/ws"
     : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   const thisSocket = new WebSocket(socketAddress);
   socket = thisSocket;
