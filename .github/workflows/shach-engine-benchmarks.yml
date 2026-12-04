@@ -45,17 +45,17 @@ jobs:
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Validate candidate path
         env:
-          CANDIDATE_PATH: \${{ inputs.candidate_path }}
+          CANDIDATE_PATH: ${{ inputs.candidate_path }}
         run: |
           test -f "$CANDIDATE_PATH"
           case "$CANDIDATE_PATH" in chess-v31/engine-benchmarks/*.js) ;; *) echo 'Candidate must be a .js file inside chess-v31/engine-benchmarks/' >&2; exit 1;; esac
           test -z "$(printf '%s' "$CANDIDATE_PATH" | grep -E '(^|/)\.\.(/|$)')"
       - name: Run paired benchmark
         env:
-          CANDIDATE_PATH: \${{ inputs.candidate_path }}
-          TIMES_MS: \${{ inputs.times_ms }}
-          REPEATS: \${{ inputs.repeats }}
-          JUDGE_NODES: \${{ inputs.judge_nodes }}
+          CANDIDATE_PATH: ${{ inputs.candidate_path }}
+          TIMES_MS: ${{ inputs.times_ms }}
+          REPEATS: ${{ inputs.repeats }}
+          JUDGE_NODES: ${{ inputs.judge_nodes }}
         run: |
           node chess-v31/engine-benchmarks/bench.mjs \
             chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
@@ -65,7 +65,7 @@ jobs:
       - name: Upload CSV results
         uses: actions/upload-artifact@v4
         with:
-          name: shach-engine-benchmark-\${{ github.run_number }}
+          name: shach-engine-benchmark-${{ github.run_number }}
           path: benchmark-results.csv
           if-no-files-found: error
           retention-days: 30
