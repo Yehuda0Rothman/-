@@ -1,11 +1,9 @@
 "use strict";
 
-const http = require("node:http");
 const crypto = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Chess } = require("chess.js");
 
-const PORT = Number(process.env.PORT) || 10000;
 const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
 const ALLOWED_ORIGINS = new Set([
   "https://shach.onrender.com",
@@ -421,85 +419,70 @@ function handleMessage(ws, raw) {
   }
 }
 
-const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url || "/", "http://localhost").pathname;
 
-  if (pathname === "/health") {
-    response.writeHead(200, {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store"
-    });
-    response.end(JSON.stringify({ ok: true, rooms: rooms.size }));
-    return;
-  }
-
-  response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-  response.end("Not found");
-});
-
-const wss = new WebSocketServer({
-  server,
-  path: "/ws",
-  maxPayload: 2048,
-  verifyClient: ({ origin }, callback) => {
-    callback(!origin || ALLOWED_ORIGINS.has(origin), false, 403, "Origin not allowed");
-  }
-});
-
-wss.on("connection", ws => {
-  ws.on("message", raw => handleMessage(ws, raw));
-
-  ws.on("close", () => {
-    const room = rooms.get(ws.roomId);
-    if (!room) return;
-
-    const color = ws.color;
-    const player = room.players[color];
-    if (player && player.ws === ws) {
-      // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
-      pauseRoomClock(room);
-      player.ws = null;
-      room.lastActivity = Date.now();
-      notifyRoomPlayerLeft(room, color);
+function attachOnline(server) {
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: 2048,
+    verifyClient: ({ origin }, callback) => {
+      callback(!origin || ALLOWED_ORIGINS.has(origin), false, 403, "Origin not allowed");
     }
-
-    ws.roomId = null;
-    ws.color = null;
   });
 
-  ws.on("error", () => {});
-});
+  wss.on("connection", ws => {
+    ws.on("message", raw => handleMessage(ws, raw));
 
-// ניקוי גיבוי: גם אם אירוע close התפספס, חדר ללא חיבורים מתפנה.
-const cleanup = setInterval(() => {
-  for (const [id, room] of rooms) {
-    if (connectedPlayers(room) === 0) rooms.delete(id);
-  }
-}, 15 * 1000);
+    ws.on("close", () => {
+      const room = rooms.get(ws.roomId);
+      if (!room) return;
 
-// השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
-const clockMonitor = setInterval(() => {
-  const now = Date.now();
+      const color = ws.color;
+      const player = room.players[color];
+      if (player && player.ws === ws) {
+        // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
+        pauseRoomClock(room);
+        player.ws = null;
+        room.lastActivity = Date.now();
+        notifyRoomPlayerLeft(room, color);
+      }
 
-  for (const room of rooms.values()) {
-    if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) {
-      continue;
+      ws.roomId = null;
+      ws.color = null;
+    });
+
+    ws.on("error", () => {});
+  });
+
+  // ניקוי גיבוי: גם אם אירוע close התפספס, חדר ללא חיבורים מתפנה.
+  const cleanup = setInterval(() => {
+    for (const [id, room] of rooms) {
+      if (connectedPlayers(room) === 0) rooms.delete(id);
     }
+  }, 15 * 1000);
 
-    const side = room.game.turn() === "w" ? 0 : 1;
-    if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
-      expireClock(room, side);
+  // השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
+  const clockMonitor = setInterval(() => {
+    const now = Date.now();
+
+    for (const room of rooms.values()) {
+      if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) {
+        continue;
+      }
+
+      const side = room.game.turn() === "w" ? 0 : 1;
+      if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
+        expireClock(room, side);
+      }
     }
-  }
-}, 250);
+  }, 250);
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log("SHACH online server listening on " + PORT);
-});
+  return () => {
+    clearInterval(cleanup);
+    clearInterval(clockMonitor);
+    for (const ws of wss.clients) ws.close(1001, "Server restarting");
+    wss.close();
+  };
+}
 
-process.on("SIGTERM", () => {
-  clearInterval(cleanup);
-  clearInterval(clockMonitor);
-  for (const ws of wss.clients) ws.close(1001, "Server restarting");
-  server.close(() => process.exit(0));
-});
+module.exports = { attachOnline };
