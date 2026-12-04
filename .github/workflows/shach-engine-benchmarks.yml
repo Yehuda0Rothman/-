@@ -39,29 +39,33 @@ jobs:
           curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
           mkdir stockfish-bin
           tar -xzf stockfish.tar.gz -C stockfish-bin
-          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} \\\;
-          STOCKFISH_BIN=\"$(find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' | head -n 1)\"
-          test -n \"$STOCKFISH_BIN\"
-          echo \"STOCKFISH_BIN=$STOCKFISH_BIN\" >> \"$GITHUB_ENV\"
+          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} \;
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Validate candidate path
         env:
-          CANDIDATE_PATH: ${{ inputs.candidate_path }}
+          CANDIDATE_PATH: \${{ inputs.candidate_path }}
         run: |
-          test -f \"$CANDIDATE_PATH\"
-          case \"$CANDIDATE_PATH\" in chess-v31/engine-benchmarks/*.js) ;; *) echo 'Candidate must be a .js file inside chess-v31/engine-benchmarks/' >&2; exit 1;; esac
-          test -z \"$(printf '%s' \"$CANDIDATE_PATH\" | grep -E '(^|/)\\.\\.(/|$)')\"
+          test -f "$CANDIDATE_PATH"
+          case "$CANDIDATE_PATH" in chess-v31/engine-benchmarks/*.js) ;; *) echo 'Candidate must be a .js file inside chess-v31/engine-benchmarks/' >&2; exit 1;; esac
+          test -z "$(printf '%s' "$CANDIDATE_PATH" | grep -E '(^|/)\.\.(/|$)')"
       - name: Run paired benchmark
         env:
-          CANDIDATE_PATH: ${{ inputs.candidate_path }}
-          TIMES_MS: ${{ inputs.times_ms }}
-          REPEATS: ${{ inputs.repeats }}
-          JUDGE_NODES: ${{ inputs.judge_nodes }}
+          CANDIDATE_PATH: \${{ inputs.candidate_path }}
+          TIMES_MS: \${{ inputs.times_ms }}
+          REPEATS: \${{ inputs.repeats }}
+          JUDGE_NODES: \${{ inputs.judge_nodes }}
         run: |
-          node chess-v31/engine-benchmarks/bench.mjs \\\n            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \\\n            \"$CANDIDATE_PATH\" \\\n            \"$STOCKFISH_BIN\" benchmark-results.csv \\\n            \"$TIMES_MS\" \"$REPEATS\" \"$JUDGE_NODES\"
+          node chess-v31/engine-benchmarks/bench.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$CANDIDATE_PATH" \
+            "$STOCKFISH_BIN" benchmark-results.csv \
+            "$TIMES_MS" "$REPEATS" "$JUDGE_NODES"
       - name: Upload CSV results
         uses: actions/upload-artifact@v4
         with:
-          name: shach-engine-benchmark-${{ github.run_number }}
+          name: shach-engine-benchmark-\${{ github.run_number }}
           path: benchmark-results.csv
           if-no-files-found: error
           retention-days: 30
