@@ -12,6 +12,31 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:8000"
 ]);
 
+function isPrivateIpv4(hostname) {
+  const parts = hostname.split(".").map(Number);
+  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+  return parts[0] === 10 ||
+    (parts[0] === 192 && parts[1] === 168) ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    parts[0] === 127;
+}
+
+// מאפשר חיבור רק מהאתר הרשמי או מכתובות מקומיות ברשת הביתית.
+function isAllowedOrigin(origin) {
+  if (!origin || ALLOWED_ORIGINS.has(origin)) return true;
+
+  try {
+    const address = new URL(origin);
+    if (address.protocol !== "http:") return false;
+    const hostname = address.hostname.replace(/^\\[|\\]$/g, "");
+    return hostname === "localhost" || hostname === "::1" || isPrivateIpv4(hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
 const rooms = new Map();
 
 function send(ws, message) {
@@ -426,7 +451,7 @@ function attachOnline(server) {
     path: "/ws",
     maxPayload: 2048,
     verifyClient: ({ origin }, callback) => {
-      callback(!origin || ALLOWED_ORIGINS.has(origin), false, 403, "Origin not allowed");
+      callback(isAllowedOrigin(origin), false, 403, "Origin not allowed");
     }
   });
 
