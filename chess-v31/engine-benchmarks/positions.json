@@ -1,0 +1,9 @@
+[
+  {"id":"start","fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"},
+  {"id":"open-game","fen":"r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3"},
+  {"id":"sicilian","fen":"r1bqkbnr/pp1ppppp/2n5/2p5/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 3"},
+  {"id":"middlegame-a","fen":"r2q1rk1/pp2bppp/2n1pn2/2pp4/3P4/2P1PN2/PP1NBPPP/R1BQ1RK1 w - - 0 9"},
+  {"id":"middlegame-b","fen":"r1b2rk1/pp3ppp/2n1pn2/2bp4/3P4/2P1PN2/PP1NBPPP/R1BQR1K1 w - - 0 10"},
+  {"id":"endgame-a","fen":"8/5pk1/6p1/3p4/3P4/5P2/5KPP/8 w - - 0 35"},
+  {"id":"endgame-b","fen":"8/8/2k5/3p4/3P4/2K5/8/8 w - - 0 1"}
+]
