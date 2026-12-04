@@ -30,7 +30,7 @@ function isAllowedOrigin(origin) {
   try {
     const address = new URL(origin);
     if (address.protocol !== "http:") return false;
-    const hostname = address.hostname.replace(/^\\[|\\]$/g, "");
+    const hostname = address.hostname.replace("[", "").replace("]", "");
     return hostname === "localhost" || hostname === "::1" || isPrivateIpv4(hostname);
   } catch (_) {
     return false;
