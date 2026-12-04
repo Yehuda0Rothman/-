@@ -1,0 +1,56 @@
+name: SHACH 24-Game Aspiration Match
+on:
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: 'Completed search depth for both engines'
+        required: true
+        default: '5'
+        type: string
+      judge_nodes:
+        description: 'Stockfish nodes for each before/after move evaluation'
+        required: true
+        default: '25000'
+        type: string
+      opening_plies:
+        description: 'Number of half-moves used to generate each paired opening'
+        required: true
+        default: '8'
+        type: string
+  push:
+    paths:
+      - 'chess-v31/engine-benchmarks/match-24.mjs'
+permissions:
+  contents: read
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Run 24 paired games and Stockfish review
+        env:
+          DEPTH: ${{ inputs.depth || '5' }}
+          JUDGE_NODES: ${{ inputs.judge_nodes || '25000' }}
+          OPENING_PLIES: ${{ inputs.opening_plies || '8' }}
+        run: |
+          node chess-v31/engine-benchmarks/match-24.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$STOCKFISH_BIN" match-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shach-24-game-aspiration-${{ github.run_number }}
+          path: match-results/
+          if-no-files-found: error
+          retention-days: 30
