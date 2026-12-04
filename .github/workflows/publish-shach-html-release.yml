@@ -1,4 +1,5 @@
 name: Publish SHACH downloads
+# Rebuild after the Windows launcher path correction.
 
 on:
   push:
