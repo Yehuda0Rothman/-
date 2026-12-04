@@ -43,18 +43,11 @@ jobs:
           test -s "chess-modular/index.html"
           test -s "START-SHACH-LAN.bat"
           test -s "SHACH-LAN-README.txt"
-          mkdir -p release-package/node-runtime
+          mkdir -p release-package
           cp "SHACH-ALL-IN-ONE.html" release-package/
           cp "server.js" "package.json" "render.yaml" release-package/
           cp "START-SHACH-LAN.bat" "SHACH-LAN-README.txt" release-package/
           cp -a "online-server" "chess-modular" "node_modules" release-package/
-
-          NODE_VERSION="$(curl -fsSL https://nodejs.org/dist/index.json | python3 -c 'import json,sys; print(next(item["version"] for item in json.load(sys.stdin) if item.get("lts")))')"
-          curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-win-x64.zip" -o node-win.zip
-          mkdir -p node-runtime-unpacked
-          unzip -q node-win.zip -d node-runtime-unpacked
-          cp -a "node-runtime-unpacked/node-${NODE_VERSION}-win-x64/." release-package/node-runtime/
-          rm -rf node-runtime-unpacked node-win.zip
 
           (cd release-package && zip -qr "../SHACH-OFFLINE-LAN-WINDOWS.zip" .)
           unzip -l "SHACH-OFFLINE-LAN-WINDOWS.zip"
