@@ -331,9 +331,7 @@ function startOnlineGame(action, room) {
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
-  const socketAddress = location.protocol === "file:"
-    ? "wss://shach-online.onrender.com/ws"
-    : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  const socketAddress = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   const thisSocket = new WebSocket(socketAddress);
   socket = thisSocket;
 
