@@ -2,10 +2,10 @@ name: SHACH 24-Game see-pruning Tournament
 on:
   workflow_dispatch:
     inputs:
-      depth:
-        description: 'Completed search depth for both engines'
+      move_time_ms:
+        description: 'Maximum engine thinking time per move in milliseconds'
         required: true
-        default: '5'
+        default: '5000'
         type: string
       judge_nodes:
         description: 'Stockfish nodes for each before/after move evaluation'
@@ -41,7 +41,7 @@ jobs:
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Run 24 paired games and Stockfish review
         env:
-          DEPTH: ${{ inputs.depth || '5' }}
+          MOVE_TIME_MS: 5000
           JUDGE_NODES: ${{ inputs.judge_nodes || '25000' }}
           OPENING_PLIES: ${{ inputs.opening_plies || '8' }}
           CANDIDATE: see-pruning
