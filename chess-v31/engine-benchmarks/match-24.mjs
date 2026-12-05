@@ -1,5 +1,5 @@
 // Temporary diagnostic-branch trigger; this branch is not merged into main.
-// Third trigger after adding exact in-game replay for depth diagnostics.
+// Fourth trigger after fixing the compact replay manifest.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
