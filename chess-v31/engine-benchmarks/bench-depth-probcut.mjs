@@ -284,3 +284,5 @@ const summary = {
 fs.writeFileSync(outputDir + '/probcut-depth-screen.csv', csvRows.map(row => row.map(csvCell).join(',')).join('\n') + '\n');
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 console.log('\n=== FINAL SUMMARY ===\n' + JSON.stringify(summary, null, 2));
+
+// The candidate is isolated from the production V31 engine source.
