@@ -6,8 +6,6 @@ const branch = process.env.GITHUB_REF_NAME || 'diagnostic';
 const shard = Number(process.env.SHARD || 0);
 const depths = [5, 6, 7, 8, 10];
 
-// These are recorded positions from the completed 24-game match.
-// "played" is the move made by V31 at the original match depth (5).
 const positions = [
   {
     id: 'game01-aspiration-queen',
@@ -43,7 +41,7 @@ const positions = [
 
 const htmlPath = 'chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html';
 const html = fs.readFileSync(htmlPath, 'utf8');
-const match = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/);
 if (!match) throw new Error('Could not extract #engine-source from the V31 HTML file');
 
 const context = vm.createContext({
@@ -52,7 +50,7 @@ const context = vm.createContext({
   Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array
 });
 vm.runInContext(
-  match[1] + '\\n;globalThis.__depthProbe = { ChessPositionX88, ChessSearchEngineX88 };',
+  match[1] + '\n;globalThis.__depthProbe = { ChessPositionX88, ChessSearchEngineX88 };',
   context,
   { timeout: 10000, filename: 'V31-engine-source.js' }
 );
@@ -66,7 +64,7 @@ for (const item of selected) {
   console.log('POSITION_START ' + item.id);
   for (const depth of depths) {
     const position = new ChessPositionX88(item.fen);
-    const engine = new ChessSearchEngineX88(0, depth); // No time limit; fixed target depth.
+    const engine = new ChessSearchEngineX88(0, depth);
     const started = performance.now();
     const result = engine.search(position, [item.fen]);
     const wallMs = Math.round(performance.now() - started);
@@ -92,11 +90,10 @@ const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
 const csv = [
   csvHead.map(quote).join(','),
   ...rows.map(row => csvHead.map(key => quote(row[key])).join(','))
-].join('\\n') + '\\n';
+].join('\n') + '\n';
 
-fs.writeFileSync(`depth-results/depth-results-shard-${shard}.csv`, csv);
-fs.writeFileSync(
-  `depth-results/depth-results-shard-${shard}.json`,
-  JSON.stringify({ branch, shard, depths, positions: selected, results: rows }, null, 2) + '\\n'
-);
+const csvPath = 'depth-results/depth-results-shard-' + shard + '.csv';
+const jsonPath = 'depth-results/depth-results-shard-' + shard + '.json';
+fs.writeFileSync(csvPath, csv);
+fs.writeFileSync(jsonPath, JSON.stringify({ branch, shard, depths, positions: selected, results: rows }, null, 2) + '\n');
 console.log('SHARD_DONE ' + JSON.stringify({ shard, positions: selected.length, rows: rows.length }));
