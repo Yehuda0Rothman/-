@@ -5,39 +5,9 @@ import { performance } from 'node:perf_hooks';
 const branch = process.env.GITHUB_REF_NAME || 'diagnostic';
 const shard = Number(process.env.SHARD || 0);
 const depths = [5, 6, 7, 8, 10];
-
-const positions = [
-  {
-    id: 'game01-aspiration-queen',
-    game: 1, ply: 40, engine: 'aspiration', played: 'd6c5',
-    stockfish18: 'a8c8',
-    fen: 'r6r/1p3kp1/p2q2p1/2P2b1p/4n3/4Q1P1/PP2P2P/R1K2BR1 b - - 0 24'
-  },
-  {
-    id: 'game08-aspiration-bishop',
-    game: 8, ply: 29, engine: 'aspiration', played: 'f4d6',
-    stockfish18: 'h1g1',
-    fen: 'r1b1kb1r/2q1n3/1p1p4/pPp2p1p/P1P1PB1P/2NP1N2/4Q3/R3K2R w KQkq - 0 19'
-  },
-  {
-    id: 'game14-aspiration-knight',
-    game: 14, ply: 65, engine: 'aspiration', played: 'e5g6',
-    stockfish18: 'a4c2',
-    fen: '5k2/1q2n3/rPp5/p1PpN3/Q2P1PR1/8/3K4/8 w - - 1 37'
-  },
-  {
-    id: 'game17-baseline-pawn',
-    game: 17, ply: 75, engine: 'baseline', played: 'd4d5',
-    stockfish18: 'b6c6',
-    fen: '8/3kb3/1Q3p1p/pP6/3P2Pp/7q/4PR2/6K1 w - - 8 42'
-  },
-  {
-    id: 'game07-aspiration-king',
-    game: 7, ply: 34, engine: 'aspiration', played: 'e8f7',
-    stockfish18: 'e7h4',
-    fen: 'r2qk2r/4b3/1p1p3p/pPpPp2P/P2nP3/3PBNR1/8/R2QK3 b Q - 2 21'
-  }
-];
+const positions = JSON.parse(fs.readFileSync(
+  'chess-v31/engine-benchmarks/depth-probe-games.json', 'utf8'
+));
 
 const htmlPath = 'chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html';
 const html = fs.readFileSync(htmlPath, 'utf8');
@@ -96,47 +66,101 @@ function loadEngine(source, label) {
 
 const baseline = loadEngine(baselineSource, 'V31-baseline');
 const aspiration = loadEngine(patchAspiration(baselineSource), 'V31-aspiration');
-console.log('Loaded exact V31 source from this branch and applied the same isolated Aspiration patch used in the 24-game match.');
+console.log('Loaded V31 and applied the exact Aspiration patch used in the 24-game match.');
+
+function engineForColor(color, baselineColor) {
+  return (color === baselineColor) ? 'baseline' : 'aspiration';
+}
+
+function findLegalMove(position, uci, PositionClass) {
+  return position.generateLegalMoves().find(move => PositionClass.moveToUci(move) === uci);
+}
 
 const selected = positions.filter((_, index) => index % 2 === shard);
 fs.mkdirSync('depth-results', { recursive: true });
 const rows = [];
 
 for (const item of selected) {
-  const engineModule = item.engine === 'aspiration' ? aspiration : baseline;
-  console.log('POSITION_START ' + item.id + ' variant=' + item.engine);
-  for (const depth of depths) {
-    const position = new engineModule.ChessPositionX88(item.fen);
-    const engine = new engineModule.ChessSearchEngineX88(0, depth);
+  console.log('REPLAY_START game=' + item.game + ' targetPly=' + item.targetPly);
+  const position = new baseline.ChessPositionX88(item.openingFen);
+  const history = [position.toFEN()];
+  const searchers = {
+    baseline: new baseline.ChessSearchEngineX88(0, 5),
+    aspiration: new aspiration.ChessSearchEngineX88(0, 5)
+  };
+  const mismatches = [];
+
+  const moves = item.moves.split(',');
+  for (let index = 0; index < moves.length; index += 1) {
+    const expectedUci = moves[index];
+    const color = position.turn === 0 ? 'white' : 'black';
+    const label = engineForColor(color, item.baselineColor);
+    const searched = searchers[label].search(position, history);
+    if (searched.uci !== expectedUci) {
+      mismatches.push({
+        ply: index + 1,
+        engine: label,
+        expected: expectedUci,
+        actual: searched.uci
+      });
+      console.log('REPLAY_MISMATCH ' + JSON.stringify(mismatches[mismatches.length - 1]));
+    }
+    const move = findLegalMove(position, expectedUci, baseline.ChessPositionX88);
+    if (move === undefined) {
+      throw new Error('Recorded move ' + expectedUci + ' is not legal at game ' + item.game + ', ply ' + (index + 1));
+    }
+    position.makeMove(move);
+    position.ply = 0;
+    history.push(position.toFEN());
+  }
+
+  const reachedFen = position.toFEN();
+  if (reachedFen !== item.targetFen) {
+    throw new Error('Replay FEN mismatch in game ' + item.game + ': ' + reachedFen + ' != ' + item.targetFen);
+  }
+
+  const targetColor = position.turn === 0 ? 'white' : 'black';
+  const actualTargetEngine = engineForColor(targetColor, item.baselineColor);
+  if (actualTargetEngine !== item.targetEngine) {
+    throw new Error('Target engine mismatch in game ' + item.game);
+  }
+  const searcher = searchers[item.targetEngine];
+  console.log('REPLAY_READY game=' + item.game + ' priorMoves=' + moves.length +
+    ' replayMismatches=' + mismatches.length + ' targetEngine=' + item.targetEngine);
+
+  for (let index = 0; index < depths.length; index += 1) {
+    const depth = depths[index];
+    searcher.maxDepth = depth;
     const started = performance.now();
-    const result = engine.search(position, [item.fen]);
+    const result = searcher.search(position, history, index > 0);
     const wallMs = Math.round(performance.now() - started);
     const row = {
-      id: item.id, game: item.game, ply: item.ply, engine: item.engine,
-      played: item.played, stockfish18: item.stockfish18,
-      targetDepth: depth, completedDepth: result.depth,
+      game: item.game, targetPly: item.targetPly, engine: item.targetEngine,
+      played: item.played, targetDepth: depth, completedDepth: result.depth,
       move: result.uci, scoreCp: result.score, nodes: result.nodes,
       engineTimeMs: result.timeMs, wallTimeMs: wallMs,
+      replayMismatches: mismatches.length,
+      replayExact: mismatches.length === 0,
       reachedTarget: result.depth === depth
     };
     rows.push(row);
     console.log('DEPTH_RESULT ' + JSON.stringify(row));
   }
-  console.log('POSITION_DONE ' + item.id);
+  console.log('REPLAY_DONE game=' + item.game);
 }
 
 const csvHead = [
-  'id','game','ply','engine','played','stockfish18','targetDepth',
-  'completedDepth','move','scoreCp','nodes','engineTimeMs','wallTimeMs','reachedTarget'
+  'game','targetPly','engine','played','targetDepth','completedDepth',
+  'move','scoreCp','nodes','engineTimeMs','wallTimeMs',
+  'replayMismatches','replayExact','reachedTarget'
 ];
 const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
 const csv = [
   csvHead.map(quote).join(','),
   ...rows.map(row => csvHead.map(key => quote(row[key])).join(','))
 ].join('\n') + '\n';
-
-const csvPath = 'depth-results/depth-results-shard-' + shard + '.csv';
-const jsonPath = 'depth-results/depth-results-shard-' + shard + '.json';
+const csvPath = 'depth-results/depth-replay-shard-' + shard + '.csv';
+const jsonPath = 'depth-results/depth-replay-shard-' + shard + '.json';
 fs.writeFileSync(csvPath, csv);
 fs.writeFileSync(jsonPath, JSON.stringify({ branch, shard, depths, positions: selected, results: rows }, null, 2) + '\n');
 console.log('SHARD_DONE ' + JSON.stringify({ shard, positions: selected.length, rows: rows.length }));
