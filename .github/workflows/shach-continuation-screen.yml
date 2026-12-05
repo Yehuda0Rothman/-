@@ -1,0 +1,56 @@
+name: SHACH Continuation History Depth Screening
+on:
+  workflow_dispatch:
+    inputs:
+      depths:
+        description: 'Depths to compare'
+        required: true
+        default: '4,5'
+        type: string
+      repeats:
+        description: 'Repeats per position and depth'
+        required: true
+        default: '3'
+        type: string
+      judge_depth:
+        description: 'Stockfish reference depth'
+        required: true
+        default: '15'
+        type: string
+  push:
+    paths:
+      - 'chess-v31/engine-benchmarks/bench-continuation-history.mjs'
+permissions:
+  contents: read
+jobs:
+  screening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Run depth 4-5 screening and Stockfish review
+        env:
+          DEPTHS: '4,5'
+          REPEATS: '3'
+          JUDGE_DEPTH: '15'
+        run: |
+          node chess-v31/engine-benchmarks/bench-continuation-history.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$STOCKFISH_BIN" continuation-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shach-continuation-history-screen
+          path: continuation-results/
+          if-no-files-found: error
+          retention-days: 30
