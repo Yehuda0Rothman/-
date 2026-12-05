@@ -23,42 +23,52 @@ const scriptMatch = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/
 if (!scriptMatch) throw new Error('Could not extract #engine-source from V31');
 const baselineSource = scriptMatch[1];
 
-function patchAspiration(source) {
-  const signature = 'searchRoot(position, rootMoves, depth) {';
-  const init = 'let alpha = -INF, beta = INF, bestScore = -INF;';
-  const store = 'this.storeTT(key, depth, bestScore, -INF, INF, bestMove, 0);';
-  const call = 'const result = this.searchRoot(position, rootMoves, depth);';
-  for (const pair of [['signature', signature], ['root initialization', init], ['root TT store', store], ['iterative-deepening call', call]]) {
-    if (source.split(pair[1]).length !== 2) throw new Error('Aspiration patch expected exactly one ' + pair[0] + ' occurrence');
+function patchXrayRoot(source) {
+  const insertNeedle = 'const MATERIAL = [0, 100, 320, 335, 500, 900, 0];';
+  if (source.split(insertNeedle).length !== 2) throw new Error('X-ray patch expected exactly one MATERIAL constant');
+  const helper = \`
+function hasSliderXrayToKing(position, square, moverSide) {
+  const piece = position.squares[square];
+  if (!piece || sideOf(piece) !== moverSide) return false;
+  const type = typeOf(piece);
+  if (type !== X88.ROOK && type !== X88.QUEEN) return false;
+  const king = position.kingSquare[moverSide ^ 1];
+  if (king < 0) return false;
+  const sr = square >> 4, sf = square & 7;
+  const kr = king >> 4, kf = king & 7;
+  const dr = kr - sr, df = kf - sf;
+  if (!(dr === 0 || df === 0)) return false;
+  const step = Math.sign(dr) * 16 + Math.sign(df);
+  if (!step) return false;
+  let blockers = 0;
+  for (let at = square + step; at !== king; at += step) {
+    if (!isBoardSquare(at)) return false;
+    const blocker = position.squares[at];
+    if (!blocker) continue;
+    if (sideOf(blocker) === moverSide) return false;
+    blockers += 1;
+    if (blockers > 1) return false;
   }
-  let candidate = source.replace(signature, 'searchRoot(position, rootMoves, depth, alpha = -INF, beta = INF) {');
-  candidate = candidate.replace(init, 'const alphaOriginal = alpha, betaOriginal = beta;\n    let bestScore = -INF;');
-  candidate = candidate.replace(store, 'this.storeTT(key, depth, bestScore, alphaOriginal, betaOriginal, bestMove, 0);');
-  const aspirationLoop = [
-    'let result;',
-    '        if (depth > 1 && this.completedDepth > 0) {',
-    '          let window = 50;',
-    '          let alpha = Math.max(-INF, this.bestScore - window);',
-    '          let beta = Math.min(INF, this.bestScore + window);',
-    '          while (true) {',
-    '            result = this.searchRoot(position, rootMoves, depth, alpha, beta);',
-    '            if (result.score <= alpha && alpha > -INF) {',
-    '              window *= 2;',
-    '              alpha = Math.max(-INF, alpha - window);',
-    '              continue;',
-    '            }',
-    '            if (result.score >= beta && beta < INF) {',
-    '              window *= 2;',
-    '              beta = Math.min(INF, beta + window);',
-    '              continue;',
-    '            }',
-    '            break;',
-    '          }',
-    '        } else {',
-    '          result = this.searchRoot(position, rootMoves, depth);',
-    '        }'
-  ].join('\n');
-  candidate = candidate.replace(call, aspirationLoop);
+  return blockers === 1;
+}
+\`;
+  let candidate = source.replace(insertNeedle, insertNeedle + '\\n' + helper);
+  const rootStart = candidate.indexOf('  searchRoot(position, rootMoves, depth) {');
+  const rootEnd = candidate.indexOf('\\n  // נקודת הכניסה למנוע.', rootStart);
+  if (rootStart < 0 || rootEnd < 0) throw new Error('Could not isolate searchRoot');
+  let root = candidate.slice(rootStart, rootEnd);
+  const moveNeedle = \`      const move = rootMoves[index];
+      const undo = position.makeMove(move);
+      const childKey = position.repetitionKey();\`;
+  if (root.split(moveNeedle).length !== 2) throw new Error('Expected root move block exactly once');
+  root = root.replace(moveNeedle, \`      const move = rootMoves[index];
+      const moverSide = position.turn;
+      const wasXray = hasSliderXrayToKing(position, moveFrom(move), moverSide);
+      const undo = position.makeMove(move);
+      const childKey = position.repetitionKey();
+      const xrayExtension = !wasXray && hasSliderXrayToKing(position, moveTo(move), moverSide) ? 3 : 0;\`);
+  root = root.replaceAll('depth - 1,', 'depth - 1 + xrayExtension,');
+  candidate = candidate.slice(0, rootStart) + root + candidate.slice(rootEnd);
   return candidate;
 }
 
@@ -72,9 +82,9 @@ function loadEngine(source, label) {
   return context.__bench;
 }
 const baseline = loadEngine(baselineSource, 'V31-baseline');
-const candidateSource = patchAspiration(baselineSource);
-const candidate = loadEngine(candidateSource, 'V31-aspiration');
-console.log('Verified candidate: Aspiration Windows patch applied; V31 source is unchanged.');
+const candidateSource = patchXrayRoot(baselineSource);
+const candidate = loadEngine(candidateSource, 'V31-xray-root-extension');
+console.log('Verified candidate: root-only +3-ply X-ray extension after a rook/queen newly aligns with the enemy king through exactly one enemy blocker; V31 source is unchanged.');
 
 function makeRng(seed) {
   let state = seed >>> 0;
@@ -211,10 +221,10 @@ function gameResult(position, history, PositionClass, plies) {
 fs.mkdirSync(outputDir, { recursive: true });
 const openings = generateOpenings(baseline.ChessPositionX88);
 const moveRows = [['game','pair','opening','move_number','ply','engine','color','fen_before','uci','fen_after','stockfish_before_cp','stockfish_after_for_mover_cp','cpl']];
-const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','aspiration_moves','baseline_avg_cpl','aspiration_avg_cpl']];
+const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','xray_moves','baseline_avg_cpl','xray_avg_cpl']];
 const totals = {
   baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 },
-  aspiration: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
+  xray: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
 };
 const gameSummaries = [];
 
@@ -222,15 +232,15 @@ for (let pair = 0; pair < PAIRS; pair++) {
   for (let leg = 0; leg < 2; leg++) {
     const gameNumber = pair * 2 + leg + 1;
     const baselineColor = leg === 0 ? 'white' : 'black';
-    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'aspiration';
-    const blackLabel = baselineColor === 'black' ? 'baseline' : 'aspiration';
+    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'xray';
+    const blackLabel = baselineColor === 'black' ? 'baseline' : 'xray';
     const position = new baseline.ChessPositionX88(openings[pair].fen);
     const history = [position.toFEN()];
     const searchers = {
       baseline: new baseline.ChessSearchEngineX88(0, DEPTH),
-      aspiration: new candidate.ChessSearchEngineX88(0, DEPTH)
+      xray: new candidate.ChessSearchEngineX88(0, DEPTH)
     };
-    const perGame = { baseline: { moves: 0, cpl: 0 }, aspiration: { moves: 0, cpl: 0 } };
+    const perGame = { baseline: { moves: 0, cpl: 0 }, xray: { moves: 0, cpl: 0 } };
     let plies = 0, ending = null;
     console.log('\nGame ' + gameNumber + '/24 | pair ' + (pair + 1) + ' | baseline ' + baselineColor + ' | ' + openings[pair].id);
     while (!ending) {
@@ -265,22 +275,22 @@ for (let pair = 0; pair < PAIRS; pair++) {
     }
     if (ending.result === '1/2-1/2') {
       totals.baseline.draws++;
-      totals.aspiration.draws++;
+      totals.xray.draws++;
     } else {
       const baselineWon = (ending.result === '1-0' && baselineColor === 'white') ||
         (ending.result === '0-1' && baselineColor === 'black');
-      const winner = baselineWon ? 'baseline' : 'aspiration';
-      const loser = baselineWon ? 'aspiration' : 'baseline';
+      const winner = baselineWon ? 'baseline' : 'xray';
+      const loser = baselineWon ? 'xray' : 'baseline';
       totals[winner].wins++;
       totals[loser].losses++;
     }
     const baselineAvg = perGame.baseline.moves ? perGame.baseline.cpl / perGame.baseline.moves : 0;
-    const aspirationAvg = perGame.aspiration.moves ? perGame.aspiration.cpl / perGame.aspiration.moves : 0;
+    const xrayAvg = perGame.xray.moves ? perGame.xray.cpl / perGame.xray.moves : 0;
     gameRows.push([gameNumber,pair + 1,openings[pair].id,baselineColor,ending.result,ending.reason,plies,
-      perGame.baseline.moves,perGame.aspiration.moves,baselineAvg.toFixed(2),aspirationAvg.toFixed(2)]);
+      perGame.baseline.moves,perGame.xray.moves,baselineAvg.toFixed(2),xrayAvg.toFixed(2)]);
     gameSummaries.push({ game: gameNumber, pair: pair + 1, opening: openings[pair].id, baselineColor,
       result: ending.result, reason: ending.reason, plies, baselineAvgCpl: Number(baselineAvg.toFixed(2)),
-      aspirationAvgCpl: Number(aspirationAvg.toFixed(2)) });
+      xrayAvgCpl: Number(xrayAvg.toFixed(2)) });
     console.log('  finished: ' + ending.result + ' (' + ending.reason + '), ' + plies + ' plies');
   }
 }
@@ -291,7 +301,7 @@ writeCsv('moves-stockfish-cpl.csv', moveRows);
 writeCsv('games.csv', gameRows);
 const summary = {
   engineA: 'V31 baseline',
-  engineB: 'V31 + Aspiration Windows only',
+  engineB: 'V31 + root X-ray extension (+3 plies)',
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
   depth: DEPTH,
@@ -303,11 +313,11 @@ const summary = {
   games: gameSummaries,
   averageCpl: {
     baseline: Number((totals.baseline.cpl / Math.max(1, totals.baseline.moves)).toFixed(2)),
-    aspiration: Number((totals.aspiration.cpl / Math.max(1, totals.aspiration.moves)).toFixed(2))
+    xray: Number((totals.xray.cpl / Math.max(1, totals.xray.moves)).toFixed(2))
   },
   note: 'Stockfish 19 node-limited before/after estimates for every move played. Each paired opening is played twice with engine colors reversed.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
 console.log('\n=== FINAL ===');
-console.log(JSON.stringify({ baseline: totals.baseline, aspiration: totals.aspiration, averageCpl: summary.averageCpl }, null, 2));
+console.log(JSON.stringify({ baseline: totals.baseline, xray: totals.xray, averageCpl: summary.averageCpl }, null, 2));
