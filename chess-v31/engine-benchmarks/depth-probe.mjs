@@ -43,28 +43,71 @@ const htmlPath = 'chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html';
 const html = fs.readFileSync(htmlPath, 'utf8');
 const match = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/);
 if (!match) throw new Error('Could not extract #engine-source from the V31 HTML file');
+const baselineSource = match[1];
 
-const context = vm.createContext({
-  console, performance, Date, Math, Map, Set, Object, Array, Number,
-  String, Boolean, Error, Infinity, NaN,
-  Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array
-});
-vm.runInContext(
-  match[1] + '\n;globalThis.__depthProbe = { ChessPositionX88, ChessSearchEngineX88 };',
-  context,
-  { timeout: 10000, filename: 'V31-engine-source.js' }
-);
+function patchAspiration(source) {
+  const signature = 'searchRoot(position, rootMoves, depth) {';
+  const init = 'let alpha = -INF, beta = INF, bestScore = -INF;';
+  const store = 'this.storeTT(key, depth, bestScore, -INF, INF, bestMove, 0);';
+  const call = 'const result = this.searchRoot(position, rootMoves, depth);';
+  for (const pair of [['signature', signature], ['root initialization', init], ['root TT store', store], ['iterative-deepening call', call]]) {
+    if (source.split(pair[1]).length !== 2) throw new Error('Aspiration patch expected exactly one ' + pair[0] + ' occurrence');
+  }
+  let candidate = source.replace(signature, 'searchRoot(position, rootMoves, depth, alpha = -INF, beta = INF) {');
+  candidate = candidate.replace(init, 'const alphaOriginal = alpha, betaOriginal = beta;\n    let bestScore = -INF;');
+  candidate = candidate.replace(store, 'this.storeTT(key, depth, bestScore, alphaOriginal, betaOriginal, bestMove, 0);');
+  const aspirationLoop = [
+    'let result;',
+    '        if (depth > 1 && this.completedDepth > 0) {',
+    '          let window = 50;',
+    '          let alpha = Math.max(-INF, this.bestScore - window);',
+    '          let beta = Math.min(INF, this.bestScore + window);',
+    '          while (true) {',
+    '            result = this.searchRoot(position, rootMoves, depth, alpha, beta);',
+    '            if (result.score <= alpha && alpha > -INF) {',
+    '              window *= 2;',
+    '              alpha = Math.max(-INF, alpha - window);',
+    '              continue;',
+    '            }',
+    '            if (result.score >= beta && beta < INF) {',
+    '              window *= 2;',
+    '              beta = Math.min(INF, beta + window);',
+    '              continue;',
+    '            }',
+    '            break;',
+    '          }',
+    '        } else {',
+    '          result = this.searchRoot(position, rootMoves, depth);',
+    '        }'
+  ].join('\n');
+  return candidate.replace(call, aspirationLoop);
+}
 
-const { ChessPositionX88, ChessSearchEngineX88 } = context.__depthProbe;
+function loadEngine(source, label) {
+  const context = vm.createContext({
+    console, performance, Date, Math, Map, Set, Object, Array, Number,
+    String, Boolean, Error, Infinity, NaN,
+    Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array
+  });
+  vm.runInContext(source + '\n;globalThis.__depthProbe = { ChessPositionX88, ChessSearchEngineX88 };',
+    context, { timeout: 10000, filename: label + '.js' });
+  return context.__depthProbe;
+}
+
+const baseline = loadEngine(baselineSource, 'V31-baseline');
+const aspiration = loadEngine(patchAspiration(baselineSource), 'V31-aspiration');
+console.log('Loaded exact V31 source from this branch and applied the same isolated Aspiration patch used in the 24-game match.');
+
 const selected = positions.filter((_, index) => index % 2 === shard);
 fs.mkdirSync('depth-results', { recursive: true });
 const rows = [];
 
 for (const item of selected) {
-  console.log('POSITION_START ' + item.id);
+  const engineModule = item.engine === 'aspiration' ? aspiration : baseline;
+  console.log('POSITION_START ' + item.id + ' variant=' + item.engine);
   for (const depth of depths) {
-    const position = new ChessPositionX88(item.fen);
-    const engine = new ChessSearchEngineX88(0, depth);
+    const position = new engineModule.ChessPositionX88(item.fen);
+    const engine = new engineModule.ChessSearchEngineX88(0, depth);
     const started = performance.now();
     const result = engine.search(position, [item.fen]);
     const wallMs = Math.round(performance.now() - started);
