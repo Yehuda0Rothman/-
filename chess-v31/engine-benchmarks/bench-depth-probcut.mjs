@@ -111,7 +111,8 @@ const candidateSource = patchProbCut(baselineSource);
 const candidate = loadEngine(candidateSource, 'V31-ProbCut');
 console.log('Verified: V31 baseline is unchanged; candidate contains ProbCut only.');
 
-const positions = JSON.parse(fs.readFileSync(new URL('./positions.json', import.meta.url), 'utf8'));
+const positionsFile = process.env.POSITIONS_FILE || 'positions.json';
+const positions = JSON.parse(fs.readFileSync(new URL('./' + positionsFile, import.meta.url), 'utf8'));
 if (!positions.length) throw new Error('No benchmark positions');
 
 class Stockfish {
@@ -269,6 +270,7 @@ const probcutSummary = summarize(rows, 'probcut');
 const summary = {
   test: 'V31 baseline versus V31 + ProbCut',
   positions: positions.length,
+  positionsFile,
   depths: DEPTHS,
   repeats: REPEATS,
   stockfishReferenceDepth: JUDGE_DEPTH,
