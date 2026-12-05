@@ -1,4 +1,5 @@
 // Temporary diagnostic-branch trigger; this branch is not merged into main.
+// Second trigger after adding the matching-engine depth probe.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
