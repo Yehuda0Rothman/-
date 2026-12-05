@@ -10,11 +10,11 @@ if (!htmlPath || !stockfishPath || !outputDir) {
   console.error('Usage: node match-24.mjs <V31.html> <stockfish> <output-directory>');
   process.exit(2);
 }
-const DEPTH = Number(process.env.DEPTH || 5);
+const MOVE_TIME_MS = Number(process.env.MOVE_TIME_MS || 5000);
 const JUDGE_NODES = Number(process.env.JUDGE_NODES || 25000);
 const OPENING_PLIES = Number(process.env.OPENING_PLIES || 8);
 const GAME_COUNT = 24, PAIRS = 12, MAX_PLIES = 200;
-if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 12) throw new Error('DEPTH must be 1–12');
+if (!Number.isInteger(MOVE_TIME_MS) || MOVE_TIME_MS < 100 || MOVE_TIME_MS > 60000) throw new Error('MOVE_TIME_MS must be 100–60000');
 if (!Number.isInteger(JUDGE_NODES) || JUDGE_NODES < 1000) throw new Error('JUDGE_NODES must be >= 1000');
 if (!Number.isInteger(OPENING_PLIES) || OPENING_PLIES < 2 || OPENING_PLIES > 20 || OPENING_PLIES % 2) throw new Error('OPENING_PLIES must be an even number from 2 to 20');
 
@@ -500,11 +500,11 @@ function gameResult(position, history, PositionClass, plies) {
 
 fs.mkdirSync(outputDir, { recursive: true });
 const openings = generateOpenings(baseline.ChessPositionX88);
-const moveRows = [['game','pair','opening','move_number','ply','engine','color','fen_before','uci','fen_after','stockfish_before_cp','stockfish_after_for_mover_cp','cpl']];
-const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','aspiration_moves','baseline_avg_cpl','aspiration_avg_cpl']];
+const moveRows = [['game','pair','opening','move_number','ply','engine','color','fen_before','uci','fen_after','stockfish_before_cp','stockfish_after_for_mover_cp','cpl','search_depth','search_nodes','search_time_ms']];
+const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','candidate_moves','baseline_avg_cpl','candidate_avg_cpl','baseline_avg_time_ms','candidate_avg_time_ms']];
 const totals = {
-  baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 },
-  aspiration: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
+  baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0, nodes: 0, timeMs: 0, depthTotal: 0 },
+  candidate: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0, nodes: 0, timeMs: 0, depthTotal: 0 }
 };
 const gameSummaries = [];
 
@@ -512,15 +512,15 @@ for (let pair = 0; pair < PAIRS; pair++) {
   for (let leg = 0; leg < 2; leg++) {
     const gameNumber = pair * 2 + leg + 1;
     const baselineColor = leg === 0 ? 'white' : 'black';
-    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'aspiration';
-    const blackLabel = baselineColor === 'black' ? 'baseline' : 'aspiration';
+    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'candidate';
+    const blackLabel = baselineColor === 'black' ? 'baseline' : 'candidate';
     const position = new baseline.ChessPositionX88(openings[pair].fen);
     const history = [position.toFEN()];
     const searchers = {
-      baseline: new baseline.ChessSearchEngineX88(0, DEPTH),
-      aspiration: new candidate.ChessSearchEngineX88(0, DEPTH)
+      baseline: new baseline.ChessSearchEngineX88(MOVE_TIME_MS, 64),
+      candidate: new candidate.ChessSearchEngineX88(MOVE_TIME_MS, 64)
     };
-    const perGame = { baseline: { moves: 0, cpl: 0 }, aspiration: { moves: 0, cpl: 0 } };
+    const perGame = { baseline: { moves: 0, cpl: 0, timeMs: 0 }, candidate: { moves: 0, cpl: 0, timeMs: 0 } };
     let plies = 0, ending = null;
     console.log('\nGame ' + gameNumber + '/24 | pair ' + (pair + 1) + ' | baseline ' + baselineColor + ' | ' + openings[pair].id);
     while (!ending) {
@@ -543,11 +543,15 @@ for (let pair = 0; pair < PAIRS; pair++) {
       const beforeCp = scoreToCp(sfBefore);
       const afterForMoverCp = -scoreToCp(sfAfter);
       const cpl = Math.max(0, beforeCp - afterForMoverCp);
-      moveRows.push([gameNumber,pair + 1,openings[pair].id,Math.floor((plies + 1) / 2),plies,label,mover,beforeFen,searchResult.uci,afterFen,beforeCp,afterForMoverCp,cpl]);
+      moveRows.push([gameNumber,pair + 1,openings[pair].id,Math.floor((plies + 1) / 2),plies,label,mover,beforeFen,searchResult.uci,afterFen,beforeCp,afterForMoverCp,cpl,searchResult.depth,searchResult.nodes,searchResult.timeMs]);
       perGame[label].moves++;
       perGame[label].cpl += cpl;
+      perGame[label].timeMs += searchResult.timeMs;
       totals[label].moves++;
       totals[label].cpl += cpl;
+      totals[label].timeMs += searchResult.timeMs;
+      totals[label].nodes += searchResult.nodes;
+      totals[label].depthTotal += searchResult.depth;
       if (cpl >= 100) totals[label].blunders100++;
       if (cpl >= 300) totals[label].blunders300++;
       ending = gameResult(position, history, baseline.ChessPositionX88, plies);
@@ -555,22 +559,26 @@ for (let pair = 0; pair < PAIRS; pair++) {
     }
     if (ending.result === '1/2-1/2') {
       totals.baseline.draws++;
-      totals.aspiration.draws++;
+      totals.candidate.draws++;
     } else {
       const baselineWon = (ending.result === '1-0' && baselineColor === 'white') ||
         (ending.result === '0-1' && baselineColor === 'black');
-      const winner = baselineWon ? 'baseline' : 'aspiration';
-      const loser = baselineWon ? 'aspiration' : 'baseline';
+      const winner = baselineWon ? 'baseline' : 'candidate';
+      const loser = baselineWon ? 'candidate' : 'baseline';
       totals[winner].wins++;
       totals[loser].losses++;
     }
     const baselineAvg = perGame.baseline.moves ? perGame.baseline.cpl / perGame.baseline.moves : 0;
-    const aspirationAvg = perGame.aspiration.moves ? perGame.aspiration.cpl / perGame.aspiration.moves : 0;
+    const candidateAvg = perGame.candidate.moves ? perGame.candidate.cpl / perGame.candidate.moves : 0;
+    const baselineAvgTime = perGame.baseline.moves ? perGame.baseline.timeMs / perGame.baseline.moves : 0;
+    const candidateAvgTime = perGame.candidate.moves ? perGame.candidate.timeMs / perGame.candidate.moves : 0;
     gameRows.push([gameNumber,pair + 1,openings[pair].id,baselineColor,ending.result,ending.reason,plies,
-      perGame.baseline.moves,perGame.aspiration.moves,baselineAvg.toFixed(2),aspirationAvg.toFixed(2)]);
+      perGame.baseline.moves,perGame.candidate.moves,baselineAvg.toFixed(2),candidateAvg.toFixed(2),
+      baselineAvgTime.toFixed(1),candidateAvgTime.toFixed(1)]);
     gameSummaries.push({ game: gameNumber, pair: pair + 1, opening: openings[pair].id, baselineColor,
       result: ending.result, reason: ending.reason, plies, baselineAvgCpl: Number(baselineAvg.toFixed(2)),
-      aspirationAvgCpl: Number(aspirationAvg.toFixed(2)) });
+      candidateAvgCpl: Number(candidateAvg.toFixed(2)),
+      baselineAvgTimeMs: Number(baselineAvgTime.toFixed(1)), candidateAvgTimeMs: Number(candidateAvgTime.toFixed(1)) });
     console.log('  finished: ' + ending.result + ' (' + ending.reason + '), ' + plies + ' plies');
   }
 }
@@ -585,7 +593,7 @@ const summary = {
   engineB: 'V31 + ' + candidateName,
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
-  depth: DEPTH,
+  moveTimeMs: MOVE_TIME_MS,
   judgeNodes: JUDGE_NODES,
   openingPlies: OPENING_PLIES,
   ponderIncluded: false,
@@ -594,11 +602,19 @@ const summary = {
   games: gameSummaries,
   averageCpl: {
     baseline: Number((totals.baseline.cpl / Math.max(1, totals.baseline.moves)).toFixed(2)),
-    aspiration: Number((totals.aspiration.cpl / Math.max(1, totals.aspiration.moves)).toFixed(2))
+    candidate: Number((totals.candidate.cpl / Math.max(1, totals.candidate.moves)).toFixed(2))
   },
-  note: 'Stockfish 19 node-limited before/after estimates for every move played. Each paired opening is played twice with engine colors reversed.'
+  searchPerformance: {
+    baseline: { averageTimeMs: Number((totals.baseline.timeMs / Math.max(1, totals.baseline.moves)).toFixed(1)),
+      averageNodes: Math.round(totals.baseline.nodes / Math.max(1, totals.baseline.moves)),
+      averageCompletedDepth: Number((totals.baseline.depthTotal / Math.max(1, totals.baseline.moves)).toFixed(2)) },
+    candidate: { averageTimeMs: Number((totals.candidate.timeMs / Math.max(1, totals.candidate.moves)).toFixed(1)),
+      averageNodes: Math.round(totals.candidate.nodes / Math.max(1, totals.candidate.moves)),
+      averageCompletedDepth: Number((totals.candidate.depthTotal / Math.max(1, totals.candidate.moves)).toFixed(2)) }
+  },
+  note: 'Both engines receive a 5000 ms maximum thinking budget per move. Stockfish 19 node-limited before/after estimates are recorded for every played move. Each paired opening is played twice with engine colors reversed.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
 console.log('\n=== FINAL ===');
-console.log(JSON.stringify({ baseline: totals.baseline, aspiration: totals.aspiration, averageCpl: summary.averageCpl }, null, 2));
+console.log(JSON.stringify({ baseline: totals.baseline, candidate: totals.candidate, averageCpl: summary.averageCpl, searchPerformance: summary.searchPerformance }, null, 2));
