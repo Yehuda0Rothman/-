@@ -26,47 +26,52 @@ const baselineSource = scriptMatch[1];
 function patchXrayRoot(source) {
   const insertNeedle = 'const MATERIAL = [0, 100, 320, 335, 500, 900, 0];';
   if (source.split(insertNeedle).length !== 2) throw new Error('X-ray patch expected exactly one MATERIAL constant');
-  const helper = \`
-function hasSliderXrayToKing(position, square, moverSide) {
-  const piece = position.squares[square];
-  if (!piece || sideOf(piece) !== moverSide) return false;
-  const type = typeOf(piece);
-  if (type !== X88.ROOK && type !== X88.QUEEN) return false;
-  const king = position.kingSquare[moverSide ^ 1];
-  if (king < 0) return false;
-  const sr = square >> 4, sf = square & 7;
-  const kr = king >> 4, kf = king & 7;
-  const dr = kr - sr, df = kf - sf;
-  if (!(dr === 0 || df === 0)) return false;
-  const step = Math.sign(dr) * 16 + Math.sign(df);
-  if (!step) return false;
-  let blockers = 0;
-  for (let at = square + step; at !== king; at += step) {
-    if (!isBoardSquare(at)) return false;
-    const blocker = position.squares[at];
-    if (!blocker) continue;
-    if (sideOf(blocker) === moverSide) return false;
-    blockers += 1;
-    if (blockers > 1) return false;
-  }
-  return blockers === 1;
-}
-\`;
-  let candidate = source.replace(insertNeedle, insertNeedle + '\\n' + helper);
+  const helper = [
+    'function hasSliderXrayToKing(position, square, moverSide) {',
+    '  const piece = position.squares[square];',
+    '  if (!piece || sideOf(piece) !== moverSide) return false;',
+    '  const type = typeOf(piece);',
+    '  if (type !== X88.ROOK && type !== X88.QUEEN) return false;',
+    '  const king = position.kingSquare[moverSide ^ 1];',
+    '  if (king < 0) return false;',
+    '  const sr = square >> 4, sf = square & 7;',
+    '  const kr = king >> 4, kf = king & 7;',
+    '  const dr = kr - sr, df = kf - sf;',
+    '  if (!(dr === 0 || df === 0)) return false;',
+    '  const step = Math.sign(dr) * 16 + Math.sign(df);',
+    '  if (!step) return false;',
+    '  let blockers = 0;',
+    '  for (let at = square + step; at !== king; at += step) {',
+    '    if (!isBoardSquare(at)) return false;',
+    '    const blocker = position.squares[at];',
+    '    if (!blocker) continue;',
+    '    if (sideOf(blocker) === moverSide) return false;',
+    '    blockers += 1;',
+    '    if (blockers > 1) return false;',
+    '  }',
+    '  return blockers === 1;',
+    '}'
+  ].join('\n');
+  let candidate = source.replace(insertNeedle, insertNeedle + '\n' + helper);
   const rootStart = candidate.indexOf('  searchRoot(position, rootMoves, depth) {');
-  const rootEnd = candidate.indexOf('\\n  // נקודת הכניסה למנוע.', rootStart);
+  const rootEnd = candidate.indexOf('\n  // נקודת הכניסה למנוע.', rootStart);
   if (rootStart < 0 || rootEnd < 0) throw new Error('Could not isolate searchRoot');
   let root = candidate.slice(rootStart, rootEnd);
-  const moveNeedle = \`      const move = rootMoves[index];
-      const undo = position.makeMove(move);
-      const childKey = position.repetitionKey();\`;
+  const moveNeedle = [
+    '      const move = rootMoves[index];',
+    '      const undo = position.makeMove(move);',
+    '      const childKey = position.repetitionKey();'
+  ].join('\n');
   if (root.split(moveNeedle).length !== 2) throw new Error('Expected root move block exactly once');
-  root = root.replace(moveNeedle, \`      const move = rootMoves[index];
-      const moverSide = position.turn;
-      const wasXray = hasSliderXrayToKing(position, moveFrom(move), moverSide);
-      const undo = position.makeMove(move);
-      const childKey = position.repetitionKey();
-      const xrayExtension = !wasXray && hasSliderXrayToKing(position, moveTo(move), moverSide) ? 3 : 0;\`);
+  const moveReplacement = [
+    '      const move = rootMoves[index];',
+    '      const moverSide = position.turn;',
+    '      const wasXray = hasSliderXrayToKing(position, moveFrom(move), moverSide);',
+    '      const undo = position.makeMove(move);',
+    '      const childKey = position.repetitionKey();',
+    '      const xrayExtension = !wasXray && hasSliderXrayToKing(position, moveTo(move), moverSide) ? 3 : 0;'
+  ].join('\n');
+  root = root.replace(moveNeedle, moveReplacement);
   root = root.replaceAll('depth - 1,', 'depth - 1 + xrayExtension,');
   candidate = candidate.slice(0, rootStart) + root + candidate.slice(rootEnd);
   return candidate;
