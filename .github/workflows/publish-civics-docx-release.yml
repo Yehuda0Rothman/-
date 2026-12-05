@@ -1,4 +1,4 @@
-name: Publish civics DOCX release
+name: Publish corrected Hebrew RTL DOCX
 
 on:
   push:
@@ -21,40 +21,181 @@ jobs:
       - name: Check out the source
         uses: actions/checkout@v4
 
-      - name: Rebuild and validate the original DOCX
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p release-tmp
-          file="release-tmp/עבודה_באזרחות_סופית_להגשה.docx"
-          cat school-projects/civics-parts/part-*.bin > "$file"
-          test "$(stat -c%s "$file")" = "56578"
-          printf '%s  %s\n' 'cf62bc7bd0ca367993f326544fb61c6d9b27613e5cd82cf3a4a47d3cf6168f46' "$file" | sha256sum --check -
-          unzip -t "$file" >/dev/null
-          echo "Original DOCX verified."
-
-      - name: Publish the GitHub Release asset
+      - name: Download and fix the original document for Hebrew reading
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           tag="civics-final-2026-12-05"
-          file="release-tmp/עבודה_באזרחות_סופית_להגשה.docx"
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "עבודה באזרחות – סופית להגשה" \
-              --notes "הקובץ המקורי ללא עריכה. SHA-256: cf62bc7bd0ca367993f326544fb61c6d9b27613e5cd82cf3a4a47d3cf6168f46"
-          fi
-          gh release upload "$tag" "$file" --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir -p original fixed
 
-      - name: Remove temporary upload fragments
-        shell: bash
-        run: |
-          set -euo pipefail
-          git rm school-projects/civics-parts/part-*.bin
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Remove temporary civics document upload fragments"
-          git push origin HEAD:main
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.docx' --dir original
+
+          source_file="$(find original -maxdepth 1 -type f -name '*.docx' -print -quit)"
+          test -n "$source_file"
+          python -m pip install --quiet lxml
+
+          cat > /tmp/fix_hebrew_rtl.py <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          from lxml import etree
+          import re
+          import sys
+
+          source = Path(sys.argv[1])
+          target = Path(sys.argv[2])
+          W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+          q = lambda name: f"{{{W}}}{name}"
+          ns = {"w": W}
+          hebrew = re.compile(r"[\u0590-\u05FF]")
+
+          def ensure(parent, tag, value="1"):
+              node = parent.find(q(tag))
+              if node is None:
+                  node = etree.SubElement(parent, q(tag))
+              node.set(q("val"), value)
+              return node
+
+          def patch_document_part(xml_bytes, reverse_tables=False):
+              root = etree.fromstring(xml_bytes)
+              for p in root.xpath(".//w:p", namespaces=ns):
+                  text = "".join(p.xpath(".//w:t/text()", namespaces=ns))
+                  if not hebrew.search(text):
+                      continue
+
+                  ppr = p.find(q("pPr"))
+                  if ppr is None:
+                      ppr = etree.Element(q("pPr"))
+                      p.insert(0, ppr)
+                  ensure(ppr, "bidi")
+
+                  # In RTL paragraphs, 'start' means the right-hand edge.
+                  jc = ppr.find(q("jc"))
+                  if jc is not None and jc.get(q("val")) == "right":
+                      jc.set(q("val"), "start")
+
+                  for run in p.xpath(".//w:r", namespaces=ns):
+                      run_text = "".join(run.xpath(".//w:t/text()", namespaces=ns))
+                      if not hebrew.search(run_text):
+                          continue
+                      rpr = run.find(q("rPr"))
+                      if rpr is None:
+                          rpr = etree.Element(q("rPr"))
+                          run.insert(0, rpr)
+                      ensure(rpr, "rtl")
+                      lang = rpr.find(q("lang"))
+                      if lang is None:
+                          lang = etree.SubElement(rpr, q("lang"))
+                      lang.set(q("val"), "he-IL")
+
+              if reverse_tables:
+                  for table in root.xpath(".//w:tbl", namespaces=ns):
+                      tblpr = table.find(q("tblPr"))
+                      if tblpr is None:
+                          tblpr = etree.Element(q("tblPr"))
+                          table.insert(0, tblpr)
+                      ensure(tblpr, "bidiVisual")
+
+              # Keep numeric page ranges left-to-right inside the Hebrew table.
+              for node in root.xpath(".//w:t", namespaces=ns):
+                  if node.text in ("4–5", "6–7"):
+                      node.text = "\u200e" + node.text + "\u200e"
+
+              return etree.tostring(
+                  root, xml_declaration=True, encoding="UTF-8", standalone=True
+              )
+
+          def normalize_paragraph_text(docx_path):
+              with ZipFile(docx_path) as z:
+                  root = etree.fromstring(z.read("word/document.xml"))
+              return [
+                  "".join(p.xpath(".//w:t/text()", namespaces=ns)).replace("\u200e", "")
+                  for p in root.xpath(".//w:p", namespaces=ns)
+              ]
+
+          with ZipFile(source) as zin, ZipFile(target, "w", ZIP_DEFLATED) as zout:
+              for item in zin.infolist():
+                  data = zin.read(item.filename)
+                  if item.filename == "word/document.xml":
+                      data = patch_document_part(data, reverse_tables=True)
+                  elif item.filename.startswith("word/header") or item.filename.startswith("word/footer"):
+                      if item.filename.endswith(".xml"):
+                          data = patch_document_part(data)
+                  elif item.filename == "word/styles.xml":
+                      root = etree.fromstring(data)
+                      for style in root.xpath('.//w:style[@w:type="paragraph"]', namespaces=ns):
+                          ppr = style.find(q("pPr"))
+                          if ppr is None:
+                              ppr = etree.SubElement(style, q("pPr"))
+                          ensure(ppr, "bidi")
+                          style_id = style.get(q("styleId"), "")
+                          if style_id in ("Heading1", "Heading2", "Heading3", "TOCHeading"):
+                              jc = ppr.find(q("jc"))
+                              if jc is None:
+                                  jc = etree.SubElement(ppr, q("jc"))
+                              jc.set(q("val"), "start")
+
+                      defaults = root.find(q("docDefaults"))
+                      if defaults is not None:
+                          rpr_default = defaults.find(q("rPrDefault"))
+                          if rpr_default is None:
+                              rpr_default = etree.SubElement(defaults, q("rPrDefault"))
+                          rpr = rpr_default.find(q("rPr"))
+                          if rpr is None:
+                              rpr = etree.SubElement(rpr_default, q("rPr"))
+                          lang = rpr.find(q("lang"))
+                          if lang is None:
+                              lang = etree.SubElement(rpr, q("lang"))
+                          lang.set(q("val"), "he-IL")
+                          ppr_default = defaults.find(q("pPrDefault"))
+                          if ppr_default is None:
+                              ppr_default = etree.SubElement(defaults, q("pPrDefault"))
+                          default_ppr = ppr_default.find(q("pPr"))
+                          if default_ppr is None:
+                              default_ppr = etree.SubElement(ppr_default, q("pPr"))
+                          ensure(default_ppr, "bidi")
+
+                      data = etree.tostring(
+                          root, xml_declaration=True, encoding="UTF-8", standalone=True
+                      )
+                  zout.writestr(item, data)
+
+          with ZipFile(target) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt DOCX component: {bad}")
+
+          before = normalize_paragraph_text(source)
+          after = normalize_paragraph_text(target)
+          if before != after:
+              raise SystemExit("Visible paragraph text changed during RTL formatting.")
+
+          with ZipFile(target) as z:
+              root = etree.fromstring(z.read("word/document.xml"))
+              paras = root.xpath(".//w:p", namespaces=ns)
+              tables = root.xpath(".//w:tbl/w:tblPr/w:bidiVisual", namespaces=ns)
+              missing = []
+              for i, p in enumerate(paras):
+                  text = "".join(p.xpath(".//w:t/text()", namespaces=ns))
+                  if hebrew.search(text) and not p.xpath("./w:pPr/w:bidi", namespaces=ns):
+                      missing.append(i)
+              if missing:
+                  raise SystemExit(f"Hebrew paragraphs missing RTL: {missing[:10]}")
+              if len(tables) != 3:
+                  raise SystemExit(f"Expected 3 RTL tables, found {len(tables)}")
+
+          print(f"RTL formatting validated: {target.stat().st_size} bytes")
+          PY
+
+          python /tmp/fix_hebrew_rtl.py "$source_file" \
+            "fixed/civics-final-hebrew-rtl.docx"
+
+          unzip -t "fixed/civics-final-hebrew-rtl.docx" >/dev/null
+          gh release upload "$tag" "fixed/civics-final-hebrew-rtl.docx" \
+            --repo "$GITHUB_REPOSITORY"
+
+          # Keep only the corrected download in the Release.
+          gh release delete-asset "$tag" "_._._.docx" \
+            --repo "$GITHUB_REPOSITORY" --yes
