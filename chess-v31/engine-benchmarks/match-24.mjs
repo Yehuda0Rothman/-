@@ -132,8 +132,8 @@ function patchCandidate(source, name) {
       "        this.pushPath(childKey);\n        if (index === 0) score = -this.negamax(position, depth - 1, -beta, -alpha, 1);",
       "        this.pushPath(childKey);\n        this.previousMoves[1] = move;\n        if (index === 0) score = -this.negamax(position, depth - 1, -beta, -alpha, 1);","root previous move");
     source=replaceOnce(source,
-      "        this.pushPath(childKey);\n        pathAdded = true;\n        // בודקים אם המהלך נותן שח אחרי שבוצע זמנית.",
-      "        this.pushPath(childKey);\n        pathAdded = true;\n        this.previousMoves[ply + 1] = move;\n        // בודקים אם המהלך נותן שח אחרי שבוצע זמנית.","negamax previous move");
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        // LMR נשאר פעיל רק למהלכים שקטים מאוחרים שאינם מהלכי מלך או שח.",
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        this.previousMoves[ply + 1] = move;\n        // LMR נשאר פעיל רק למהלכים שקטים מאוחרים שאינם מהלכי מלך או שח.","negamax previous move");
     source=replaceOnce(source,
       "        this.pushPath(childKey);\n        pathAdded = true;\n        score = -this.quiescence(position, -beta, -alpha, ply + 1, qDepth + 1);",
       "        this.pushPath(childKey);\n        pathAdded = true;\n        this.previousMoves[ply + 1] = move;\n        score = -this.quiescence(position, -beta, -alpha, ply + 1, qDepth + 1);","quiescence previous move");
