@@ -23,45 +23,334 @@ const scriptMatch = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/
 if (!scriptMatch) throw new Error('Could not extract #engine-source from V31');
 const baselineSource = scriptMatch[1];
 
-function patchAspiration(source) {
-  const signature = 'searchRoot(position, rootMoves, depth) {';
-  const init = 'let alpha = -INF, beta = INF, bestScore = -INF;';
-  const store = 'this.storeTT(key, depth, bestScore, -INF, INF, bestMove, 0);';
-  const call = 'const result = this.searchRoot(position, rootMoves, depth);';
-  for (const pair of [['signature', signature], ['root initialization', init], ['root TT store', store], ['iterative-deepening call', call]]) {
-    if (source.split(pair[1]).length !== 2) throw new Error('Aspiration patch expected exactly one ' + pair[0] + ' occurrence');
+function patchCandidate(source, name) {
+  function replaceOnce(text, oldText, newText, label) {
+    const count=text.split(oldText).length-1;
+    if(count!==1) throw new Error(name+": expected exactly one "+label+" anchor, found "+count);
+    return text.replace(oldText,newText);
   }
-  let candidate = source.replace(signature, 'searchRoot(position, rootMoves, depth, alpha = -INF, beta = INF) {');
-  candidate = candidate.replace(init, 'const alphaOriginal = alpha, betaOriginal = beta;\n    let bestScore = -INF;');
-  candidate = candidate.replace(store, 'this.storeTT(key, depth, bestScore, alphaOriginal, betaOriginal, bestMove, 0);');
-  const aspirationLoop = [
-    'let result;',
-    '        if (depth > 1 && this.completedDepth > 0) {',
-    '          let window = 50;',
-    '          let alpha = Math.max(-INF, this.bestScore - window);',
-    '          let beta = Math.min(INF, this.bestScore + window);',
-    '          while (true) {',
-    '            result = this.searchRoot(position, rootMoves, depth, alpha, beta);',
-    '            if (result.score <= alpha && alpha > -INF) {',
-    '              window *= 2;',
-    '              alpha = Math.max(-INF, alpha - window);',
-    '              continue;',
-    '            }',
-    '            if (result.score >= beta && beta < INF) {',
-    '              window *= 2;',
-    '              beta = Math.min(INF, beta + window);',
-    '              continue;',
-    '            }',
-    '            break;',
-    '          }',
-    '        } else {',
-    '          result = this.searchRoot(position, rootMoves, depth);',
-    '        }'
-  ].join('\n');
-  candidate = candidate.replace(call, aspirationLoop);
-  return candidate;
-}
+  if(name==="probcut") {
+    const insertion=[
+      "    // ProbCut: בודק כמה הכאות מבטיחות בחיפוש קצר לפני החיפוש המלא.",
+      "    // אם גם החיפוש המקוצר עובר את הסף בבירור, אפשר לחתוך את הענף.",
+      "    if (!pvNode && !inCheck && depth >= 4 && beta < MATE - MAX_PLY) {",
+      "      const probBeta = Math.min(INF - 1, beta + 180);",
+      "      const probMoves = position.generateLegalMoves(true);",
+      "      this.orderMoves(position, probMoves, ttMove, ply);",
+      "      let testedProbMoves = 0;",
+      "      for (const probMove of probMoves) {",
+      "        if (!this.capturedPiece(position, probMove)) continue;",
+      "        if (testedProbMoves >= 4) break;",
+      "        testedProbMoves += 1;",
+      "        const probUndo = position.makeMove(probMove);",
+      "        const probKey = position.repetitionKey();",
+      "        let probScore = -INF;",
+      "        let probPathAdded = false;",
+      "        try {",
+      "          this.pushPath(probKey);",
+      "          probPathAdded = true;",
+      "          probScore = -this.negamax(position, Math.max(0, depth - 4), -probBeta, -probBeta + 1,",
+      "            ply + 1, true, childCheckExtensionBudget);",
+      "        } finally {",
+      "          if (probPathAdded) this.popPath(probKey);",
+      "          position.unmakeMove(probUndo);",
+      "        }",
+      "        if (probScore >= probBeta) {",
+      "          this.storeTT(key, depth, probScore, originalAlpha, beta, probMove, ply);",
+      "          return probScore;",
+      "        }",
+      "      }",
+      "    }",
+      ""
+    ].join("\n");
+    return replaceOnce(source,
+      "    // מייצרים מהלכים חוקיים. רשימה ריקה פירושה מט או פט.",
+      insertion+"    // מייצרים מהלכים חוקיים. רשימה ריקה פירושה מט או פט.",
+      "ProbCut insertion");
+  }
+  if(name==="continuation-capture-history") {
+    source=replaceOnce(source,
+      "    this.history = new Int16Array(2 * 128 * 128);",
+      "    this.history = new Int16Array(2 * 128 * 128);\n"+
+      "    // היסטוריית הכאות לפי צד, כלי תוקף, יעד וכלי שנלכד.\n"+
+      "    this.captureHistory = new Int16Array(2 * 7 * 128 * 7);\n"+
+      "    // טבלת המשך קומפקטית: צמד המהלך הקודם והמהלך הנוכחי.\n"+
+      "    this.continuationHistory = new Int16Array(1 << 16);\n"+
+      "    this.previousMoves = new Int32Array(MAX_PLY);\n"+
+      "    this.previousMoves.fill(-1);","history arrays");
+    source=replaceOnce(source,
+      "  moveScore(position, move, ttMove, ply) {",
+      `  continuationIndex(previousMove, move) {
+    if (previousMove < 0) return -1;
+    const previous = moveFrom(previousMove) * 128 + moveTo(previousMove);
+    const current = moveFrom(move) * 128 + moveTo(move);
+    return (Math.imul(previous ^ 0x9e37, 0x85ebca6b)
+      ^ Math.imul(current, 0xc2b2ae35)) & (this.continuationHistory.length - 1);
+  }
 
+  captureHistoryIndex(position, move) {
+    const victim = this.capturedPiece(position, move);
+    if (!victim) return -1;
+    const moving = position.squares[moveFrom(move)];
+    return (((position.turn * 7 + typeOf(moving)) * 128 + moveTo(move)) * 7
+      + typeOf(victim));
+  }
+
+  moveScore(position, move, ttMove, ply) {`,"history helper insertion");
+    source=replaceOnce(source,
+      "      return 50000 + victimValue * 10 - attackerValue\n        + (promotion ? MATERIAL[PROMOTION_TYPE[promotion]] : 0);",
+      `      const captureIndex = this.captureHistoryIndex(position, move);
+      const captureBonus = captureIndex >= 0 ? this.captureHistory[captureIndex] : 0;
+      return 50000 + victimValue * 10 - attackerValue + captureBonus
+        + (promotion ? MATERIAL[PROMOTION_TYPE[promotion]] : 0);`,"capture ordering");
+    source=replaceOnce(source,
+      "    return this.history[(position.turn * 128 + from) * 128 + to];",
+      `    const historyScore = this.history[(position.turn * 128 + from) * 128 + to];
+    const continuationIndex = this.continuationIndex(this.previousMoves[ply], move);
+    return historyScore + (continuationIndex >= 0
+      ? this.continuationHistory[continuationIndex] : 0);`,"quiet ordering");
+    source=replaceOnce(source,
+      "    this.history[index] = Math.max(-16000, Math.min(16000,\n      this.history[index] + depth * depth * 12));",
+      `    this.history[index] = Math.max(-16000, Math.min(16000,
+      this.history[index] + depth * depth * 12));
+    const continuationIndex = this.continuationIndex(this.previousMoves[ply], move);
+    if (continuationIndex >= 0) {
+      this.continuationHistory[continuationIndex] = Math.max(-16000, Math.min(16000,
+        this.continuationHistory[continuationIndex] + depth * depth * 8));
+    }`,"continuation update");
+    source=replaceOnce(source,
+      "  // בודק אם המצב קיים בטבלת הטרנספוזיציה.",
+      `  updateCaptureHistory(position, move, depth) {
+    const index = this.captureHistoryIndex(position, move);
+    if (index < 0) return;
+    this.captureHistory[index] = Math.max(-16000, Math.min(16000,
+      this.captureHistory[index] + depth * depth * 8));
+  }
+
+  // בודק אם המצב קיים בטבלת הטרנספוזיציה.`,"capture history update method");
+    source=replaceOnce(source,
+      "        this.pushPath(childKey);\n        if (index === 0) score = -this.negamax(position, depth - 1, -beta, -alpha, 1);",
+      "        this.pushPath(childKey);\n        this.previousMoves[1] = move;\n        if (index === 0) score = -this.negamax(position, depth - 1, -beta, -alpha, 1);","root previous move");
+    source=replaceOnce(source,
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        // בודקים אם המהלך נותן שח אחרי שבוצע זמנית.",
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        this.previousMoves[ply + 1] = move;\n        // בודקים אם המהלך נותן שח אחרי שבוצע זמנית.","negamax previous move");
+    source=replaceOnce(source,
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        score = -this.quiescence(position, -beta, -alpha, ply + 1, qDepth + 1);",
+      "        this.pushPath(childKey);\n        pathAdded = true;\n        this.previousMoves[ply + 1] = move;\n        score = -this.quiescence(position, -beta, -alpha, ply + 1, qDepth + 1);","quiescence previous move");
+    source=replaceOnce(source,
+      "        if (quiet) this.updateQuietHistory(side, move, depth, ply);\n        break;",
+      "        if (quiet) this.updateQuietHistory(side, move, depth, ply);\n        else this.updateCaptureHistory(position, move, depth);\n        break;","capture history cutoff update");
+    return source;
+  }
+  if(name==="singular-extensions") {
+    const singularBlock=`    this.orderMoves(position, moves, ttMove, ply);
+    let singularMove = -1;
+    const singularIndex = key & this.ttMask;
+    // אם מהלך ה-TT בולט ויש לו חסם תחתון עמוק, בודקים אם החלופות נכשלות.
+    if (!inCheck && depth >= 5 && ttMove !== -1
+      && this.ttDepth[singularIndex] >= depth - 1
+      && this.ttBound[singularIndex] === TT_LOWER
+      && Math.abs(this.ttScore[singularIndex]) < MATE - MAX_PLY) {
+      const singularBeta = this.ttScore[singularIndex] - 80;
+      let isSingular = true;
+      for (const testMove of moves) {
+        if (testMove === ttMove) continue;
+        const testUndo = position.makeMove(testMove);
+        const testKey = position.repetitionKey();
+        let testPathAdded = false;
+        let testScore = -INF;
+        try {
+          this.pushPath(testKey);
+          testPathAdded = true;
+          testScore = -this.negamax(position, Math.max(0, depth - 2),
+            -singularBeta, -singularBeta + 1, ply + 1, true, childCheckExtensionBudget);
+        } finally {
+          if (testPathAdded) this.popPath(testKey);
+          position.unmakeMove(testUndo);
+        }
+        if (testScore >= singularBeta) {
+          isSingular = false;
+          break;
+        }
+      }
+      if (isSingular) singularMove = ttMove;
+    }
+    let bestScore = -INF, bestMove = moves[0];
+    for (let index = 0; index < moves.length; index += 1) {
+      const move = moves[index];
+      const side = position.turn;
+      // מהלך שקט = לא לכידה ולא קידום; רק מהלכים כאלה עשויים להיות מדולגים.
+      const quiet = !this.capturedPiece(position, move) && !movePromotion(move);
+      const extension = move === singularMove ? 1 : 0;
+      const childDepth = depth - 1 + extension;`;
+    source=replaceOnce(source,
+      "    this.orderMoves(position, moves, ttMove, ply);\n    let bestScore = -INF, bestMove = moves[0];\n    for (let index = 0; index < moves.length; index += 1) {\n      const move = moves[index];\n      const side = position.turn;\n      // מהלך שקט = לא לכידה ולא קידום; רק מהלכים כאלה עשויים להיות מדולגים.\n      const quiet = !this.capturedPiece(position, move) && !movePromotion(move);",
+      singularBlock,"singular extension block");
+    source=replaceOnce(source,
+      `        if (index === 0) {
+          score = -this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);
+        } else {
+          score = -this.negamax(position, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1, true, childCheckExtensionBudget);
+          if (score > alpha && reduction) {
+            score = -this.negamax(position, depth - 1, -alpha - 1, -alpha, ply + 1, true, childCheckExtensionBudget);
+          }
+          if (score > alpha && score < beta) {
+            score = -this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);
+          }
+        }`,
+      `        if (index === 0) {
+          score = -this.negamax(position, childDepth, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);
+        } else {
+          score = -this.negamax(position, childDepth - reduction, -alpha - 1, -alpha, ply + 1, true, childCheckExtensionBudget);
+          if (score > alpha && reduction) {
+            score = -this.negamax(position, childDepth, -alpha - 1, -alpha, ply + 1, true, childCheckExtensionBudget);
+          }
+          if (score > alpha && score < beta) {
+            score = -this.negamax(position, childDepth, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);
+          }
+        }`,"singular child depth");
+    return source;
+  }
+  if(name==="correction-history") {
+    source=replaceOnce(source,
+      "    this.history = new Int16Array(2 * 128 * 128);",
+      "    this.history = new Int16Array(2 * 128 * 128);\n"+
+      "    // תיקון נלמד קטן להטיות חוזרות בהערכה הסטטית.\n"+
+      "    this.evalCorrection = new Int16Array(1 << 14);","correction table");
+    source=replaceOnce(source,
+      "    return position.turn === 0 ? score : -score;",
+      `    const correctionIndex = (position.hash ^ (position.hash >>> 16))
+      & (this.evalCorrection.length - 1);
+    return (position.turn === 0 ? score : -score)
+      + this.evalCorrection[correctionIndex] / 16;`,"corrected evaluation");
+    source=replaceOnce(source,
+      "    if (depth <= 0) return this.quiescence(position, alpha, beta, ply);\n\n    // Null Move Pruning:",
+      "    if (depth <= 0) return this.quiescence(position, alpha, beta, ply);\n"+
+      "    const staticEval = inCheck ? 0 : this.evaluate(position);\n\n"+
+      "    // Null Move Pruning:","static evaluation capture");
+    source=replaceOnce(source,
+      "    this.storeTT(key, depth, bestScore, originalAlpha, beta, bestMove, ply);\n    return bestScore;",
+      `    // לומדים תיקון רק מתוצאה שאינה חסם, כדי לא ללמוד מציונים חלקיים.
+    if (!inCheck && depth >= 2 && bestScore > originalAlpha && bestScore < beta
+      && Math.abs(bestScore) < MATE - MAX_PLY && Math.abs(staticEval) < MATE - MAX_PLY) {
+      const correctionIndex = (key ^ (key >>> 16)) & (this.evalCorrection.length - 1);
+      const error = Math.max(-400, Math.min(400, bestScore - staticEval));
+      const target = error * 16;
+      const oldCorrection = this.evalCorrection[correctionIndex];
+      this.evalCorrection[correctionIndex] = Math.max(-6000, Math.min(6000,
+        oldCorrection + Math.trunc((target - oldCorrection) / 16)));
+    }
+    this.storeTT(key, depth, bestScore, originalAlpha, beta, bestMove, ply);
+    return bestScore;`,"correction learning");
+    return source;
+  }
+  if(name==="see-pruning") {
+    source=replaceOnce(source,
+      "  moveScore(position, move, ttMove, ply) {",
+      `  staticExchangeEval(position, move) {
+    const from = moveFrom(move), to = moveTo(move), promotion = movePromotion(move);
+    const moving = position.squares[from], side = position.turn;
+    const victim = this.capturedPiece(position, move);
+    if (!victim && !promotion) return 0;
+    const board = position.squares.slice();
+    let capturedSquare = to;
+    if (!board[to] && typeOf(moving) === X88.PAWN && to === position.epSquare) {
+      capturedSquare = to - (side === 0 ? -16 : 16);
+    }
+    const promotedPiece = promotion
+      ? (side === 0 ? PROMOTION_TYPE[promotion] : PROMOTION_TYPE[promotion] + 6)
+      : moving;
+    const gain = [ (victim ? MATERIAL[typeOf(victim)] : 0)
+      + (promotion ? MATERIAL[typeOf(promotedPiece)] - MATERIAL[X88.PAWN] : 0) ];
+    board[from] = 0;
+    board[capturedSquare] = 0;
+    board[to] = promotedPiece;
+
+    const attacksTarget = (square, piece) => {
+      const type = typeOf(piece), attackerSide = sideOf(piece);
+      const dr = (to >> 4) - (square >> 4);
+      const df = (to & 7) - (square & 7);
+      const adr = Math.abs(dr), adf = Math.abs(df);
+      if (type === X88.PAWN) return attackerSide === 0
+        ? dr === -1 && adf === 1 : dr === 1 && adf === 1;
+      if (type === X88.KNIGHT) return (adr === 2 && adf === 1) || (adr === 1 && adf === 2);
+      if (type === X88.KING) return Math.max(adr, adf) === 1;
+      const diagonal = adr === adf && adr > 0;
+      const straight = (dr === 0) !== (df === 0);
+      if (type === X88.BISHOP && !diagonal) return false;
+      if (type === X88.ROOK && !straight) return false;
+      if (type === X88.QUEEN && !diagonal && !straight) return false;
+      if (type !== X88.BISHOP && type !== X88.ROOK && type !== X88.QUEEN) return false;
+      const step = Math.sign(dr) * 16 + Math.sign(df);
+      for (let sq = square + step; sq !== to; sq += step) {
+        if (board[sq]) return false;
+      }
+      return true;
+    };
+
+    let sideToMove = side ^ 1;
+    let depth = 0;
+    let occupantValue = MATERIAL[typeOf(promotedPiece)];
+    while (depth < 30) {
+      let attackerSquare = -1, attackerValue = Infinity;
+      for (let square = 0; square < 128; square += 1) {
+        if (square & 0x88) { square += 7; continue; }
+        const piece = board[square];
+        if (!piece || sideOf(piece) !== sideToMove || !attacksTarget(square, piece)) continue;
+        const type = typeOf(piece);
+        if (type === X88.KING) continue; // סינון שמרני: לא מניחים שמלך רשאי להיכנס למשבצת מותקפת.
+        const value = MATERIAL[type];
+        if (value < attackerValue) {
+          attackerValue = value;
+          attackerSquare = square;
+        }
+      }
+      if (attackerSquare < 0) break;
+      const attacker = board[attackerSquare];
+      const promotes = typeOf(attacker) === X88.PAWN
+        && ((sideToMove === 0 && (to >> 4) === 0) || (sideToMove === 1 && (to >> 4) === 7));
+      const placedAttacker = promotes ? (sideToMove === 0 ? X88.QUEEN : X88.QUEEN + 6) : attacker;
+      depth += 1;
+      gain[depth] = occupantValue - gain[depth - 1]
+        + (promotes ? MATERIAL[X88.QUEEN] - MATERIAL[X88.PAWN] : 0);
+      board[to] = placedAttacker;
+      board[attackerSquare] = 0;
+      occupantValue = MATERIAL[typeOf(placedAttacker)];
+      sideToMove ^= 1;
+    }
+    while (depth > 0) {
+      gain[depth - 1] = -Math.max(-gain[depth - 1], gain[depth]);
+      depth -= 1;
+    }
+    return gain[0];
+  }
+
+  moveScore(position, move, ttMove, ply) {`,"SEE method insertion");
+    source=replaceOnce(source,
+      "      const isPromotion = movePromotion(move) !== 0;\n      const undo = position.makeMove(move);",
+      "      const isPromotion = movePromotion(move) !== 0;\n"+
+      "      const seeScore = victim && !inCheck ? this.staticExchangeEval(position, move) : 0;\n"+
+      "      const undo = position.makeMove(move);","quiescence SEE score");
+    source=replaceOnce(source,
+      "        const givesCheck = position.isInCheck();\n        if (!inCheck && !isPromotion && !givesCheck && best + gain + 160 < alpha) continue;",
+      "        const givesCheck = position.isInCheck();\n"+
+      "        if (!inCheck && !isPromotion && !givesCheck\n"+
+      "          && (best + gain + 160 < alpha || seeScore < -120)) continue;","quiescence SEE pruning");
+    source=replaceOnce(source,
+      "      const quiet = !this.capturedPiece(position, move) && !movePromotion(move);\n      // LMP:",
+      "      const quiet = !this.capturedPiece(position, move) && !movePromotion(move);\n"+
+      "      const seePrune = !inCheck && !pvNode && depth <= 5 && !quiet\n"+
+      "        && !movePromotion(move) && this.staticExchangeEval(position, move) < -100;\n"+
+      "      // LMP:","main SEE pruning flag");
+    source=replaceOnce(source,
+      "        const givesCheck = quiet && position.isInCheck();\n        if (considerLMP && !givesCheck) continue;",
+      "        const givesCheck = (quiet || seePrune) && position.isInCheck();\n"+
+      "        if (considerLMP && !givesCheck) continue;\n"+
+      "        if (seePrune && !givesCheck) continue;","main SEE pruning check");
+    return source;
+  }
+  throw new Error("Unknown candidate: "+name);
+}
 function loadEngine(source, label) {
   const context = vm.createContext({
     console, performance, Date, Math, Map, Set, Object, Array, Number,
@@ -72,9 +361,10 @@ function loadEngine(source, label) {
   return context.__bench;
 }
 const baseline = loadEngine(baselineSource, 'V31-baseline');
-const candidateSource = patchAspiration(baselineSource);
-const candidate = loadEngine(candidateSource, 'V31-aspiration');
-console.log('Verified candidate: Aspiration Windows patch applied; V31 source is unchanged.');
+const candidateName = process.env.CANDIDATE || 'probcut';
+const candidateSource = patchCandidate(baselineSource, candidateName);
+const candidate = loadEngine(candidateSource, 'V31-' + candidateName);
+console.log('Verified candidate: ' + candidateName + ' patch applied; V31 source is unchanged.');
 
 function makeRng(seed) {
   let state = seed >>> 0;
@@ -290,8 +580,9 @@ const writeCsv = (name, rows) => fs.writeFileSync(outputDir + '/' + name, rows.m
 writeCsv('moves-stockfish-cpl.csv', moveRows);
 writeCsv('games.csv', gameRows);
 const summary = {
+  candidate: candidateName,
   engineA: 'V31 baseline',
-  engineB: 'V31 + Aspiration Windows only',
+  engineB: 'V31 + ' + candidateName,
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
   depth: DEPTH,
