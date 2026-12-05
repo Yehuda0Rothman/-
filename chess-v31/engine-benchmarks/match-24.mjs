@@ -1,3 +1,4 @@
+// Temporary diagnostic-branch trigger; this branch is not merged into main.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
