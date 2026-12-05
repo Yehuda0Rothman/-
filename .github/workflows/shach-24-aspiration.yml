@@ -1,4 +1,4 @@
-name: SHACH 24-Game Aspiration Match
+name: SHACH 24-Game X-ray Extension Match
 on:
   workflow_dispatch:
     inputs:
@@ -50,7 +50,7 @@ jobs:
             "$STOCKFISH_BIN" match-results
       - uses: actions/upload-artifact@v4
         with:
-          name: shach-24-game-aspiration-${{ github.run_number }}
+          name: shach-24-game-xray-extension-${{ github.run_number }}
           path: match-results/
           if-no-files-found: error
           retention-days: 30
