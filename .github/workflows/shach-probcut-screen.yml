@@ -41,16 +41,16 @@ jobs:
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Run depth 4-5 screening and Stockfish review
         env:
-          DEPTHS: \${{ inputs.depths || '4,5' }}
-          REPEATS: \${{ inputs.repeats || '3' }}
-          JUDGE_DEPTH: \${{ inputs.judge_depth || '15' }}
+          DEPTHS: '4,5'
+          REPEATS: '3'
+          JUDGE_DEPTH: '15'
         run: |
           node chess-v31/engine-benchmarks/bench-depth-probcut.mjs \
             chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
             "$STOCKFISH_BIN" probcut-results
       - uses: actions/upload-artifact@v4
         with:
-          name: shach-probcut-depth-screen-\${{ github.run_number }}
+          name: shach-probcut-depth-screen
           path: probcut-results/
           if-no-files-found: error
           retention-days: 30
