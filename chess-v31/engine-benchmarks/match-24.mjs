@@ -11,11 +11,11 @@ if (!htmlPath || !stockfishPath || !outputDir) {
   process.exit(2);
 }
 const MOVE_TIME_MS = Number(process.env.MOVE_TIME_MS || 5000);
-const JUDGE_NODES = Number(process.env.JUDGE_NODES || 25000);
+const JUDGE_DEPTH = Number(process.env.JUDGE_DEPTH || 15);
 const OPENING_PLIES = Number(process.env.OPENING_PLIES || 8);
 const GAME_COUNT = 24, PAIRS = 12, MAX_PLIES = 200;
 if (!Number.isInteger(MOVE_TIME_MS) || MOVE_TIME_MS < 100 || MOVE_TIME_MS > 60000) throw new Error('MOVE_TIME_MS must be 100–60000');
-if (!Number.isInteger(JUDGE_NODES) || JUDGE_NODES < 1000) throw new Error('JUDGE_NODES must be >= 1000');
+if (!Number.isInteger(JUDGE_DEPTH) || JUDGE_DEPTH < 1 || JUDGE_DEPTH > 40) throw new Error('JUDGE_DEPTH must be 1–40');
 if (!Number.isInteger(OPENING_PLIES) || OPENING_PLIES < 2 || OPENING_PLIES > 20 || OPENING_PLIES % 2) throw new Error('OPENING_PLIES must be an even number from 2 to 20');
 
 const html = fs.readFileSync(htmlPath, 'utf8');
@@ -434,11 +434,11 @@ class Stockfish {
     this.send('isready');
     await ready;
   }
-  async evaluate(fen, nodes) {
+  async evaluate(fen, depth) {
     this.lastInfo = null;
-    const done = this.wait(line => line.startsWith('bestmove '), 120000);
+    const done = this.wait(line => line.startsWith('bestmove '), 600000);
     this.send('position fen ' + fen);
-    this.send('go nodes ' + nodes);
+    this.send('go depth ' + depth);
     await done;
     if (!this.lastInfo) throw new Error('Stockfish returned no usable score for FEN: ' + fen);
     return this.lastInfo;
@@ -449,7 +449,7 @@ const sf = new Stockfish(stockfishPath);
 await sf.init();
 const judgeCache = new Map();
 async function judgeFen(fen) {
-  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen, JUDGE_NODES));
+  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen, JUDGE_DEPTH));
   return judgeCache.get(fen);
 }
 function scoreToCp(score) {
@@ -594,7 +594,7 @@ const summary = {
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
   moveTimeMs: MOVE_TIME_MS,
-  judgeNodes: JUDGE_NODES,
+  judgeDepth: JUDGE_DEPTH,
   openingPlies: OPENING_PLIES,
   ponderIncluded: false,
   openingPositions: openings,
@@ -612,7 +612,7 @@ const summary = {
       averageNodes: Math.round(totals.candidate.nodes / Math.max(1, totals.candidate.moves)),
       averageCompletedDepth: Number((totals.candidate.depthTotal / Math.max(1, totals.candidate.moves)).toFixed(2)) }
   },
-  note: 'Both engines receive a 5000 ms maximum thinking budget per move. Stockfish 19 node-limited before/after estimates are recorded for every played move. Each paired opening is played twice with engine colors reversed.'
+  note: 'Both engines receive a 5000 ms maximum thinking budget per move. Stockfish 19 depth-limited to depth 15 before/after estimates are recorded for every played move. Each paired opening is played twice with engine colors reversed.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
