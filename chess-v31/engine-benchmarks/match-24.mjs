@@ -243,6 +243,9 @@ for (let pair = 0; pair < PAIRS; pair++) {
       if (!legal.includes(searchResult.move)) throw new Error(label + ' returned illegal move ' + searchResult.uci);
       const sfBefore = await judgeFen(beforeFen);
       position.makeMove(searchResult.move);
+      // This move is now committed, not pending an undo. Reset the undo-stack depth
+      // so a long real game cannot exhaust the fixed search undoStack capacity.
+      position.ply = 0;
       const afterFen = position.toFEN();
       history.push(afterFen);
       plies++;
