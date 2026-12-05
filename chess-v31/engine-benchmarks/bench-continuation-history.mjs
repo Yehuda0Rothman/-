@@ -207,20 +207,15 @@ function patchContinuationHistory(source) {
     '      const move = rootMoves[index];\n      const nextMoveContext = this.continuationMoveContext(position, move);',
     'root next move context'
   );
-  root = replaceOnce(root,
-    'this.negamax(position, depth - 1, -beta, -alpha, 1);',
-    'this.negamax(position, depth - 1, -beta, -alpha, 1, true, 1, nextMoveContext);',
-    'root first child search'
+  const rootBetaCall = 'this.negamax(position, depth - 1, -beta, -alpha, 1);';
+  if (count(root, rootBetaCall) !== 2) throw new Error('Patch expected two root beta-window searches');
+  root = root.split(rootBetaCall).join(
+    'this.negamax(position, depth - 1, -beta, -alpha, 1, true, 1, nextMoveContext);'
   );
   root = replaceOnce(root,
     'this.negamax(position, depth - 1, -alpha - 1, -alpha, 1);',
     'this.negamax(position, depth - 1, -alpha - 1, -alpha, 1, true, 1, nextMoveContext);',
     'root null-window search'
-  );
-  root = replaceOnce(root,
-    'this.negamax(position, depth - 1, -beta, -alpha, 1);',
-    'this.negamax(position, depth - 1, -beta, -alpha, 1, true, 1, nextMoveContext);',
-    'root re-search'
   );
   source = source.slice(0, rStart) + root + source.slice(rEnd);
 
