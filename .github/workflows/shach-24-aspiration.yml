@@ -7,10 +7,10 @@ on:
         required: true
         default: '5000'
         type: string
-      judge_nodes:
-        description: 'Stockfish nodes for each before/after move evaluation'
+      judge_depth:
+        description: 'Stockfish search depth for each before/after move evaluation'
         required: true
-        default: '25000'
+        default: '15'
         type: string
       opening_plies:
         description: 'Number of half-moves used to generate each paired opening'
@@ -42,7 +42,7 @@ jobs:
       - name: Run 24 paired games and Stockfish review
         env:
           MOVE_TIME_MS: 5000
-          JUDGE_NODES: ${{ inputs.judge_nodes || '25000' }}
+          JUDGE_DEPTH: 15
           OPENING_PLIES: ${{ inputs.opening_plies || '8' }}
           CANDIDATE: correction-history
         run: |
