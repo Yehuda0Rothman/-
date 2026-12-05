@@ -326,3 +326,5 @@ fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) +
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
 console.log('\n=== FINAL ===');
 console.log(JSON.stringify({ baseline: totals.baseline, xray: totals.xray, averageCpl: summary.averageCpl }, null, 2));
+
+// Explicit push trigger for the corrected isolated X-ray benchmark script.
