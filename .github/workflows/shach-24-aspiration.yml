@@ -1,4 +1,4 @@
-name: SHACH 24-Game Aspiration Match
+name: SHACH 24-Game probcut Tournament
 on:
   workflow_dispatch:
     inputs:
@@ -44,13 +44,14 @@ jobs:
           DEPTH: ${{ inputs.depth || '5' }}
           JUDGE_NODES: ${{ inputs.judge_nodes || '25000' }}
           OPENING_PLIES: ${{ inputs.opening_plies || '8' }}
+          CANDIDATE: probcut
         run: |
           node chess-v31/engine-benchmarks/match-24.mjs \
             chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
             "$STOCKFISH_BIN" match-results
       - uses: actions/upload-artifact@v4
         with:
-          name: shach-24-game-aspiration-${{ github.run_number }}
+          name: shach-24-game-probcut-${{ github.run_number }}
           path: match-results/
           if-no-files-found: error
           retention-days: 30
