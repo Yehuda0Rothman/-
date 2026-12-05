@@ -176,10 +176,10 @@ function patchContinuationHistory(source) {
     '      const side = position.turn;\n      const nextMoveContext = this.continuationMoveContext(position, move);',
     'negamax next move context'
   );
-  negamax = replaceOnce(negamax,
-    'this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);',
-    'this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget, nextMoveContext);',
-    'first child search'
+  const betaChildCall = 'this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget);';
+  if (count(negamax, betaChildCall) !== 2) throw new Error('Patch expected two beta-window child searches');
+  negamax = negamax.split(betaChildCall).join(
+    'this.negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childCheckExtensionBudget, nextMoveContext);'
   );
   negamax = replaceOnce(negamax,
     'this.negamax(position, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1, true, childCheckExtensionBudget);',
