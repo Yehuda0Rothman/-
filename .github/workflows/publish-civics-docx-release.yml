@@ -1,0 +1,60 @@
+name: Publish civics DOCX release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-civics-docx-release.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: civics-docx-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+
+      - name: Rebuild and validate the original DOCX
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-tmp
+          file="release-tmp/עבודה_באזרחות_סופית_להגשה.docx"
+          cat school-projects/civics-parts/part-*.bin > "$file"
+          test "$(stat -c%s "$file")" = "56578"
+          printf '%s  %s\n' 'cf62bc7bd0ca367993f326544fb61c6d9b27613e5cd82cf3a4a47d3cf6168f46' "$file" | sha256sum --check -
+          unzip -t "$file" >/dev/null
+          echo "Original DOCX verified."
+
+      - name: Publish the GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="civics-final-2026-12-05"
+          file="release-tmp/עבודה_באזרחות_סופית_להגשה.docx"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "עבודה באזרחות – סופית להגשה" \
+              --notes "הקובץ המקורי ללא עריכה. SHA-256: cf62bc7bd0ca367993f326544fb61c6d9b27613e5cd82cf3a4a47d3cf6168f46"
+          fi
+          gh release upload "$tag" "$file" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Remove temporary upload fragments
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rm school-projects/civics-parts/part-*.bin
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remove temporary civics document upload fragments"
+          git push origin HEAD:main
