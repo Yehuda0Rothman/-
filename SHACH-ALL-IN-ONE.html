@@ -640,13 +640,13 @@ input:focus-visible {
   :root {
     --side-min: 12rem;
     --board-size: min(
-      calc(100dvh - 16px - var(--analysis-space)),
-      calc(100vw - var(--side-min) - var(--side-min) - 40px - var(--analysis-space))
+      calc(100dvh - 16px),
+      calc(100vw - var(--side-min) - var(--side-min) - 40px)
     );
   }
 
   .game-layout {
-    grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--analysis-space)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "actions play moves";
     gap: 8px;
@@ -2514,7 +2514,7 @@ function render() {
       : setupMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = setupMode !== "computer";
-    ui.analysisColumn.hidden = setupMode !== "computer";
+    ui.analysisColumn.hidden = true;
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
