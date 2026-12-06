@@ -1,4 +1,4 @@
-// 24-game paired-color tournament: baseline V31 vs in-memory piece-safety evaluation.
+// 24-game paired-color tournament: baseline V31 vs in-memory pieceSafety evaluation.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 const args = process.argv.slice(2);
 const htmlPath = args[0], stockfishPath = args[1], outputDir = args[2];
 if (!htmlPath || !stockfishPath || !outputDir) {
-  console.error('Usage: node match-24.mjs <V31.html> <stockfish> <output-directory>');
+  console.error('Usage: node match-24-piece-safety.mjs <V31.html> <stockfish> <output-directory>');
   process.exit(2);
 }
 const DEPTH = Number(process.env.DEPTH || 5);
@@ -51,7 +51,7 @@ function loadEngine(source, label) {
 }
 const baseline = loadEngine(baselineSource, 'V31-baseline');
 const candidateSource = patchPieceSafety(baselineSource);
-const candidate = loadEngine(candidateSource, 'V31-piece-safety');
+const candidate = loadEngine(candidateSource, 'V31-pieceSafety');
 console.log('Verified candidate: 10% penalty for attacked undefended non-pawn pieces; V31 source is unchanged.');
 
 function makeRng(seed) {
@@ -189,10 +189,10 @@ function gameResult(position, history, PositionClass, plies) {
 fs.mkdirSync(outputDir, { recursive: true });
 const openings = generateOpenings(baseline.ChessPositionX88);
 const moveRows = [['game','pair','opening','move_number','ply','engine','color','fen_before','uci','fen_after','stockfish_before_cp','stockfish_after_for_mover_cp','cpl']];
-const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','piece-safety_moves','baseline_avg_cpl','piece-safety_avg_cpl']];
+const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','pieceSafety_moves','baseline_avg_cpl','pieceSafety_avg_cpl']];
 const totals = {
   baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 },
-  piece-safety: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
+  pieceSafety: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
 };
 const gameSummaries = [];
 
@@ -200,15 +200,15 @@ for (let pair = 0; pair < PAIRS; pair++) {
   for (let leg = 0; leg < 2; leg++) {
     const gameNumber = pair * 2 + leg + 1;
     const baselineColor = leg === 0 ? 'white' : 'black';
-    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'piece-safety';
-    const blackLabel = baselineColor === 'black' ? 'baseline' : 'piece-safety';
+    const whiteLabel = baselineColor === 'white' ? 'baseline' : 'pieceSafety';
+    const blackLabel = baselineColor === 'black' ? 'baseline' : 'pieceSafety';
     const position = new baseline.ChessPositionX88(openings[pair].fen);
     const history = [position.toFEN()];
     const searchers = {
       baseline: new baseline.ChessSearchEngineX88(0, DEPTH),
-      piece-safety: new candidate.ChessSearchEngineX88(0, DEPTH)
+      pieceSafety: new candidate.ChessSearchEngineX88(0, DEPTH)
     };
-    const perGame = { baseline: { moves: 0, cpl: 0 }, piece-safety: { moves: 0, cpl: 0 } };
+    const perGame = { baseline: { moves: 0, cpl: 0 }, pieceSafety: { moves: 0, cpl: 0 } };
     let plies = 0, ending = null;
     console.log('\nGame ' + gameNumber + '/24 | pair ' + (pair + 1) + ' | baseline ' + baselineColor + ' | ' + openings[pair].id);
     while (!ending) {
@@ -243,22 +243,22 @@ for (let pair = 0; pair < PAIRS; pair++) {
     }
     if (ending.result === '1/2-1/2') {
       totals.baseline.draws++;
-      totals.piece-safety.draws++;
+      totals.pieceSafety.draws++;
     } else {
       const baselineWon = (ending.result === '1-0' && baselineColor === 'white') ||
         (ending.result === '0-1' && baselineColor === 'black');
-      const winner = baselineWon ? 'baseline' : 'piece-safety';
-      const loser = baselineWon ? 'piece-safety' : 'baseline';
+      const winner = baselineWon ? 'baseline' : 'pieceSafety';
+      const loser = baselineWon ? 'pieceSafety' : 'baseline';
       totals[winner].wins++;
       totals[loser].losses++;
     }
     const baselineAvg = perGame.baseline.moves ? perGame.baseline.cpl / perGame.baseline.moves : 0;
-    const piece-safetyAvg = perGame.piece-safety.moves ? perGame.piece-safety.cpl / perGame.piece-safety.moves : 0;
+    const pieceSafetyAvg = perGame.pieceSafety.moves ? perGame.pieceSafety.cpl / perGame.pieceSafety.moves : 0;
     gameRows.push([gameNumber,pair + 1,openings[pair].id,baselineColor,ending.result,ending.reason,plies,
-      perGame.baseline.moves,perGame.piece-safety.moves,baselineAvg.toFixed(2),piece-safetyAvg.toFixed(2)]);
+      perGame.baseline.moves,perGame.pieceSafety.moves,baselineAvg.toFixed(2),pieceSafetyAvg.toFixed(2)]);
     gameSummaries.push({ game: gameNumber, pair: pair + 1, opening: openings[pair].id, baselineColor,
       result: ending.result, reason: ending.reason, plies, baselineAvgCpl: Number(baselineAvg.toFixed(2)),
-      piece-safetyAvgCpl: Number(piece-safetyAvg.toFixed(2)) });
+      pieceSafetyAvgCpl: Number(pieceSafetyAvg.toFixed(2)) });
     console.log('  finished: ' + ending.result + ' (' + ending.reason + '), ' + plies + ' plies');
   }
 }
@@ -269,7 +269,7 @@ writeCsv('moves-stockfish-cpl.csv', moveRows);
 writeCsv('games.csv', gameRows);
 const summary = {
   engineA: 'V31 baseline',
-  engineB: 'V31 + 10% undefended-piece penalty only',
+  engineB: 'V31 + 10% penalty for attacked, undefended non-pawn pieces',
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
   depth: DEPTH,
@@ -281,11 +281,11 @@ const summary = {
   games: gameSummaries,
   averageCpl: {
     baseline: Number((totals.baseline.cpl / Math.max(1, totals.baseline.moves)).toFixed(2)),
-    piece-safety: Number((totals.piece-safety.cpl / Math.max(1, totals.piece-safety.moves)).toFixed(2))
+    pieceSafety: Number((totals.pieceSafety.cpl / Math.max(1, totals.pieceSafety.moves)).toFixed(2))
   },
   note: 'Stockfish 19 node-limited before/after estimates for every move played. Each paired opening is played twice with engine colors reversed.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
 console.log('\n=== FINAL ===');
-console.log(JSON.stringify({ baseline: totals.baseline, piece-safety: totals.piece-safety, averageCpl: summary.averageCpl }, null, 2));
+console.log(JSON.stringify({ baseline: totals.baseline, pieceSafety: totals.pieceSafety, averageCpl: summary.averageCpl }, null, 2));
