@@ -8,7 +8,7 @@ permissions:
 jobs:
   tournament:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - name: Checkout isolated V31 head-to-head branch
         uses: actions/checkout@v4
@@ -26,8 +26,8 @@ jobs:
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Run 24-game head-to-head
         env:
-          DEPTH: '15'
-          JUDGE_NODES: '25000'
+          DEPTH: '5'
+          JUDGE_DEPTH: '15'
           OPENING_PLIES: '8'
         run: |
           node chess-v31/engine-benchmarks/tournament-24-king-safety-h2h.mjs \

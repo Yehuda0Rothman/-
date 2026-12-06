@@ -9,7 +9,7 @@ if (!htmlPath || !stockfishPath || !outputDir) {
   throw new Error('Usage: node tournament-24.mjs <V31.html> <stockfish> <output-directory>');
 }
 const DEPTH = Number(process.env.DEPTH || 5);
-const JUDGE_NODES = Number(process.env.JUDGE_NODES || 25000);
+const JUDGE_DEPTH = Number(process.env.JUDGE_DEPTH || 15);
 const OPENING_PLIES = Number(process.env.OPENING_PLIES || 8);
 const MAX_PLIES = 600;
 const PAIR_COUNT = 1;
@@ -18,7 +18,7 @@ const GAMES_PER_PAIR = OPENINGS_PER_PAIR * 2;
 const GAME_COUNT = 24;
 if (GAME_COUNT !== 24) throw new Error('Tournament configuration must contain exactly 24 games');
 if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 15) throw new Error('DEPTH must be 1–15');
-if (!Number.isInteger(JUDGE_NODES) || JUDGE_NODES < 1000) throw new Error('JUDGE_NODES must be >= 1000');
+if (!Number.isInteger(JUDGE_DEPTH) || JUDGE_DEPTH < 1 || JUDGE_DEPTH > 40) throw new Error('JUDGE_DEPTH must be 1–40');
 if (!Number.isInteger(OPENING_PLIES) || OPENING_PLIES < 2 || OPENING_PLIES > 20 || OPENING_PLIES % 2) {
   throw new Error('OPENING_PLIES must be an even number from 2 to 20');
 }
@@ -142,12 +142,12 @@ class Stockfish {
     this.send('isready');
     await ready;
   }
-  async evaluate(fen) {
+  async evaluate(fen, depth) {
     this.lastInfo = null;
-    const done = this.wait(line => line.startsWith('bestmove '), 120000);
+    const done = this.wait(line => line.startsWith('bestmove '), 600000);
     this.send('ucinewgame');
     this.send('position fen ' + fen);
-    this.send('go nodes ' + JUDGE_NODES);
+    this.send('go depth ' + depth);
     await done;
     if (!this.lastInfo) throw new Error('Stockfish returned no usable score for FEN: ' + fen);
     return this.lastInfo;
@@ -224,7 +224,7 @@ const sf = new Stockfish(stockfishPath);
 await sf.init();
 const judgeCache = new Map();
 async function judgeFen(fen) {
-  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen));
+  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen, JUDGE_DEPTH));
   return judgeCache.get(fen);
 }
 
@@ -377,7 +377,7 @@ const summary = {
   pairings: matchups,
   depth: DEPTH,
   judgeEngine: 'Stockfish 19',
-  judgeNodesPerPosition: JUDGE_NODES,
+  judgeDepth: JUDGE_DEPTH,
   openingPlies: OPENING_PLIES,
   openingPositions: openings,
   maxPliesSafetyCap: MAX_PLIES,
