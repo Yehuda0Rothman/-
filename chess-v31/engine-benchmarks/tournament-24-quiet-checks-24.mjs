@@ -38,7 +38,7 @@ function buildQuietChecksSource() {
   const needle = [
     '    const moves = this.orderMoves(position,',
     '      position.generateLegalMoves(!inCheck), -1, ply);'
-  ].join('\\n');
+  ].join('\n');
   const patch = [
     '    let moves;',
     '    if (inCheck) {',
@@ -60,7 +60,7 @@ function buildQuietChecksSource() {
     '      }',
     '    }',
     '    this.orderMoves(position, moves, -1, ply);'
-  ].join('\\n');
+  ].join('\n');
   if (originalSource.split(needle).length !== 2) {
     throw new Error('Quiet-check patch expected exactly one Quiescence move-generation block.');
   }
