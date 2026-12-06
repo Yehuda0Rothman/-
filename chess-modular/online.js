@@ -123,6 +123,11 @@ function resignOnlineGame() {
   send({ type: "resign" });
 }
 
+// דרישת תיקו נשלחת לשרת, שהוא בודק את מצב המשחק הרשמי.
+function claimOnlineDraw() {
+  send({ type: "claim_draw" });
+}
+
 // הסבר: יציאה מהמשחק המקוון וחזרה למשחק מול המחשב:
 //   1. סוגרים את החיבור לשרת.
 //   2. מאפסים את מצב ה-online.
