@@ -1,3 +1,4 @@
+// 24-game paired-color tournament: baseline V31 vs in-memory piece-safety evaluation.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
@@ -35,7 +36,7 @@ function patchPieceSafety(source) {
     '        && !position.isSquareAttacked(square, side)) {',
     '        score -= sign * Math.round(MATERIAL[type] * 0.10);',
     '      }'
-  ].join('\\n');
+  ].join('\n');
   return source.replace(anchor, addition);
 }
 
