@@ -188,6 +188,23 @@ assert.ok(Number.isFinite(shallowSearch.score));
 assert.equal(shallowSearch.depth, 1);
 assert.ok(shallowSearch.nodes > 0);
 
+// In a rook-versus-lone-king ending, king proximity and driving the defender
+// to the edge must influence the evaluation; the material is identical.
+const kingRookEndgame = run(`
+(() => {
+  const far = parseFEN("2k5/8/8/8/8/8/8/R3K3 w - - 0 1");
+  const near = parseFEN("2k5/8/1K6/8/8/8/8/R7 w - - 0 1");
+  const blackNear = parseFEN("2K5/8/1k6/8/8/8/8/r7 b - - 0 1");
+  return {
+    far: evaluate(far),
+    near: evaluate(near),
+    blackNear: evaluate(blackNear)
+  };
+})()
+`);
+assert.ok(kingRookEndgame.near > kingRookEndgame.far, "The engine must reward bringing its king closer in a rook ending");
+assert.ok(kingRookEndgame.blackNear > 0, "The endgame bonus must work for Black as well as White");
+
 // An ended position returns no move and exposes no obsolete score field.
 const emptySearch = run(`
 (() => {
