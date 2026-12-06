@@ -239,10 +239,10 @@ function canClaimSearchDraw(position, search, key) {
 //   • אם הוא טוב מ-alpha — מעדכנים את alpha.
 // אחר כך מנסים כל הכאה (מסודרות — הטובות קודם), ובודקים רקורסיבית
 // מה קורה אחריה, עם היפוך סימן והיפוך החלון (-beta, -alpha) לפי נגהמקס.
-function quiescence(position, alpha, beta, ply, search, qPly = 0, positionKey = null) {
+function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
   search.nodes++;
 
-  const key = positionKey || repetitionKey(position);
+  const key = positionKey;
   const canClaimDraw = canClaimSearchDraw(position, search, key);
   const inCheck = isInCheck(position);
   let moves;
@@ -352,8 +352,8 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0, positionKey = 
 //   5. לכל מהלך (מסודר): משחקים אותו, קוראים לעצמנו רקורסיבית עם
 //      עומק קטן ב-1, הופכים סימן, ומעדכנים את הציון הטוב ביותר ואת
 //      alpha. אם alpha הגיע ל-beta — חותכים (break).
-function alphaBeta(position, alpha, beta, ply, search, positionKey = null) {
-  const key = positionKey || repetitionKey(position);
+function alphaBeta(position, alpha, beta, ply, search, positionKey) {
+  const key = positionKey;
 
   // maxPly הוא גבול החיפוש הרגיל; אחריו ממשיכים ב-quiescence.
   if (ply >= search.maxPly) return quiescence(position, alpha, beta, ply, search, 0, key);
