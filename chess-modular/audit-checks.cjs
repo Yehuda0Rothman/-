@@ -73,7 +73,7 @@ const fiftyMoveSearchScore = run(`
   const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 1");
   const search = createSearchState(position, []);
   search.maxPly = 1;
-  return alphaBeta(position, -Infinity, Infinity, 0, search);
+  return alphaBeta(position, -Infinity, Infinity, 0, search, repetitionKey(position));
 })()
 `);
 assert.ok(fiftyMoveSearchScore >= 0);
@@ -84,7 +84,7 @@ const automaticScore = run(`
   const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 1");
   const search = createSearchState(position, []);
   search.maxPly = 1;
-  return alphaBeta(position, -Infinity, Infinity, 0, search);
+  return alphaBeta(position, -Infinity, Infinity, 0, search, repetitionKey(position));
 })()
 `);
 assert.equal(automaticScore, 0);
@@ -93,7 +93,7 @@ const mateScore = run(`
   const position = parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 150 1");
   const search = createSearchState(position, []);
   search.maxPly = 1;
-  return alphaBeta(position, -Infinity, Infinity, 0, search);
+  return alphaBeta(position, -Infinity, Infinity, 0, search, repetitionKey(position));
 })()
 `);
 assert.equal(mateScore, -100000);
@@ -167,7 +167,7 @@ const qScore = run(`
 (() => {
   const qPosition = parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1");
   const qSearch = createSearchState(qPosition);
-  return quiescence(qPosition, -1000000, 1000000, 0, qSearch, 32);
+  return quiescence(qPosition, -1000000, 1000000, 0, qSearch, 32, repetitionKey(qPosition));
 })()
 `);
 assert.ok(Number.isFinite(qScore));
