@@ -1,3 +1,4 @@
+// Holdout validation: use only the independent 65-position context set.
 // Diagnostic benchmark: the original V31 HTML is read-only; only the in-memory evaluation is modified.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
