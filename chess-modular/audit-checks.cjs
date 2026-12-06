@@ -139,15 +139,19 @@ const repetitionRestore = run(`
 assert.equal(repetitionRestore.during, 2);
 assert.equal(repetitionRestore.after, 1);
 
+// The game uses the returned score to decide whether to claim an available draw.
+assert.ok(gameSource.includes("if (drawReason && result.score <= 0)"), "findBestMove must provide the score consumed by computerMove");
+
 // The engine still returns a legal move using iterative maxPly.
 const shallowSearch = run(`
 (() => {
   const result = findBestMove(parseFEN(START_FEN), 1, [toFEN(parseFEN(START_FEN))]);
-  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), depth: result.depth, nodes: result.nodes};
+  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), score: result.score, depth: result.depth, nodes: result.nodes};
 })()
 `);
 assert.equal(shallowSearch.hasMove, true);
-assert.equal(shallowSearch.hasScore, false);
+assert.equal(shallowSearch.hasScore, true);
+assert.ok(Number.isFinite(shallowSearch.score));
 assert.equal(shallowSearch.depth, 1);
 assert.ok(shallowSearch.nodes > 0);
 
@@ -155,11 +159,12 @@ assert.ok(shallowSearch.nodes > 0);
 const emptySearch = run(`
 (() => {
   const result = findBestMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"), 1);
-  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), depth: result.depth};
+  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), score: result.score, depth: result.depth};
 })()
 `);
 assert.equal(emptySearch.hasMove, false);
-assert.equal(emptySearch.hasScore, false);
+assert.equal(emptySearch.hasScore, true);
+assert.equal(emptySearch.score, 0);
 assert.equal(emptySearch.depth, 0);
 
 // Quiescence check evasion terminates at its safety limit.
