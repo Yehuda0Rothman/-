@@ -70,10 +70,8 @@ const ui = {
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
   claimDraw: document.getElementById("claimDraw"),
-  gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
-  searchSettings: document.getElementById("searchSettings"),
   analysisColumn: document.getElementById("analysisColumn"),
   analysisScore: document.getElementById("analysisScore"),
   analysisBar: document.getElementById("analysisBar"),
@@ -242,8 +240,8 @@ function render() {
   renderMoveList();
   // ביטול תור זמין רק במשחק נגד המחשב. במשחק אנושי (מקומי או מקוון)
   // הכפתור מוסתר, כדי שאף צד לא יוכל לשנות מהלך שכבר שוחק.
-  const undoAllowed = !online.active &&
-    (game.started ? game.mode === "computer" : ui.gameMode.value === "computer");
+  const selectedMode = game.started ? game.mode : ui.setupMode.value;
+  const undoAllowed = !online.active && selectedMode === "computer";
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
@@ -252,26 +250,19 @@ function render() {
   ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
-  ui.gameMode.disabled = online.active;
-  ui.onlineCard.hidden = game.mode !== "online";
-  ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  const computerMode = selectedMode === "computer";
+  ui.onlineCard.hidden = selectedMode !== "online";
+  ui.searchStats.hidden = !computerMode || (game.started && online.active);
   if (ui.analysisColumn) {
-    ui.analysisColumn.hidden = game.started
-      ? game.mode !== "computer" || online.active
-      : ui.gameMode.value !== "computer";
+    ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   }
-  ui.searchSettings.hidden = true;
   updateClockDisplay();
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
-    const setupMode = ui.gameMode.value;
-    ui.modeLabel.textContent = setupMode === "local" ? "שני שחקנים · אותו מחשב"
-      : setupMode === "online" ? "משחק אונליין"
+    ui.modeLabel.textContent = selectedMode === "local" ? "שני שחקנים · אותו מחשב"
+      : selectedMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
-    ui.searchStats.hidden = setupMode !== "computer";
-    if (ui.analysisColumn) ui.analysisColumn.hidden = true;
-    ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
     return;
@@ -746,8 +737,6 @@ function checkGameEnd() {
 
 // הסבר: מאפסת את מצב המשחק אחרי שבוחרים את ההגדרות ולוחצים "התחל משחק".
 function resetGameState() {
-  game.mode = ui.gameMode.value === "local" ? "local"
-    : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
@@ -781,7 +770,6 @@ function returnToSetup() {
   game.mode = nextMode;
   game.clock.startedAt = null;
   game.clock.onlineSnapshot = null;
-  ui.gameMode.value = nextMode;
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
   ui.setupDepthRow.hidden = nextMode !== "computer";
@@ -863,13 +851,6 @@ ui.claimDraw.addEventListener("click", () => {
   render();
 });
 ui.searchDepth.addEventListener("change", getSearchDepth);
-ui.gameMode.addEventListener("change", () => {
-  if (!game.started) {
-    render();
-  } else {
-    setStatus("המצב החדש ייכנס לתוקף במשחק הבא.");
-  }
-});
 ui.flip.addEventListener("click", () => {
   game.flipped = !game.flipped;
   renderBoard();
@@ -890,7 +871,6 @@ ui.setupTime.addEventListener("change", () => {
 
 function startConfiguredGame() {
   game.mode = ui.setupMode.value;
-  ui.gameMode.value = game.mode;
   game.playerColor = ui.setupColor.value === "b" ? "b" : "w";
   game.clock.initialMs = Number(ui.setupTime.value) * 60 * 1000;
   game.clock.incrementMs = game.clock.initialMs ? Number(ui.setupIncrement.value) * 1000 : 0;

@@ -43,7 +43,6 @@ const onlineUi = {
   infoText: document.getElementById("onlineInfoText"),
   inviteLink: document.getElementById("inviteLink"),
   roomCode: document.getElementById("roomCode"),
-  modeLabel: document.getElementById("modeLabel")
 };
 
 // הסבר: החיבור הנוכחי לשרת (null = אין חיבור).
@@ -162,9 +161,6 @@ function leaveOnlineGame() {
   onlineUi.info.hidden = true;
   onlineUi.roomCode.value = "";
   onlineUi.inviteLink.value = "";
-  onlineUi.modeLabel.textContent = game.mode === "local"
-    ? "שני שחקנים · אותו מחשב"
-    : "אתה משחק בלבן · המחשב בשחור";
   const address = new URL(location.href);
   address.searchParams.delete("room");
   setAddress(address);
@@ -194,7 +190,6 @@ function onRoomEntered(message) {
     // אחסון אינו חובה להפעלת המשחק.
   }
   onlineUi.roomCode.value = message.room;
-  onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
   // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
   if (message.clock) {

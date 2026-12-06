@@ -11,7 +11,6 @@
   <title>שחמט — משחק לכל המצבים</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23e6bd72%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
   <style>
-
 /* ================================================================
    style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
    הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
@@ -126,36 +125,9 @@ button {
   grid-area: moves;
 }
 
-.app-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
 
-.brand-mark {
-  display: block;
-  flex: 0 0 auto;
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-}
 
-.app-header h1 {
-  margin: 0;
-  color: var(--accent);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.5rem, 2.5vw, 2rem);
-  font-weight: 800;
-  line-height: 1.15;
-}
 
-.app-header p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.84rem;
-}
 
 .mode-card,
 .status,
@@ -186,12 +158,6 @@ button {
   overflow-wrap: anywhere;
 }
 
-.side-note {
-  margin: auto 0 0;
-  padding-top: 10px;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
 
 /* ---------- נתוני חיפוש ---------- */
 
@@ -512,12 +478,6 @@ select {
   font: inherit;
 }
 
-.mode-select-label {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: 0.87rem;
-}
 
 select:focus-visible {
   outline: 2px solid var(--accent);
@@ -533,23 +493,8 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-.setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 
-.setting label {
-  color: var(--muted);
-  font-size: 0.87rem;
-}
 
-.setting input {
-  flex: 0 0 74px;
-  width: 74px;
-  text-align: center;
-}
 
 .online-tools .controls {
   display: grid;
@@ -789,9 +734,6 @@ input:focus-visible {
     min-height: 180px;
   }
 
-  .side-note {
-    margin-top: 0;
-  }
 }
 
 /* ---------- מסך פתיחת משחק ---------- */
@@ -883,7 +825,6 @@ input:focus-visible {
 }
 .clock-player.active strong { color: var(--gold); }
 .clock-player.low strong { color: var(--danger); }
-
   </style>
 </head>
 <body>
@@ -946,12 +887,6 @@ input:focus-visible {
 </div>
 
 <main class="app-shell" id="gameApp" hidden>
-  <select id="gameMode" hidden>
-    <option value="computer">computer</option>
-    <option value="local">local</option>
-    <option value="online">online</option>
-  </select>
-  <div id="searchSettings" hidden></div>
   <section class="game-layout" aria-label="משחק שחמט">
 
     <!-- עמודה אחת לכל הכפתורים, ההגדרות והמידע. -->
@@ -1777,7 +1712,6 @@ function uciToMove(uci) {
     promotion: uci[4] ? uci[4].toUpperCase() : null
   };
 }
-
 </script>
 <script>
 // ===== מנוע המחשב =====
@@ -2427,10 +2361,8 @@ const ui = {
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
   claimDraw: document.getElementById("claimDraw"),
-  gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
-  searchSettings: document.getElementById("searchSettings"),
   analysisColumn: document.getElementById("analysisColumn"),
   analysisScore: document.getElementById("analysisScore"),
   analysisBar: document.getElementById("analysisBar"),
@@ -2599,8 +2531,8 @@ function render() {
   renderMoveList();
   // ביטול תור זמין רק במשחק נגד המחשב. במשחק אנושי (מקומי או מקוון)
   // הכפתור מוסתר, כדי שאף צד לא יוכל לשנות מהלך שכבר שוחק.
-  const undoAllowed = !online.active &&
-    (game.started ? game.mode === "computer" : ui.gameMode.value === "computer");
+  const selectedMode = game.started ? game.mode : ui.setupMode.value;
+  const undoAllowed = !online.active && selectedMode === "computer";
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
@@ -2609,26 +2541,19 @@ function render() {
   ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
-  ui.gameMode.disabled = online.active;
-  ui.onlineCard.hidden = game.mode !== "online";
-  ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  const computerMode = selectedMode === "computer";
+  ui.onlineCard.hidden = selectedMode !== "online";
+  ui.searchStats.hidden = !computerMode || (game.started && online.active);
   if (ui.analysisColumn) {
-    ui.analysisColumn.hidden = game.started
-      ? game.mode !== "computer" || online.active
-      : ui.gameMode.value !== "computer";
+    ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   }
-  ui.searchSettings.hidden = true;
   updateClockDisplay();
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
-    const setupMode = ui.gameMode.value;
-    ui.modeLabel.textContent = setupMode === "local" ? "שני שחקנים · אותו מחשב"
-      : setupMode === "online" ? "משחק אונליין"
+    ui.modeLabel.textContent = selectedMode === "local" ? "שני שחקנים · אותו מחשב"
+      : selectedMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
-    ui.searchStats.hidden = setupMode !== "computer";
-    if (ui.analysisColumn) ui.analysisColumn.hidden = true;
-    ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
     return;
@@ -3103,8 +3028,6 @@ function checkGameEnd() {
 
 // הסבר: מאפסת את מצב המשחק אחרי שבוחרים את ההגדרות ולוחצים "התחל משחק".
 function resetGameState() {
-  game.mode = ui.gameMode.value === "local" ? "local"
-    : ui.gameMode.value === "online" ? "online" : "computer";
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
@@ -3138,7 +3061,6 @@ function returnToSetup() {
   game.mode = nextMode;
   game.clock.startedAt = null;
   game.clock.onlineSnapshot = null;
-  ui.gameMode.value = nextMode;
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
   ui.setupDepthRow.hidden = nextMode !== "computer";
@@ -3220,13 +3142,6 @@ ui.claimDraw.addEventListener("click", () => {
   render();
 });
 ui.searchDepth.addEventListener("change", getSearchDepth);
-ui.gameMode.addEventListener("change", () => {
-  if (!game.started) {
-    render();
-  } else {
-    setStatus("המצב החדש ייכנס לתוקף במשחק הבא.");
-  }
-});
 ui.flip.addEventListener("click", () => {
   game.flipped = !game.flipped;
   renderBoard();
@@ -3247,7 +3162,6 @@ ui.setupTime.addEventListener("change", () => {
 
 function startConfiguredGame() {
   game.mode = ui.setupMode.value;
-  ui.gameMode.value = game.mode;
   game.playerColor = ui.setupColor.value === "b" ? "b" : "w";
   game.clock.initialMs = Number(ui.setupTime.value) * 60 * 1000;
   game.clock.incrementMs = game.clock.initialMs ? Number(ui.setupIncrement.value) * 1000 : 0;
@@ -3272,7 +3186,6 @@ ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 game.history = [toFEN(game.position)];
 render();
-
 </script>
 <script>
 // ===== משחק אונליין =====
@@ -3320,7 +3233,6 @@ const onlineUi = {
   infoText: document.getElementById("onlineInfoText"),
   inviteLink: document.getElementById("inviteLink"),
   roomCode: document.getElementById("roomCode"),
-  modeLabel: document.getElementById("modeLabel")
 };
 
 // הסבר: החיבור הנוכחי לשרת (null = אין חיבור).
@@ -3439,9 +3351,6 @@ function leaveOnlineGame() {
   onlineUi.info.hidden = true;
   onlineUi.roomCode.value = "";
   onlineUi.inviteLink.value = "";
-  onlineUi.modeLabel.textContent = game.mode === "local"
-    ? "שני שחקנים · אותו מחשב"
-    : "אתה משחק בלבן · המחשב בשחור";
   const address = new URL(location.href);
   address.searchParams.delete("room");
   setAddress(address);
@@ -3471,7 +3380,6 @@ function onRoomEntered(message) {
     // אחסון אינו חובה להפעלת המשחק.
   }
   onlineUi.roomCode.value = message.room;
-  onlineUi.modeLabel.textContent = online.color === "w" ? "אתה בלבן · היריב בשחור" : "אתה בשחור · היריב בלבן";
 
   // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
   if (message.clock) {
@@ -3692,8 +3600,6 @@ if (ROOM_CODE_PATTERN.test(invitedRoom)) {
   showOnlineInfo('קיבלת הזמנה למשחק. לחץ על "הצטרף לחדר" כדי להיכנס.');
   setStatus('קישור הזמנה מוכן. לחץ על "הצטרף לחדר" כדי להצטרף.');
 }
-
-
 </script>
 </body>
 </html>

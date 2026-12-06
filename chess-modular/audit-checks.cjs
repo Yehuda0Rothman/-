@@ -51,8 +51,10 @@ assert.equal(run('scoreFromWhiteView("b", -75)'), 75);
 // Only the guarded computerMove() path performs a search; other modes never start one.
 assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
 assert.ok(gameSource.includes('game.mode !== "computer" || online.active'));
-assert.ok(gameSource.includes('ui.analysisColumn.hidden = game.started'));
-assert.ok(gameSource.includes('ui.analysisColumn.hidden = true;'));
+assert.ok(gameSource.includes('ui.analysisColumn.hidden = !game.started || !computerMode || online.active;'));
+assert.equal(gameSource.split("ui.analysisColumn.hidden =").length - 1, 1);
+assert.equal(gameSource.split("ui.searchStats.hidden =").length - 1, 1);
+assert.equal(gameSource.split("ui.onlineCard.hidden =").length - 1, 1);
 
 const styleSource = fs.readFileSync("style.css", "utf8");
 assert.ok(/\.analysis-column\s*\{[^}]*pointer-events:\s*none/.test(styleSource), "The evaluation bar must never intercept clicks on board squares");
