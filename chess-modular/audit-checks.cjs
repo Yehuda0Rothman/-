@@ -89,7 +89,7 @@ const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, mes
 const messageHandlerStart = serverSource.indexOf("function handleMessage(ws, raw)", moveHandlerStart);
 assert.ok(moveHandlerStart >= 0 && messageHandlerStart > moveHandlerStart, "Could not find move handler");
 const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
-assert.equal((moveHandler.match(/connectedPlayers\\(room\\) !== 2/g) || []).length, 1);
+assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
 assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
 
 // The nonexistent all-in-one text download must not be exposed by the host.
