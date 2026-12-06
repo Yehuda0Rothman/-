@@ -1,0 +1,42 @@
+name: V31 Quiet Checks in Quiescence — 24 Games, 5 Seconds
+on:
+  push:
+    branches:
+      - experiment/v31-quiet-checks-24-5s-20261206
+permissions:
+  contents: read
+jobs:
+  tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout isolated experiment branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Run 24-game tournament with 5 seconds per move
+        env:
+          THINK_TIME_MS: '5000'
+          JUDGE_DEPTH: '15'
+          OPENING_PLIES: '8'
+        run: |
+          node --max-old-space-size=4096 chess-v31/engine-benchmarks/tournament-24-quiet-checks-24.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$STOCKFISH_BIN" v31-quiet-checks-results
+      - name: Upload tournament results
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-quiet-checks-24-games-5s-stockfish-depth15
+          path: v31-quiet-checks-results/
+          if-no-files-found: error
+          retention-days: 30
