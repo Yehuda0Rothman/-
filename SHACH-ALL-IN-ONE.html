@@ -33,10 +33,9 @@
 
   /* גודל הלוח מוגבל לפי גובה החלון ולפי המקום שנשאר בין שני הטורים. */
   --side-min: 14rem;
-  --analysis-space: 42px;
   --board-size: min(
-    calc(100dvh - 16px - var(--analysis-space)),
-    calc(100vw - var(--side-min) - var(--side-min) - 36px - var(--analysis-space))
+    calc(100dvh - 16px),
+    calc(100vw - var(--side-min) - var(--side-min) - 36px)
   );
 
   font-family: "Segoe UI", Arial, sans-serif;
@@ -88,7 +87,7 @@ button {
 
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--analysis-space)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "actions play moves";
   align-items: stretch;
@@ -229,37 +228,44 @@ button {
 /* ---------- הלוח המרכזי ---------- */
 
 .play-area {
+  position: relative;
   grid-area: play;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   align-self: center;
   justify-self: center;
-  width: calc(var(--board-size) + var(--analysis-space));
-  height: calc(var(--board-size) + var(--analysis-space));
+  width: var(--board-size);
+  height: var(--board-size);
   min-width: 0;
   min-height: 0;
 }
 
 .analysis-column {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: -18px;
   display: flex;
-  flex: 0 0 34px;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: 34px;
-  height: var(--board-size);
+  width: 14px;
+  height: 100%;
 }
 
 .analysis-score {
-  flex: 0 0 20px;
-  width: 100%;
+  position: absolute;
+  top: 0;
+  right: -13px;
+  min-width: 40px;
+  padding: 2px 3px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: 0.68rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  white-space: nowrap;
 }
 
 .analysis-bar {
@@ -268,6 +274,7 @@ button {
   flex-direction: column;
   width: 14px;
   min-height: 0;
+  margin-top: 24px;
   overflow: hidden;
   border: 1px solid #687386;
   border-radius: 3px;
@@ -298,11 +305,6 @@ button {
   font-size: 0.78rem;
   line-height: 1;
   direction: ltr;
-}
-
-.analysis-column[hidden] + .board-frame {
-  width: 100%;
-  height: 100%;
 }
 
 .board-frame {
@@ -665,6 +667,10 @@ input:focus-visible {
     align-self: center;
   }
 
+  .analysis-column {
+    right: -14px;
+  }
+
   .moves-sidebar .moves-card {
     min-height: 0;
   }
@@ -699,10 +705,60 @@ input:focus-visible {
   }
 
   .play-area {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     order: 1;
-    width: calc(var(--board-size) + var(--analysis-space));
-    height: calc(var(--board-size) + var(--analysis-space));
+    width: min(calc(100vw - 16px), calc(100dvh - 16px));
+    height: auto;
     flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .analysis-column {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+
+  .analysis-score {
+    position: static;
+    flex: 0 0 42px;
+    min-width: 42px;
+  }
+
+  .analysis-bar {
+    flex-direction: row;
+    width: auto;
+    height: 12px;
+    flex: 1 1 auto;
+    margin-top: 0;
+  }
+
+  .analysis-black {
+    width: 50%;
+    height: 100%;
+  }
+
+  .analysis-white {
+    width: 50%;
+    height: 100%;
+  }
+
+  .analysis-ends {
+    flex: 0 0 32px;
+    align-items: center;
+  }
+
+  .board-frame {
+    flex: 0 0 auto;
+    width: min(calc(100vw - 16px), calc(100dvh - 16px));
+    height: min(calc(100vw - 16px), calc(100dvh - 16px));
   }
 
   .actions-sidebar {
@@ -721,10 +777,7 @@ input:focus-visible {
   }
 
   :root {
-    --board-size: min(
-      calc(100vw - 16px - var(--analysis-space)),
-      calc(100dvh - 16px - var(--analysis-space))
-    );
+    --board-size: min(calc(100vw - 16px), calc(100dvh - 16px));
   }
 
   .piece {
@@ -2517,6 +2570,8 @@ function clearAnalysisBar() {
   ui.analysisScore.textContent = "—";
   ui.analysisBlack.style.height = "50%";
   ui.analysisWhite.style.height = "50%";
+  ui.analysisBlack.style.width = "50%";
+  ui.analysisWhite.style.width = "50%";
   ui.analysisBar.setAttribute("aria-label", "הערכת העמדה טרם חושבה");
 }
 
@@ -2532,8 +2587,20 @@ function updateAnalysisBar(whiteScore) {
   // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
   const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
   const whitePercent = 50 + boundedScore / 20;
-  ui.analysisWhite.style.height = whitePercent + "%";
-  ui.analysisBlack.style.height = (100 - whitePercent) + "%";
+  const blackPercent = 100 - whitePercent;
+
+  // במחשב הסרגל אנכי; בטלפון הוא אופקי כדי לא להקטין את הלוח.
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    ui.analysisWhite.style.width = whitePercent + "%";
+    ui.analysisBlack.style.width = blackPercent + "%";
+    ui.analysisWhite.style.height = "100%";
+    ui.analysisBlack.style.height = "100%";
+  } else {
+    ui.analysisWhite.style.width = "100%";
+    ui.analysisBlack.style.width = "100%";
+    ui.analysisWhite.style.height = whitePercent + "%";
+    ui.analysisBlack.style.height = blackPercent + "%";
+  }
 
   const scoreText = whiteScore >= MATE_SCORE - 1000 ? "+M"
     : whiteScore <= -MATE_SCORE + 1000 ? "−M"
