@@ -58,7 +58,7 @@ function buildInstrumentedSource(original, variant) {
   const constructorAnchor = 'this.nodes = 0;';
   if (!source.includes(constructorAnchor)) throw new Error('constructor counter anchor missing');
   source = source.replace(constructorAnchor,
-    'this.nodes = 0;\\n    this.debugLmpSkips = 0;\\n    this.debugLmrReductions = 0;\\n    this.debugNullCutoffs = 0;\\n    this.debugRootOrder = {};\\n    this.debugRootScores = {};\\n    this.debugIterations = [];');
+    'this.nodes = 0;\n    this.debugLmpSkips = 0;\n    this.debugLmrReductions = 0;\n    this.debugNullCutoffs = 0;\n    this.debugRootOrder = {};\n    this.debugRootScores = {};\n    this.debugIterations = [];');
 
   source = replaceExactlyOnce(
     source,
