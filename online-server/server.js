@@ -133,6 +133,19 @@ function drawClaimReason(room) {
   return null;
 }
 
+function automaticEndMessage(room) {
+  if (room.game.isCheckmate()) {
+    return room.game.turn() === "w" ? "מט! השחור ניצח." : "מט! הלבן ניצח.";
+  }
+  if (room.game.isStalemate()) return "תיקו — פט.";
+
+  const halfmoveClock = Number(room.game.fen().split(" ")[4]) || 0;
+  if (halfmoveClock >= 150) return "תיקו אוטומטי לפי כלל 75 המהלכים.";
+  if (countPositionOccurrences(room.history) >= 5) return "תיקו אוטומטי בחזרה חמש פעמים.";
+  if (room.game.isInsufficientMaterial()) return "תיקו — אין מספיק חומר למט.";
+  return null;
+}
+
 function handleDrawClaim(ws, room) {
   if (room.finished) return;
 
@@ -399,21 +412,8 @@ function handleMove(ws, room, message) {
   room.moves.push(uci);
   room.history.push(room.game.fen());
 
-  let endMessage = null;
-  const halfmoveClock = Number(room.game.fen().split(" ")[4]) || 0;
-
   // Mate and stalemate are checked before automatic draw conditions.
-  if (room.game.isCheckmate()) {
-    endMessage = room.game.turn() === "w" ? "מט! השחור ניצח." : "מט! הלבן ניצח.";
-  } else if (room.game.isStalemate()) {
-    endMessage = "תיקו — פט.";
-  } else if (halfmoveClock >= 150) {
-    endMessage = "תיקו אוטומטי לפי כלל 75 המהלכים.";
-  } else if (countPositionOccurrences(room.history) >= 5) {
-    endMessage = "תיקו אוטומטי בחזרה חמש פעמים.";
-  } else if (room.game.isInsufficientMaterial()) {
-    endMessage = "תיקו — אין מספיק חומר למט.";
-  }
+  const endMessage = automaticEndMessage(room);
 
   if (!endMessage && room.clock.initialMs > 0 && connectedPlayers(room) === 2) {
     room.clock.startedAt = Date.now();
