@@ -1,0 +1,43 @@
+name: SHACH Depth-5 24-Game Tournament
+
+on:
+  push:
+    branches:
+      - benchmark-depth5-24
+    paths:
+      - ".github/workflows/tournament-depth5-24.yml"
+      - "tools/tournament-depth5-24.cjs"
+      - "chess-modular/ai.js"
+      - "chess-modular/chess-rules.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tournament:
+    name: 24 full games at depth 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out benchmark branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run full tournament (no artificial ply cap; games run sequentially)
+        run: node tools/tournament-depth5-24.cjs
+
+      - name: Upload all game records and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shach-depth5-24-results
+          path: tournament-depth5-24-results.json
+          if-no-files-found: ignore
+          retention-days: 30
