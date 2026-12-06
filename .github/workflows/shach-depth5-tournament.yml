@@ -1,0 +1,75 @@
+name: SHACH depth-5 engine tournament
+
+on:
+  push:
+    branches: ["shach-depth5-tournament-20261206"]
+    paths:
+      - ".github/workflows/shach-depth5-tournament.yml"
+      - "chess-modular/tournament-baseline-ai.js"
+      - "chess-modular/tournament-depth5.cjs"
+      - "chess-modular/tournament-summary.cjs"
+
+permissions:
+  contents: read
+
+jobs:
+  matches:
+    name: Depth-5 games — shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Check out tournament branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check benchmark scripts
+        run: |
+          node --check chess-modular/chess-rules.js
+          node --check chess-modular/tournament-baseline-ai.js
+          node --check chess-modular/ai.js
+          node --check chess-modular/tournament-depth5.cjs
+      - name: Run four depth-5 games
+        run: node chess-modular/tournament-depth5.cjs --shard ${{ matrix.shard }}
+      - name: Upload shard results
+        uses: actions/upload-artifact@v4
+        with:
+          name: shach-depth5-shard-${{ matrix.shard }}
+          path: tournament-results/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  aggregate:
+    name: Aggregate the 24 games
+    needs: matches
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out tournament branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download all game results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shach-depth5-shard-*
+          path: tournament-results/shards
+      - name: Create final 24-game report
+        run: node chess-modular/tournament-summary.cjs tournament-results/shards
+      - name: Upload complete tournament report
+        uses: actions/upload-artifact@v4
+        with:
+          name: shach-depth5-tournament-results
+          path: |
+            tournament-results/depth5-results.json
+            tournament-results/depth5-report.md
+          if-no-files-found: error
+          retention-days: 30
