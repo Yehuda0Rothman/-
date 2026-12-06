@@ -33,9 +33,10 @@
 
   /* גודל הלוח מוגבל לפי גובה החלון ולפי המקום שנשאר בין שני הטורים. */
   --side-min: 14rem;
+  --analysis-space: 42px;
   --board-size: min(
-    calc(100dvh - 16px),
-    calc(100vw - var(--side-min) - var(--side-min) - 36px)
+    calc(100dvh - 16px - var(--analysis-space)),
+    calc(100vw - var(--side-min) - var(--side-min) - 36px - var(--analysis-space))
   );
 
   font-family: "Segoe UI", Arial, sans-serif;
@@ -87,7 +88,7 @@ button {
 
 .game-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--analysis-space)) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "actions play moves";
   align-items: stretch;
@@ -229,17 +230,85 @@ button {
 
 .play-area {
   grid-area: play;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   align-self: center;
   justify-self: center;
-  width: var(--board-size);
-  height: var(--board-size);
+  width: calc(var(--board-size) + var(--analysis-space));
+  height: calc(var(--board-size) + var(--analysis-space));
   min-width: 0;
   min-height: 0;
 }
 
-.board-frame {
+.analysis-column {
+  display: flex;
+  flex: 0 0 34px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 34px;
+  height: var(--board-size);
+}
+
+.analysis-score {
+  flex: 0 0 20px;
+  width: 100%;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.analysis-bar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 14px;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #687386;
+  border-radius: 3px;
+  background: #202630;
+  box-shadow: 0 2px 8px #0005;
+}
+
+.analysis-black {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 50%;
+  background: #303946;
+}
+
+.analysis-white {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 50%;
+  background: #f5f0df;
+}
+
+.analysis-ends {
+  display: flex;
+  flex: 0 0 16px;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1;
+  direction: ltr;
+}
+
+.analysis-column[hidden] + .board-frame {
   width: 100%;
   height: 100%;
+}
+
+.board-frame {
+  flex: 0 0 auto;
+  width: var(--board-size);
+  height: var(--board-size);
   padding: 5px;
   border: 1px solid #443629;
   border-radius: 3px;
@@ -569,13 +638,13 @@ input:focus-visible {
   :root {
     --side-min: 12rem;
     --board-size: min(
-      calc(100dvh - 16px),
-      calc(100vw - var(--side-min) - var(--side-min) - 40px)
+      calc(100dvh - 16px - var(--analysis-space)),
+      calc(100vw - var(--side-min) - var(--side-min) - 40px - var(--analysis-space))
     );
   }
 
   .game-layout {
-    grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--analysis-space)) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "actions play moves";
     gap: 8px;
@@ -631,9 +700,8 @@ input:focus-visible {
 
   .play-area {
     order: 1;
-    width: min(calc(100vw - 16px), calc(100dvh - 16px));
-    height: auto;
-    aspect-ratio: 1;
+    width: calc(var(--board-size) + var(--analysis-space));
+    height: calc(var(--board-size) + var(--analysis-space));
     flex: 0 0 auto;
   }
 
@@ -653,7 +721,10 @@ input:focus-visible {
   }
 
   :root {
-    --board-size: min(calc(100vw - 16px), calc(100dvh - 16px));
+    --board-size: min(
+      calc(100vw - 16px - var(--analysis-space)),
+      calc(100dvh - 16px - var(--analysis-space))
+    );
   }
 
   .piece {
@@ -759,8 +830,7 @@ input:focus-visible {
 .clock-player.active strong { color: var(--gold); }
 .clock-player.low strong { color: var(--danger); }
 
-  
-</style>
+  </style>
 </head>
 <body>
 <div class="setup-screen" id="setupScreen">
@@ -2196,7 +2266,12 @@ const ui = {
   gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
-  searchSettings: document.getElementById("searchSettings")
+  searchSettings: document.getElementById("searchSettings"),
+  analysisColumn: document.getElementById("analysisColumn"),
+  analysisScore: document.getElementById("analysisScore"),
+  analysisBar: document.getElementById("analysisBar"),
+  analysisBlack: document.getElementById("analysisBlack"),
+  analysisWhite: document.getElementById("analysisWhite")
 };
 
 // Everything about the current game.
@@ -2373,6 +2448,9 @@ function render() {
   ui.gameMode.disabled = online.active;
   ui.onlineCard.hidden = game.mode !== "online";
   ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  ui.analysisColumn.hidden = game.started
+    ? game.mode !== "computer" || online.active
+    : ui.gameMode.value !== "computer";
   ui.searchSettings.hidden = true;
   updateClockDisplay();
 
@@ -2383,6 +2461,7 @@ function render() {
       : setupMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = setupMode !== "computer";
+    ui.analysisColumn.hidden = setupMode !== "computer";
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
@@ -2434,8 +2513,39 @@ function setTurnStatus(message) {
 
 // הסבר: מאפסת את הסטטיסטיקות של המחשב (עומק, מספר עמדות, זמן) לקו "—".
 // שימו לב לטריק: השמה משורשרת a = b = c = "—" מציבה את אותו ערך בשלושתם.
+function clearAnalysisBar() {
+  ui.analysisScore.textContent = "—";
+  ui.analysisBlack.style.height = "50%";
+  ui.analysisWhite.style.height = "50%";
+  ui.analysisBar.setAttribute("aria-label", "הערכת העמדה טרם חושבה");
+}
+
+// ציון החיפוש נמדד מנקודת המבט של הצד שביצע את המהלך.
+// הסרגל מציג תמיד את היתרון מנקודת המבט של הלבן.
+function scoreFromWhiteView(movingColor, score) {
+  return movingColor === "w" ? score : -score;
+}
+
+function updateAnalysisBar(whiteScore) {
+  if (!game.started || game.mode !== "computer" || online.active) return;
+
+  // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
+  const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
+  const whitePercent = 50 + boundedScore / 20;
+  ui.analysisWhite.style.height = whitePercent + "%";
+  ui.analysisBlack.style.height = (100 - whitePercent) + "%";
+
+  const scoreText = whiteScore >= MATE_SCORE - 1000 ? "+M"
+    : whiteScore <= -MATE_SCORE + 1000 ? "−M"
+    : (whiteScore > 0 ? "+" : whiteScore < 0 ? "−" : "") + (Math.abs(whiteScore) / 100).toFixed(2);
+  ui.analysisScore.textContent = scoreText;
+  ui.analysisBar.setAttribute("aria-label", "יתרון ללבן: " + scoreText);
+}
+
+// מאפסת את נתוני החיפוש ואת סרגל ההערכה.
 function clearStats() {
   ui.depth.textContent = ui.nodes.textContent = ui.elapsed.textContent = "—";
+  clearAnalysisBar();
 }
 
 function formatClock(ms) {
@@ -2563,6 +2673,8 @@ function playMove(move) {
 
     game.clock.remainingMs[index] += game.clock.incrementMs;
   }
+
+  if (game.mode === "computer" && movingColor === game.playerColor) clearAnalysisBar();
 
   game.moveList.push(moveToUci(move));
   game.position = makeMove(game.position, move);
@@ -2701,16 +2813,19 @@ function computerMove() {
 
     const drawReason = availableDrawClaimReason();
     if (drawReason && result.score <= 0) {
+      updateAnalysisBar(0);
       endGame("המחשב דרש תיקו לפי " + drawReason + ".");
       render();
       return;
     }
 
-    // אם המהלך שהמנוע החזיר אינו יכול להתבצע, לא ממשיכים כאילו בוצע.
+    // שומרים את צבע המחשב לפני המהלך, כי אחרי ביצועו תור האדם.
+    const computerColor = game.position.turn;
     if (result.move && !playMove(result.move)) {
       render();
       return;
     }
+    if (result.move) updateAnalysisBar(scoreFromWhiteView(computerColor, result.score));
     afterMove();
   }, 30);
 }
