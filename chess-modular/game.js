@@ -324,6 +324,8 @@ function clearAnalysisBar() {
   ui.analysisScore.textContent = "—";
   ui.analysisBlack.style.height = "50%";
   ui.analysisWhite.style.height = "50%";
+  ui.analysisBlack.style.width = "50%";
+  ui.analysisWhite.style.width = "50%";
   ui.analysisBar.setAttribute("aria-label", "הערכת העמדה טרם חושבה");
 }
 
@@ -339,8 +341,20 @@ function updateAnalysisBar(whiteScore) {
   // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
   const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
   const whitePercent = 50 + boundedScore / 20;
-  ui.analysisWhite.style.height = whitePercent + "%";
-  ui.analysisBlack.style.height = (100 - whitePercent) + "%";
+  const blackPercent = 100 - whitePercent;
+
+  // במחשב הסרגל אנכי; בטלפון הוא אופקי כדי לא להקטין את הלוח.
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    ui.analysisWhite.style.width = whitePercent + "%";
+    ui.analysisBlack.style.width = blackPercent + "%";
+    ui.analysisWhite.style.height = "100%";
+    ui.analysisBlack.style.height = "100%";
+  } else {
+    ui.analysisWhite.style.width = "100%";
+    ui.analysisBlack.style.width = "100%";
+    ui.analysisWhite.style.height = whitePercent + "%";
+    ui.analysisBlack.style.height = blackPercent + "%";
+  }
 
   const scoreText = whiteScore >= MATE_SCORE - 1000 ? "+M"
     : whiteScore <= -MATE_SCORE + 1000 ? "−M"
