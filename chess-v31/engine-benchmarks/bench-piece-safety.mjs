@@ -1,3 +1,4 @@
+// Diagnostic benchmark: the original V31 HTML is read-only; only the in-memory evaluation is modified.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import vm from 'node:vm';
