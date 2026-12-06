@@ -245,7 +245,6 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0, positionKey = 
   search.nodes++;
 
   const key = positionKey || repetitionKey(position);
-  const repetitions = searchRepetitionCount(search, key);
   const canClaimDraw = canClaimSearchDraw(position, search, key);
   const inCheck = isInCheck(position);
   let moves;
