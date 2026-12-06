@@ -1,0 +1,42 @@
+name: V31 LMP Ablation
+on:
+  push:
+    branches:
+      - experiment/v31-no-lmp-20261206
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout V31 experiment branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Compare V31 with and without LMP
+        env:
+          DEPTH: '5'
+          NODES: '300000'
+        run: |
+          node chess-v31/engine-benchmarks/compare-no-lmp.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            chess-v31/engine-benchmarks/critical-min.json.gz.b64 \
+            "$STOCKFISH_BIN" v31-no-lmp-results
+      - name: Upload comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-no-lmp-ablation
+          path: v31-no-lmp-results/
+          if-no-files-found: error
+          retention-days: 30
