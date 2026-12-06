@@ -415,7 +415,7 @@ function handleMove(ws, room, message) {
   // Mate and stalemate are checked before automatic draw conditions.
   const endMessage = automaticEndMessage(room);
 
-  if (!endMessage && room.clock.initialMs > 0 && connectedPlayers(room) === 2) {
+  if (!endMessage && room.clock.initialMs > 0) {
     room.clock.startedAt = Date.now();
   }
 
@@ -429,10 +429,9 @@ function handleMove(ws, room, message) {
 
   send(ws, { type: "move_accepted", ...state });
 
+  // The handler already verified that both players are connected.
   const opponent = room.players[1 - ws.color];
-  if (opponent) {
-    send(opponent.ws, { type: "opponent_move", uci, color: ws.color, ...state });
-  }
+  send(opponent.ws, { type: "opponent_move", uci, color: ws.color, ...state });
 
   if (endMessage) finishGame(room, endMessage);
 }
@@ -479,14 +478,12 @@ function handleMessage(ws, raw) {
   } else if (message.type === "claim_draw") {
     handleDrawClaim(ws, room);
   } else if (message.type === "resign") {
-    if (!room.finished) {
-      finishGame(
-        room,
-        ws.color === 0
-          ? "הלבן נכנע — השחור ניצח."
-          : "השחור נכנע — הלבן ניצח."
-      );
-    }
+    finishGame(
+      room,
+      ws.color === 0
+        ? "הלבן נכנע — השחור ניצח."
+        : "השחור נכנע — הלבן ניצח."
+    );
   }
 }
 
