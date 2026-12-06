@@ -42,6 +42,12 @@ assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
 assert.ok(gameSource.includes('game.mode !== "computer" || online.active'));
 assert.ok(gameSource.includes('ui.analysisColumn.hidden = game.started'));
 
+const styleSource = fs.readFileSync("style.css", "utf8");
+assert.ok(styleSource.includes("calc(100dvh - 16px)"));
+assert.ok(!styleSource.includes("--analysis-space"));
+assert.ok(styleSource.includes("width: var(--board-size);\n  height: var(--board-size);"));
+assert.ok(styleSource.includes("height: min(calc(100vw - 16px), calc(100dvh - 16px));"));
+
 // The online render branch must leave a valid draw-claim button visible.
 const renderStart = gameSource.indexOf("function render()");
 const onlineStart = gameSource.indexOf("  if (online.active) {", renderStart);
