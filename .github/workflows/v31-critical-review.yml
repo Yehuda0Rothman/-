@@ -24,7 +24,7 @@ jobs:
           STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
           test -n "$STOCKFISH_BIN"
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
-      - name: Analyze missed mates and big evaluation drops
+      - name: Analyze critical positions
         env:
           NODES: '300000'
           MULTIPV: '3'
@@ -32,10 +32,15 @@ jobs:
           node chess-v31/engine-benchmarks/analyze-critical.mjs \
             chess-v31/engine-benchmarks/critical-min.json.gz.b64 \
             "$STOCKFISH_BIN" critical-review
+          node chess-v31/engine-benchmarks/analyze-critical.mjs \
+            chess-v31/engine-benchmarks/context-positions.json.gz.b64 \
+            "$STOCKFISH_BIN" context-review
       - name: Upload detailed analysis
         uses: actions/upload-artifact@v4
         with:
           name: shach-v31-critical-stockfish
-          path: critical-review/
+          path: |
+            critical-review/
+            context-review/
           if-no-files-found: error
           retention-days: 30
