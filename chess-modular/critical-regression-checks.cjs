@@ -3,13 +3,41 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const { performance } = require("node:perf_hooks");
 
-const context = vm.createContext({
-  console, Math, Date, performance, Map, Set, Object, Array,
-  Number, String, Boolean, Error, Infinity, NaN
-});
-for (const file of ["chess-rules.js", "ai.js"]) {
-  vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+function loadEngine(label, aiSource) {
+  const context = vm.createContext({
+    console, Math, Date, performance, Map, Set, Object, Array,
+    Number, String, Boolean, Error, Infinity, NaN
+  });
+  vm.runInContext(fs.readFileSync("chess-rules.js", "utf8"), context, { filename: "chess-rules.js" });
+  vm.runInContext(aiSource, context, { filename: label + "-ai.js" });
+  return context;
 }
+
+const baselineSource = fs.readFileSync("ai.js", "utf8");
+const qsearchAnchor = "moves = orderMoves(position, generateLegalMoves(position, true));";
+if (baselineSource.split(qsearchAnchor).length !== 2) {
+  throw new Error("Expected exactly one quiescence capture-generation point");
+}
+const candidateSource = baselineSource.replace(
+  qsearchAnchor,
+  `const allLegalMoves = generateLegalMoves(position);
+    const quietChecks = qPly < 2
+      ? allLegalMoves.filter(move => {
+          const piece = position.board[move.fromRow][move.fromCol];
+          const isCapture = Boolean(position.board[move.toRow][move.toCol]) ||
+            (typeOf(piece) === "P" && move.fromCol !== move.toCol);
+          return !isCapture && !move.promotion && isInCheck(move.nextPosition);
+        })
+      : [];
+    moves = orderMoves(position, [
+      ...generateLegalMoves(position, true),
+      ...quietChecks
+    ]);`
+);
+const engines = [
+  { label: "baseline", context: loadEngine("baseline", baselineSource) },
+  { label: "quiet-check-qsearch", context: loadEngine("quiet-check-qsearch", candidateSource) }
+];
 
 const cases = [
   { id: "g02-p108", kind: "avoid-forced-mate", expected: "h6g7", fen: "8/8/7k/3B1Kp1/7p/3N3P/8/8 b - - 8 58" },
@@ -33,13 +61,17 @@ const cases = [
 
 const depth = Number(process.env.DEPTH || 5);
 const results = [];
-for (const item of cases) {
+const focusIds = new Set(["g02-p108", "g07-p104", "g08-p112", "g12-p070", "g13-p051", "g13-p053", "g15-p054", "g18-p063", "g02-p111"]);
+for (const item of cases.filter(item => focusIds.has(item.id))) {
+  for (const engine of engines) {
+  const context = engine.context;
   const position = context.parseFEN(item.fen);
   const result = context.findBestMove(position, depth);
   const move = result.move ? context.moveToUci(result.move) : null;
   const legal = Boolean(result.move && context.generateLegalMoves(position).some(m => context.moveToUci(m) === move));
   results.push({
     id: item.id,
+    engine: engine.label,
     kind: item.kind,
     expectedStockfishMove: item.expected,
     engineMove: move,
@@ -51,17 +83,27 @@ for (const item of cases) {
     timeMs: result.timeMs
   });
   console.log([
-    item.id, item.kind, "move=" + move, "Stockfish1=" + item.expected,
+    item.id, engine.label, item.kind, "move=" + move, "Stockfish1=" + item.expected,
     "depth=" + result.depth, "nodes=" + result.nodes, "ms=" + result.timeMs,
     "legal=" + legal
   ].join(" | "));
+  }
 }
 const summary = {
-  engine: "SHACH modular ai.js from main",
+  engines: ["baseline", "quiet-check-qsearch"],
   depth,
   positions: results.length,
   legalMoves: results.filter(r => r.legal).length,
   sameAsStockfishTopMove: results.filter(r => r.sameAsStockfishFirstChoice).length,
+  byEngine: Object.fromEntries(engines.map(engine => {
+    const subset = results.filter(result => result.engine === engine.label);
+    return [engine.label, {
+      positions: subset.length,
+      sameAsStockfishTopMove: subset.filter(result => result.sameAsStockfishFirstChoice).length,
+      totalNodes: subset.reduce((sum, result) => sum + result.nodes, 0),
+      averageTimeMs: Math.round(subset.reduce((sum, result) => sum + result.timeMs, 0) / Math.max(1, subset.length))
+    }];
+  })),
   results
 };
 fs.mkdirSync("critical-regression-output", { recursive: true });
