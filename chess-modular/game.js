@@ -268,7 +268,7 @@ function render() {
       : setupMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = setupMode !== "computer";
-    ui.analysisColumn.hidden = setupMode !== "computer";
+    ui.analysisColumn.hidden = true;
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
