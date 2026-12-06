@@ -30,9 +30,10 @@ assert.deepEqual(counts, [20, 400, 8902, 197281]);
 const gameSource = fs.readFileSync("game.js", "utf8");
 
 // Local and online clocks must use a monotonic source, not the adjustable system clock.
-const clockNowHelper = gameSource.match(/function clockNow\\(\\) \\{[\\s\\S]*?\\n\\}/);
-assert.ok(clockNowHelper, "Missing monotonic clock helper");
-run(clockNowHelper[0]);
+const clockNowStart = gameSource.indexOf("function clockNow() {");
+const clockNowEnd = gameSource.indexOf("\n}", clockNowStart);
+assert.ok(clockNowStart >= 0 && clockNowEnd > clockNowStart, "Missing monotonic clock helper");
+run(gameSource.slice(clockNowStart, clockNowEnd + 2));
 assert.equal(run("clockNow()"), 1000);
 mockedClockTime = 1500;
 assert.equal(run("clockNow()"), 1500);
