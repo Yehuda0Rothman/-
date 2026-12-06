@@ -231,7 +231,7 @@ function winLoss(stats, result, color) {
 fs.mkdirSync(outputDir, { recursive: true });
 const openings = generateOpenings(engines.original.ChessPositionX88);
 const matchups = [
-  { id: 'original_vs_50', a: 'original', b: 'safety50' }
+  { id: 'original_vs_quiet_checks', a: 'original', b: 'quietChecks' }
 ];
 const sf = new Stockfish(stockfishPath);
 await sf.init();
@@ -399,7 +399,7 @@ const summary = {
   ponderIncluded: false,
   stockfishMateScoresExcludedFromCpl: true,
   engines: Object.fromEntries(Object.entries(engines).map(([id,e]) => [id, {
-    label:e.label, weight:id==='safety50'?50:id==='safety75'?75:0, results:totals[id]
+    label:e.label, results:totals[id]
   }])),
   pairResults: pairSummary,
   games,
