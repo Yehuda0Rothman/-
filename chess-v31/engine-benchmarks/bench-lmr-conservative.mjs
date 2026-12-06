@@ -1,3 +1,4 @@
+// Isolated benchmark only: the committed V31 HTML is read and never modified.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import vm from 'node:vm';
