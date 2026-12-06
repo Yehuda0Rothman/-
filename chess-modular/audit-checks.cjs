@@ -258,6 +258,12 @@ assert.equal(matePrecedence, "מט! הלבן ניצח.");
 
 // The standalone LAN page must be an exact bundle of the modular sources.
 const standaloneHtml = fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8");
+// Both HTML entry points must include every element used by the analysis-bar UI.
+const modularHtml = fs.readFileSync("index.html", "utf8");
+for (const id of ["analysisColumn", "analysisScore", "analysisBar", "analysisBlack", "analysisWhite"]) {
+  assert.ok(modularHtml.includes(`id="${id}"`), "Modular page is missing " + id);
+  assert.ok(standaloneHtml.includes(`id="${id}"`), "Standalone page is missing " + id);
+}
 const embeddedStyle = standaloneHtml.match(/<style>\s*([\s\S]*?)\s*<\/style>/);
 assert.ok(embeddedStyle, "Standalone LAN page must contain its stylesheet");
 assert.equal(
