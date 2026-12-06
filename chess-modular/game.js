@@ -7,7 +7,7 @@
 // and the computer player (ai.js):
 //   • draws the board and move list
 //   • handles clicks: select a piece, then click a target square
-//   • asks the AI for a move when it is black's turn
+//   • asks the computer for a move when it is the computer's turn
 //   • detects the end of the game (checkmate, stalemate, draws)
 // =====================================================================
 //

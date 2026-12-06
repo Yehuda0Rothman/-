@@ -252,7 +252,6 @@ function leaveRoom(ws, room) {
 
   pauseRoomClock(room);
   room.players[color] = null;
-  room.lastActivity = Date.now();
   ws.roomId = null;
   ws.color = null;
   notifyRoomPlayerLeft(room, color);
@@ -268,7 +267,6 @@ function attachPlayer(room, color, ws, token) {
   room.players[color] = { token, ws };
   ws.roomId = room.id;
   ws.color = color;
-  room.lastActivity = Date.now();
 }
 
 function createGameRoom(ws, message) {
@@ -291,7 +289,6 @@ function createGameRoom(ws, message) {
     moves: [],
     history: [],
     finished: false,
-    lastActivity: Date.now(),
     clock: {
       initialMs,
       incrementMs,
@@ -468,9 +465,6 @@ function handleMessage(ws, raw) {
     });
     return;
   }
-
-  room.lastActivity = Date.now();
-
   if (message.type === "leave") {
     leaveRoom(ws, room);
   } else if (message.type === "move") {
@@ -511,7 +505,6 @@ function attachOnline(server) {
         // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
         pauseRoomClock(room);
         player.ws = null;
-        room.lastActivity = Date.now();
         notifyRoomPlayerLeft(room, color);
       }
 

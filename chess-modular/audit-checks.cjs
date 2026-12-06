@@ -246,6 +246,7 @@ assert.ok(Number.isFinite(qScore));
 
 // Check the exact draw helpers used by the online server.
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
+assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
 // Guards already guaranteed by handleMove() must not be repeated later.
 const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");

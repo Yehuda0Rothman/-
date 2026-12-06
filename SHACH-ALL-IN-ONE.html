@@ -1,6 +1,6 @@
 <!-- SHACH: קובץ HTML עצמאי אחד.
-שנה את סיומת הקובץ מ-TXT ל-HTML כדי להפעיל בדפדפן.
-משחק מקוון מתחבר לשרת הקיים בכתובת SHACH.
+העיצוב וקובצי JavaScript משולבים בקובץ הזה; אין צורך בקבצים חיצוניים.
+המשחק המקוון מתחבר לשרת SHACH.
 -->
 <!doctype html>
 <html lang="he" dir="rtl">
@@ -12,8 +12,8 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22%D7%A4%D7%A8%D7%A9%20%D7%A9%D7%97%D7%9E%D7%98%22%3E%0A%20%20%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%0A%20%20%20%20%20%20%20%20font-family%3D%22Segoe%20UI%20Symbol%2C%20Noto%20Sans%20Symbols%202%2C%20DejaVu%20Sans%2C%20serif%22%0A%20%20%20%20%20%20%20%20font-size%3D%2256%22%20fill%3D%22%23e6bd72%22%3E%E2%99%9E%3C%2Ftext%3E%0A%3C%2Fsvg%3E">
   <style>
 /* ================================================================
-   style.css — העיצוב המקורי בגווני עץ, עם לוח מרכזי גדול.
-   הלוח מנצל את גובה חלון הדפדפן, והמידע נשאר בשני הצדדים.
+   style.css — ערכת עיצוב כהה ולוח שחמט בגווני עץ.
+   הלוח המרכזי מותאם לגובה החלון, והמידע מופיע בשני הצדדים.
    ================================================================ */
 
 :root {
@@ -25,7 +25,6 @@
   --text: #edf3fb;
   --muted: #aab9ca;
   --accent: #e6bd72;
-  --gold: #e6bd72;
   --board-light: #e9d6b4;
   --board-dark: #8a674b;
   --danger: #ff8a80;
@@ -125,10 +124,6 @@ button {
   grid-area: moves;
 }
 
-
-
-
-
 .mode-card,
 .status,
 .control-card,
@@ -157,7 +152,6 @@ button {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-
 
 /* ---------- נתוני חיפוש ---------- */
 
@@ -447,7 +441,7 @@ button.action:active:not(:disabled) {
 
 button.action.primary {
   border-color: var(--accent);
-  background: var(--gold);
+  background: var(--accent);
   color: #20202a;
 }
 
@@ -478,7 +472,6 @@ select {
   font: inherit;
 }
 
-
 select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -492,9 +485,6 @@ input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-
-
-
 
 .online-tools .controls {
   display: grid;
@@ -823,9 +813,9 @@ input:focus-visible {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.clock-player.active strong { color: var(--gold); }
+.clock-player.active strong { color: var(--accent); }
 .clock-player.low strong { color: var(--danger); }
-  </style>
+</style>
 </head>
 <body>
 <div class="setup-screen" id="setupScreen">
@@ -2298,7 +2288,7 @@ function findBestMove(position, maxDepth, history = []) {
 // and the computer player (ai.js):
 //   • draws the board and move list
 //   • handles clicks: select a piece, then click a target square
-//   • asks the AI for a move when it is black's turn
+//   • asks the computer for a move when it is the computer's turn
 //   • detects the end of the game (checkmate, stalemate, draws)
 // =====================================================================
 //
