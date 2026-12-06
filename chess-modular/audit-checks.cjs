@@ -71,4 +71,37 @@ assert.equal(mateScore, -100000);
 const qScore = run('quiescence(parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1"), -1000000, 1000000, 0, {nodes:0}, 32)');
 assert.ok(Number.isFinite(qScore));
 
-console.log("SHACH audit checks passed: perft, en-passant repetition, draw thresholds, quiescence cap.");
+// Check the exact draw helpers used by the online server.
+const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
+const serverStart = serverSource.indexOf("function positionKey(fen)");
+const serverEnd = serverSource.indexOf("function handleDrawClaim(ws, room)", serverStart);
+assert.ok(serverStart >= 0 && serverEnd > serverStart, "Could not extract online draw helpers");
+run(serverSource.slice(serverStart, serverEnd));
+
+const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const sameBoardDifferentCounters = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 9";
+const otherFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
+const repeated = [startFen, otherFen, sameBoardDifferentCounters, startFen, startFen];
+assert.equal(run("countPositionOccurrences(__history)".replace("__history", JSON.stringify(repeated))), 4);
+
+const fiftyMoveFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 51";
+const claimReason = run('drawClaimReason({game:{fen:()=>"' + fiftyMoveFen + '"},history:[' + JSON.stringify(startFen) + ']})');
+assert.equal(claimReason, "כלל 50 המהלכים");
+
+const threefoldReason = run('drawClaimReason({game:{fen:()=>"' + startFen + '"},history:' + JSON.stringify([startFen, otherFen, sameBoardDifferentCounters, startFen]) + '})');
+assert.equal(threefoldReason, "חזרה משולשת");
+
+const end75 = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"'+ "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 76" +'",isInsufficientMaterial:()=>false},history:['+JSON.stringify(startFen)+']})');
+assert.equal(end75, "תיקו אוטומטי לפי כלל 75 המהלכים.");
+
+const fivefoldHistory = [startFen, otherFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters];
+const endFivefold = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + startFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify(fivefoldHistory) + '})');
+assert.equal(endFivefold, "תיקו אוטומטי בחזרה חמש פעמים.");
+
+const noAutomaticThreefold = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + startFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify([startFen, otherFen, startFen, sameBoardDifferentCounters]) + '})');
+assert.equal(noAutomaticThreefold, null);
+
+const matePrecedence = run('automaticEndMessage({game:{isCheckmate:()=>true,isStalemate:()=>false,turn:()=>"b",fen:()=>"'+ "7k/6Q1/6K1/8/8/8/8/8 b - - 150 76" +'",isInsufficientMaterial:()=>false},history:[]})');
+assert.equal(matePrecedence, "מט! הלבן ניצח.");
+
+console.log("SHACH audit checks passed: perft, legal en-passant repetition, 50/75-move rules, threefold/fivefold, mate priority, online claims, quiescence cap.");
