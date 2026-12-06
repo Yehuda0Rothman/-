@@ -381,9 +381,15 @@ function formatClock(ms) {
     String(totalSeconds % 60).padStart(2, "0");
 }
 
+// שעון מונוטוני למדידת זמן המשחק.
+// performance.now() מתקדם תמיד קדימה ואינו מושפע מעדכון שעון Windows.
+function clockNow() {
+  return performance.now();
+}
+
 function setOnlineClock(snapshot) {
   if (!snapshot) return;
-  game.clock.onlineSnapshot = { ...snapshot, receivedAt: Date.now() };
+  game.clock.onlineSnapshot = { ...snapshot, receivedAt: clockNow() };
   updateClockDisplay();
 }
 
@@ -394,14 +400,14 @@ function clockValue(color) {
     const snapshot = game.clock.onlineSnapshot;
     if (!snapshot || snapshot.initialMs <= 0) return null;
     const elapsed = snapshot.running && snapshot.activeColor === color
-      ? Math.max(0, Date.now() - snapshot.receivedAt)
+      ? Math.max(0, clockNow() - snapshot.receivedAt)
       : 0;
     return Math.max(0, snapshot.remaining[index] - elapsed);
   }
 
   if (!game.clock.enabled) return null;
   const elapsed = game.clock.startedAt !== null && game.clock.activeColor === color
-    ? Math.max(0, Date.now() - game.clock.startedAt)
+    ? Math.max(0, clockNow() - game.clock.startedAt)
     : 0;
   return Math.max(0, game.clock.remainingMs[index] - elapsed);
 }
@@ -451,7 +457,7 @@ function refreshClock() {
   ) {
     const index = game.clock.activeColor === "w" ? 0 : 1;
     const remaining = game.clock.remainingMs[index] -
-      (Date.now() - game.clock.startedAt);
+      (clockNow() - game.clock.startedAt);
     if (remaining <= 0) {
       finishOnTime(game.clock.activeColor);
       return;
@@ -484,7 +490,7 @@ function playMove(move) {
 
   if (!online.active && game.clock.enabled) {
     const index = movingColor === "w" ? 0 : 1;
-    const elapsed = game.clock.startedAt === null ? 0 : Date.now() - game.clock.startedAt;
+    const elapsed = game.clock.startedAt === null ? 0 : clockNow() - game.clock.startedAt;
     game.clock.remainingMs[index] -= elapsed;
 
     if (game.clock.remainingMs[index] <= 0) {
@@ -504,7 +510,7 @@ function playMove(move) {
 
   if (!online.active && game.clock.enabled) {
     game.clock.activeColor = game.position.turn;
-    game.clock.startedAt = Date.now();
+    game.clock.startedAt = clockNow();
   }
   updateClockDisplay();
   return true;
@@ -745,7 +751,7 @@ function resetGameState() {
   game.started = true;
   game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
   game.clock.activeColor = "w";
-  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? Date.now() : null;
+  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? clockNow() : null;
   game.clock.onlineSnapshot = null;
   clearSelection();
   clearStats();
@@ -806,7 +812,7 @@ function undoTurn() {
   game.finished = false;
   if (game.clock.enabled) {
     game.clock.activeColor = game.position.turn;
-    game.clock.startedAt = Date.now();
+    game.clock.startedAt = clockNow();
   }
   clearSelection();
   clearStats();
