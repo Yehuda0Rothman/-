@@ -15,7 +15,7 @@ if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 12) throw new Error('DEPTH 
 if (!Number.isInteger(NODES) || NODES < 10000) throw new Error('NODES must be >= 10000');
 
 const html = fs.readFileSync(htmlPath, 'utf8');
-const match = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/);
 if (!match) throw new Error('Could not extract V31 engine-source');
 const originalSource = match[1];
 
@@ -91,7 +91,7 @@ class Stockfish {
       for (const waiter of this.waiters.splice(0)) waiter.reject(new Error('Stockfish exited: ' + code));
     });
   }
-  send(line) { this.proc.stdin.write(line + '\\n'); }
+  send(line) { this.proc.stdin.write(line + '\n'); }
   wait(test, timeoutMs = 180000) {
     return new Promise((resolve, reject) => {
       const waiter = { test, resolve: line => { clearTimeout(timer); resolve(line); }, reject };
@@ -121,17 +121,17 @@ class Stockfish {
     this.send('go nodes ' + NODES);
     const bestLine = await done;
     const parsed = this.currentLines.map(line => {
-      const depth = line.match(/\\bdepth (\\d+)/);
-      const score = line.match(/\\bscore (cp|mate) (-?\\d+)/);
-      const pv = line.match(/\\bpv (.+)$/);
-      if (!depth || !score || !pv || /\\b(lowerbound|upperbound)\\b/.test(line)) return null;
-      return { depth: Number(depth[1]), scoreType: score[1], score: Number(score[2]), pv: pv[1].trim().split(/\\s+/) };
+      const depth = line.match(/\bdepth (\d+)/);
+      const score = line.match(/\bscore (cp|mate) (-?\d+)/);
+      const pv = line.match(/\bpv (.+)$/);
+      if (!depth || !score || !pv || /\b(lowerbound|upperbound)\b/.test(line)) return null;
+      return { depth: Number(depth[1]), scoreType: score[1], score: Number(score[2]), pv: pv[1].trim().split(/\s+/) };
     }).filter(Boolean);
     if (!parsed.length) throw new Error('Stockfish returned no usable info for ' + fen);
     const maxDepth = Math.max(...parsed.map(x => x.depth));
     const latest = parsed.filter(x => x.depth === maxDepth).at(-1);
     return {
-      bestmove: bestLine.split(/\\s+/)[1] || null,
+      bestmove: bestLine.split(/\s+/)[1] || null,
       depth: maxDepth,
       scoreType: latest.scoreType,
       score: latest.score,
@@ -233,10 +233,10 @@ const summary = {
   mateScoresExcludedFromCpl: true,
   note: 'CPL only includes positions where Stockfish returned cp scores before and after the move. Mate results are reported separately. Each threshold candidate is created in memory; original V31 source is untouched.'
 };
-fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\\n');
-fs.writeFileSync(outputDir + '/results.json', JSON.stringify(rows, null, 2) + '\\n');
+fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
+fs.writeFileSync(outputDir + '/results.json', JSON.stringify(rows, null, 2) + '\n');
 const columns = Object.keys(rows[0] || {});
 const quote = x => '"' + String(x ?? '').replaceAll('"','""') + '"';
 fs.writeFileSync(outputDir + '/results.csv',
-  [columns, ...rows.map(r => columns.map(k => r[k]))].map(row => row.map(quote).join(',')).join('\\n') + '\\n');
-console.log('\\n=== SUMMARY ===\\n' + JSON.stringify(summary, null, 2));
+  [columns, ...rows.map(r => columns.map(k => r[k]))].map(row => row.map(quote).join(',')).join('\n') + '\n');
+console.log('\n=== SUMMARY ===\n' + JSON.stringify(summary, null, 2));
