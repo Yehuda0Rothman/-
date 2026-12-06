@@ -560,7 +560,7 @@ function computerMove() {
     if (!game.started || game.finished || !game.thinking || online.active ||
         game.mode !== "computer" || game.position.turn === game.playerColor) return;
 
-    const result = findBestMove(game.position, getSearchDepth());
+    const result = findBestMove(game.position, getSearchDepth(), game.history);
     game.thinking = false;
     ui.depth.textContent = result.depth;
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
@@ -583,44 +583,7 @@ function computerMove() {
 // סוף המשחק — זיהוי מט, פט וסוגי התיקו השונים.
 // ---------------------------------------------------------------------
 
-/** The part of a FEN that must match for a "repeated position". */
-// הסבר: מתי שתי עמדות נחשבות "אותה עמדה" לצורך חזרה משולשת?
-// כשהכלים, תור מי וזכויות ההצרחה זהים; משבצת הכאה דרך הילוכו נחשבת
-// רק אם קיימת ממנה הכאה חוקית. את שני מוני המהלכים שבסוף FEN מתעלמים.
-function repetitionKey(position) {
-  const fields = toFEN(position).split(" ");
-  if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
-  return fields.slice(0, 4).join(" ");
-}
-
-// משבצת הכאה דרך הילוכו מבדילה בין עמדות רק אם קיימת הכאה חוקית.
-// בודקים רק את שני הרגלים הסמוכים, בלי לייצר את כל המהלכים.
-function hasLegalEnPassant(position) {
-  const ep = position.enPassant;
-  if (!ep) return false;
-
-  const direction = position.turn === "w" ? -1 : 1;
-  const fromRow = ep.row - direction;
-  const pawn = position.turn === "w" ? "P" : "p";
-  const capturedPawn = position.turn === "w" ? "p" : "P";
-
-  // חייב להיות גם הרגלי היריב שאמור להיאכל דרך הילוכו.
-  if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
-
-  for (const fromCol of [ep.col - 1, ep.col + 1]) {
-    if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
-    if (position.board[fromRow][fromCol] !== pawn) continue;
-
-    const move = {
-      fromRow, fromCol,
-      toRow: ep.row, toCol: ep.col,
-      promotion: null
-    };
-    if (!isInCheck(makeMove(position, move), position.turn)) return true;
-  }
-  return false;
-}
-
+// ספירת הופעות בהיסטוריית המשחק באמצעות מפתח החזרה המשותף לחוקים ולמנוע.
 function countPositionOccurrences(position) {
   const key = repetitionKey(position);
   const [board, turn, castling] = key.split(" ");
@@ -648,27 +611,6 @@ function availableDrawClaimReason() {
 function claimableDrawReason() {
   if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
   return availableDrawClaimReason();
-}
-
-/** True when only kings remain, plus at most one knight or bishop. */
-// הסבר: "חומר לא מספיק" — כשאף צד לא יכול לתת מט, גם אם ישחק מושלם.
-// לדוגמה: מלך מול מלך, או מלך ופרש מול מלך.
-// הלוגיקה: עוברים על כל הכלים.
-//   • אם יש רגלי, צריח או מלכה — אפשר לתת מט, מחזירים false מיד.
-//   • סופרים פרשים ורצים.
-//   • בסוף: אם יש לכל היותר אחד — אין מספיק חומר.
-// (זו גרסה מפושטת של החוק המלא, אבל היא מכסה את המקרים הנפוצים.)
-function insufficientMaterial(board) {
-  let minorPieces = 0;
-  for (const row of board) {
-    for (const piece of row) {
-      if (!piece) continue;
-      const type = typeOf(piece);
-      if (type === "P" || type === "R" || type === "Q") return false;
-      if (type === "N" || type === "B") minorPieces++;
-    }
-  }
-  return minorPieces <= 1;
 }
 
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
