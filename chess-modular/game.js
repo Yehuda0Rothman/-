@@ -597,6 +597,10 @@ function hasLegalEnPassant(position) {
   const direction = position.turn === "w" ? -1 : 1;
   const fromRow = ep.row - direction;
   const pawn = position.turn === "w" ? "P" : "p";
+  const capturedPawn = position.turn === "w" ? "p" : "P";
+
+  // חייב להיות גם הרגלי היריב שאמור להיאכל דרך הילוכו.
+  if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
 
   for (const fromCol of [ep.col - 1, ep.col + 1]) {
     if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
@@ -614,8 +618,13 @@ function hasLegalEnPassant(position) {
 
 function countPositionOccurrences(position) {
   const key = repetitionKey(position);
+  const [board, turn, castling] = key.split(" ");
   let count = 0;
+
   for (const fen of game.history) {
+    const fields = fen.split(" ");
+    // רוב ההיסטוריה נפסלת מיד לפי הלוח, התור או זכויות ההצרחה.
+    if (fields[0] !== board || fields[1] !== turn || fields[2] !== castling) continue;
     if (repetitionKey(parseFEN(fen)) === key) count++;
   }
   return count;
