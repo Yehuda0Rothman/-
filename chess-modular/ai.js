@@ -164,13 +164,65 @@ function moveOrderScore(position, move) {
 //   3. map — מחזירים רק את המהלכים, בלי ציון העזר.
 // את הציון מחשבים פעם אחת לכל מהלך, ולא בכל השוואת מיון.
 function orderMoves(position, moves) {
+  if (moves.length < 2) return moves;
   return moves
     .map(move => ({ move, score: moveOrderScore(position, move) }))
     .sort((a, b) => b.score - a.score)
     .map(item => item.move);
 }
 
-// הספירה מתבצעת בכל צומת חיפוש; היא משמשת להצגת נתונים בלבד ואינה מגבילה את החיפוש.
+// בונה מונה חזרות מתוך ההיסטוריה האמיתית של המשחק.
+function createSearchState(position, history = []) {
+  const positionCounts = new Map();
+
+  if (Array.isArray(history)) {
+    for (const fen of history) {
+      if (typeof fen !== "string" || !fen.trim()) continue;
+      try {
+        const key = repetitionKey(parseFEN(fen));
+        positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
+      } catch (error) {
+        // מתעלמים מרשומת FEN פגומה; שאר ההיסטוריה עדיין שימושית.
+      }
+    }
+  }
+
+  const currentKey = repetitionKey(position);
+  if (!positionCounts.has(currentKey)) positionCounts.set(currentKey, 1);
+
+  return { nodes: 0, positionCounts, maxPly: 0 };
+}
+
+// מוסיף עמדה למסלול החיפוש ומחזיר את הספירה לקדמותה ביציאה מהענף.
+function withSearchPosition(position, search, searchFunction) {
+  const key = repetitionKey(position);
+  const previousCount = search.positionCounts.get(key) || 0;
+  search.positionCounts.set(key, previousCount + 1);
+
+  try {
+    return searchFunction(key);
+  } finally {
+    if (previousCount) search.positionCounts.set(key, previousCount);
+    else search.positionCounts.delete(key);
+  }
+}
+
+function searchRepetitionCount(search, key) {
+  return search.positionCounts ? (search.positionCounts.get(key) || 0) : 0;
+}
+
+// חמש הופעות הן תיקו אוטומטי; שלוש הופעות מאפשרות לדרוש תיקו.
+function isSearchDraw(position, search, key) {
+  return position.halfmoveClock >= 150 ||
+    insufficientMaterial(position.board) ||
+    searchRepetitionCount(search, key) >= 5;
+}
+
+function canClaimSearchDraw(position, search, key) {
+  return position.halfmoveClock >= 100 ||
+    searchRepetitionCount(search, key) >= 3;
+}
+
 // ---------------------------------------------------------------------
 // 3. Quiescence search — only captures, until the position is "quiet".
 // חיפוש "שקט" — ממשיכים לבדוק רק הכאות, עד שהעמדה נרגעת.
@@ -189,9 +241,12 @@ function orderMoves(position, moves) {
 //   • אם הוא טוב מ-alpha — מעדכנים את alpha.
 // אחר כך מנסים כל הכאה (מסודרות — הטובות קודם), ובודקים רקורסיבית
 // מה קורה אחריה, עם היפוך סימן והיפוך החלון (-beta, -alpha) לפי נגהמקס.
-function quiescence(position, alpha, beta, ply, search, qPly = 0) {
+function quiescence(position, alpha, beta, ply, search, qPly = 0, positionKey = null) {
   search.nodes++;
 
+  const key = positionKey || repetitionKey(position);
+  const repetitions = searchRepetitionCount(search, key);
+  const canClaimDraw = canClaimSearchDraw(position, search, key);
   const inCheck = isInCheck(position);
   let moves;
 
@@ -202,40 +257,48 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0) {
   }
 
   // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
-  if (position.halfmoveClock >= 150) return 0;
+  if (isSearchDraw(position, search, key)) return 0;
 
-  // לאחר 50 מהלכים ללא הכאה או מהלך רגלי אפשר לדרוש תיקו.
-  // בחיפוש מתייחסים לדרישה כאפשרות שהשחקן יכול לבחור בה.
-  if (position.halfmoveClock >= 100) {
-    if (alpha < 0) alpha = 0;
-    if (alpha >= beta) return alpha;
-  }
+  // גם חזרה שלישית מאפשרת לשחקן לבחור בתיקו, אפילו כשהוא בשח.
+  if (canClaimDraw && alpha < 0) alpha = 0;
+  if (alpha >= beta) return alpha;
 
-  // גבול בטיחות לחיפוש השקט. בשח בודקים לפחות את כל ההתחמקויות
-  // החוקיות, ואז מעריכים את העמדה שאחריהן בלי להמשיך רקורסיה.
+  // גבול בטיחות לחיפוש השקט. בשח בודקים את כל ההתחמקויות החוקיות.
   if (qPly >= MAX_QUIESCENCE_PLY) {
-    if (!inCheck) return hasLegalMove(position) ? Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity) : 0;
+    if (!inCheck) {
+      return hasLegalMove(position)
+        ? Math.max(evaluate(position), canClaimDraw ? 0 : -Infinity)
+        : 0;
+    }
 
-    let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
+    let bestScore = canClaimDraw ? 0 : -Infinity;
     for (const move of moves) {
       const child = move.nextPosition;
       let score;
+
       if (!hasLegalMove(child)) {
         score = isInCheck(child) ? MATE_SCORE - (ply + 1) : 0;
-      } else if (child.halfmoveClock >= 150) {
-        score = 0;
       } else {
-        const childScore = evaluate(child);
-        score = -(child.halfmoveClock >= 100 ? Math.max(0, childScore) : childScore);
+        const childKey = repetitionKey(child);
+        const childRepetitions = searchRepetitionCount(search, childKey) + 1;
+        if (child.halfmoveClock >= 150 || childRepetitions >= 5 ||
+            insufficientMaterial(child.board)) {
+          score = 0;
+        } else {
+          const childScore = evaluate(child);
+          const childCanClaim = child.halfmoveClock >= 100 || childRepetitions >= 3;
+          score = -(childCanClaim ? Math.max(0, childScore) : childScore);
+        }
       }
+
       if (score > bestScore) bestScore = score;
     }
     return bestScore;
   }
 
   if (!inCheck) {
-    // Stand pat: כשאין שח, אפשר להעריך את העמדה בלי לבצע הכאה.
-    const standPat = Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity);
+    // Stand pat: אפשר להעריך את העמדה בלי לבצע הכאה, ולכלול אפשרות תיקו.
+    const standPat = Math.max(evaluate(position), canClaimDraw ? 0 : -Infinity);
     if (standPat >= beta) {
       // גם בחיתוך מוקדם צריך לוודא שזו לא עמדת פט.
       return hasLegalMove(position) ? standPat : 0;
@@ -244,14 +307,13 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0) {
 
     // ללא שח בודקים רק הכאות והכתרות.
     moves = orderMoves(position, generateLegalMoves(position, true));
-
-    // אם אין מהלכים טקטיים, ייתכן שיש מהלכים שקטים — או שזה פט.
     if (moves.length === 0 && !hasLegalMove(position)) return 0;
   }
 
   for (const move of moves) {
-    const score = -quiescence(
-      move.nextPosition, -beta, -alpha, ply + 1, search, qPly + 1
+    const child = move.nextPosition;
+    const score = -withSearchPosition(child, search, childKey =>
+      quiescence(child, -beta, -alpha, ply + 1, search, qPly + 1, childKey)
     );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
@@ -293,9 +355,11 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0) {
 //   5. לכל מהלך (מסודר): משחקים אותו, קוראים לעצמנו רקורסיבית עם
 //      עומק קטן ב-1, הופכים סימן, ומעדכנים את הציון הטוב ביותר ואת
 //      alpha. אם alpha הגיע ל-beta — חותכים (break).
-function alphaBeta(position, depth, alpha, beta, ply, search) {
-  // עומק 0 נספר בתוך quiescence(), כדי שכל עמדה תיספר פעם אחת בלבד.
-  if (depth === 0) return quiescence(position, alpha, beta, ply, search);
+function alphaBeta(position, alpha, beta, ply, search, positionKey = null) {
+  const key = positionKey || repetitionKey(position);
+
+  // maxPly הוא גבול החיפוש הרגיל; אחריו ממשיכים ב-quiescence.
+  if (ply >= search.maxPly) return quiescence(position, alpha, beta, ply, search, 0, key);
 
   search.nodes++;
 
@@ -304,14 +368,19 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
     // No legal moves: checkmate (very bad for us) or stalemate (draw).
     return isInCheck(position) ? -(MATE_SCORE - ply) : 0;
   }
-  if (position.halfmoveClock >= 150) return 0; // 75-move automatic draw
+  if (isSearchDraw(position, search, key)) return 0;
 
-  // כלל 50 המהלכים מאפשר לדרוש תיקו; החיפוש משווה גם את האפשרות הזו.
-  let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
-  if (position.halfmoveClock >= 100 && alpha < 0) alpha = 0;
+  // תיקו בחזרה שלישית או לפי כלל 50 המהלכים הוא אפשרות בחירה, לא חובה.
+  const canClaimDraw = canClaimSearchDraw(position, search, key);
+  let bestScore = canClaimDraw ? 0 : -Infinity;
+  if (canClaimDraw && alpha < 0) alpha = 0;
   if (alpha >= beta) return alpha;
+
   for (const move of orderMoves(position, moves)) {
-    const score = -alphaBeta(move.nextPosition, depth - 1, -beta, -alpha, ply + 1, search);
+    const child = move.nextPosition;
+    const score = -withSearchPosition(child, search, childKey =>
+      alphaBeta(child, -beta, -alpha, ply + 1, search, childKey)
+    );
     if (score > bestScore) bestScore = score;
     if (score > alpha) alpha = score;
     if (alpha >= beta) break; // beta cut-off
@@ -327,12 +396,16 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
 // לכל מהלך אפשרי: משחקים אותו, מחפשים לעומק depth-1, הופכים סימן.
 // אם הציון הכי טוב עד עכשיו — זוכרים גם את הציון וגם את המהלך.
 // בשורש אין beta (אין "יריב" מעלינו שמגביל), ולכן beta הוא אינסוף.
-function searchRoot(position, rootMoves, depth, search) {
-  let alpha = -Infinity;
+function searchRoot(position, rootMoves, search) {
+  const key = repetitionKey(position);
+  let alpha = canClaimSearchDraw(position, search, key) ? 0 : -Infinity;
   let bestMove = rootMoves[0];
 
   for (const move of rootMoves) {
-    const score = -alphaBeta(move.nextPosition, depth - 1, -Infinity, -alpha, 1, search);
+    const child = move.nextPosition;
+    const score = -withSearchPosition(child, search, childKey =>
+      alphaBeta(child, -Infinity, -alpha, 1, search, childKey)
+    );
 
     if (score > alpha) {
       alpha = score;
@@ -365,25 +438,32 @@ function searchRoot(position, rootMoves, depth, search) {
 //   • אם אין מהלכים חוקיים בכלל — מחזירים move: null.
 //   • אם מצאנו מט כפוי — אין טעם לחפש עמוק יותר, עוצרים.
 // בסוף מחזירים את המהלך, העומק שהושלם, מספר העמדות שנבדקו ומשך החיפוש.
-function findBestMove(position, maxDepth) {
+function findBestMove(position, maxDepth, history = []) {
   // מתקנים את הקלט לטווח המותר ושומרים על עומק שלם.
   const targetDepth = Math.max(1, Math.min(MAX_DEPTH, Math.floor(Number(maxDepth) || 5)));
   const startTime = Date.now();
-  const search = { nodes: 0 };
+  const search = createSearchState(position, history);
+  const rootKey = repetitionKey(position);
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
-  if (rootMoves.length === 0) return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
+  if (rootMoves.length === 0 || isSearchDraw(position, search, rootKey)) {
+    return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
+  }
 
   let bestMove = rootMoves[0];
-  let bestScore = 0;
+  let bestScore = canClaimSearchDraw(position, search, rootKey) ? 0 : -Infinity;
   let completedDepth = 0;
 
-  // מעמיקים בהדרגה עד לעומק שנבחר. אין עצירה לפי שעון.
+  // מעמיקים בהדרגה; maxPly מגדיר את מספר חצאי-המהלכים מהשורש.
   for (let depth = 1; depth <= targetDepth; depth++) {
-    const result = searchRoot(position, rootMoves, depth, search);
+    search.maxPly = depth;
+    const result = searchRoot(position, rootMoves, search);
     bestMove = result.move;
     bestScore = result.score;
     completedDepth = depth;
+
+    // המהלך המוביל מהעומק הקודם נבדק ראשון בעומק הבא.
+    rootMoves = [bestMove, ...rootMoves.filter(move => move !== bestMove)];
 
     // אם נמצא מט כפוי, אין צורך להמשיך לחפש.
     if (Math.abs(result.score) > MATE_SCORE - 1000) break;
