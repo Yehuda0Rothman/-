@@ -69,6 +69,7 @@ const ui = {
   undo: document.getElementById("undo"),
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
+  claimDraw: document.getElementById("claimDraw"),
   gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
@@ -241,6 +242,9 @@ function render() {
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
+  const canClaimDraw = Boolean(claimableDrawReason());
+  ui.claimDraw.hidden = !canClaimDraw;
+  ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
@@ -258,12 +262,14 @@ function render() {
     ui.searchStats.hidden = setupMode !== "computer";
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
+    ui.claimDraw.hidden = true;
     return;
   }
   if (online.active) {
     ui.modeLabel.textContent = online.color === "w"
       ? "אתה בלבן · היריב בשחור"
       : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
+    ui.claimDraw.hidden = true;
     if (game.finished || game.thinking) return;
     if (!online.ready) setStatus("ממתין לחיבור השחקן השני…");
     else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
@@ -272,7 +278,7 @@ function render() {
   if (game.mode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
     if (game.finished || game.thinking) return;
-    setStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
+    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
     return;
   }
 
@@ -287,7 +293,7 @@ function render() {
     ? "אתה משחק בשחור · המחשב בלבן"
     : "אתה משחק בלבן · המחשב בשחור";
   if (game.finished || game.thinking) return;
-  setStatus(game.position.turn === game.playerColor
+  setTurnStatus(game.position.turn === game.playerColor
     ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
     : "תור המחשב.");
 }
@@ -296,6 +302,12 @@ function render() {
 function setStatus(text) {
   ui.status.hidden = false;
   ui.status.textContent = text;
+}
+
+// מוסיף להודעת התור מידע כאשר קיימת אפשרות לדרוש תיקו.
+function setTurnStatus(message) {
+  const reason = claimableDrawReason();
+  setStatus(reason ? message + " אפשר לדרוש תיקו לפי " + reason + "." : message);
 }
 
 // הסבר: מאפסת את הסטטיסטיקות של המחשב (עומק, מספר עמדות, זמן) לקו "—".
@@ -555,6 +567,13 @@ function computerMove() {
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
     ui.elapsed.textContent = (result.timeMs / 1000).toFixed(2) + " שניות";
 
+    const drawReason = availableDrawClaimReason();
+    if (drawReason && result.score <= 0) {
+      endGame("המחשב דרש תיקו לפי " + drawReason + ".");
+      render();
+      return;
+    }
+
     if (result.move) playMove(result.move);
     afterMove();
   }, 30);
@@ -567,11 +586,69 @@ function computerMove() {
 
 /** The part of a FEN that must match for a "repeated position". */
 // הסבר: מתי שתי עמדות נחשבות "אותה עמדה" לצורך חזרה משולשת?
-// כשהכלים, תור מי, זכויות ההצרחה ומשבצת ההכאה דרך הילוכו — זהים.
-// אלה ארבעת החלקים הראשונים של FEN. את מוני המהלכים (החלקים 5-6)
-// מתעלמים, כי הם תמיד משתנים. לכן לוקחים רק את 4 החלקים הראשונים.
-function repetitionKey(fen) {
-  return fen.split(" ").slice(0, 4).join(" ");
+// כשהכלים, תור מי וזכויות ההצרחה זהים; משבצת הכאה דרך הילוכו נחשבת
+// רק אם קיימת ממנה הכאה חוקית. את שני מוני המהלכים שבסוף FEN מתעלמים.
+function repetitionKey(position) {
+  const fields = toFEN(position).split(" ");
+  if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
+  return fields.slice(0, 4).join(" ");
+}
+
+// משבצת הכאה דרך הילוכו מבדילה בין עמדות רק אם קיימת הכאה חוקית.
+// בודקים רק את שני הרגלים הסמוכים, בלי לייצר את כל המהלכים.
+function hasLegalEnPassant(position) {
+  const ep = position.enPassant;
+  if (!ep) return false;
+
+  const direction = position.turn === "w" ? -1 : 1;
+  const fromRow = ep.row - direction;
+  const pawn = position.turn === "w" ? "P" : "p";
+  const capturedPawn = position.turn === "w" ? "p" : "P";
+
+  // חייב להיות גם הרגלי היריב שאמור להיאכל דרך הילוכו.
+  if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
+
+  for (const fromCol of [ep.col - 1, ep.col + 1]) {
+    if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
+    if (position.board[fromRow][fromCol] !== pawn) continue;
+
+    const move = {
+      fromRow, fromCol,
+      toRow: ep.row, toCol: ep.col,
+      promotion: null
+    };
+    if (!isInCheck(makeMove(position, move), position.turn)) return true;
+  }
+  return false;
+}
+
+function countPositionOccurrences(position) {
+  const key = repetitionKey(position);
+  const [board, turn, castling] = key.split(" ");
+  let count = 0;
+
+  for (const fen of game.history) {
+    const fields = fen.split(" ");
+    // רוב ההיסטוריה נפסלת מיד לפי הלוח, התור או זכויות ההצרחה.
+    if (fields[0] !== board || fields[1] !== turn || fields[2] !== castling) continue;
+    if (repetitionKey(parseFEN(fen)) === key) count++;
+  }
+  return count;
+}
+
+// תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
+function availableDrawClaimReason() {
+  if (!game.started || game.finished) return null;
+  if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
+  if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
+  if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
+  return null;
+}
+
+// במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
+function claimableDrawReason() {
+  if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
+  return availableDrawClaimReason();
 }
 
 /** True when only kings remain, plus at most one knight or bishop. */
@@ -606,10 +683,12 @@ function endGame(message) {
 //   1. אין מהלכים חוקיים לשחקן שתורו:
 //      • אם הוא בשח → מט! הצד השני ניצח.
 //      • אם לא → פט, תיקו.
-//   2. 100 חצאי-מהלכים (= 50 מהלכים מלאים) בלי הכאה ובלי מהלך רגלי → תיקו.
-//   3. חזרה משולשת: סופרים כמה פעמים העמדה הנוכחית מופיעה בהיסטוריה.
-//      אם 3 פעמים או יותר → תיקו.
-//   4. חומר לא מספיק למט → תיקו.
+//   2. 150 חצאי-מהלכים (= 75 מהלכים מלאים) ללא הכאה או מהלך רגלי
+//      → תיקו אוטומטי.
+//   3. חזרה חמש פעמים על אותה עמדה → תיקו אוטומטי.
+//   4. 100 חצאי-מהלכים או חזרה שלוש פעמים מאפשרים לשחקן שתורו
+//      לדרוש תיקו; הם אינם מסיימים את המשחק מעצמם.
+//   5. חומר לא מספיק למט → תיקו.
 // כל בדיקה שמצליחה מסיימת את המשחק ויוצאת (return), כדי לא להציג
 // כמה הודעות סיום.
 function checkGameEnd() {
@@ -620,17 +699,15 @@ function checkGameEnd() {
     else endGame("פט — תיקו.");
     return;
   }
-  if (position.halfmoveClock >= 100) {
-    endGame("תיקו לפי כלל 50 המהלכים.");
+  if (position.halfmoveClock >= 150) {
+    endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
     return;
   }
-  const key = repetitionKey(toFEN(position));
-  let repetitions = 0;
-  for (const fen of game.history) {
-    if (repetitionKey(fen) === key && ++repetitions === 3) {
-      endGame("תיקו בחזרה משולשת.");
-      return;
-    }
+
+  const repetitions = countPositionOccurrences(position);
+  if (repetitions >= 5) {
+    endGame("תיקו אוטומטי בחזרה חמש פעמים.");
+    return;
   }
   if (insufficientMaterial(position.board)) {
     endGame("תיקו בגלל חומר לא מספיק למט.");
@@ -750,6 +827,16 @@ ui.board.addEventListener("click", onBoardClick);
 ui.newGame.addEventListener("click", newGame);
 ui.undo.addEventListener("click", undoTurn);
 ui.resign.addEventListener("click", resign);
+ui.claimDraw.addEventListener("click", () => {
+  const reason = claimableDrawReason();
+  if (!reason) return;
+  if (online.active) {
+    claimOnlineDraw();
+    return;
+  }
+  endGame("תיקו נדרש לפי " + reason + ".");
+  render();
+});
 ui.searchDepth.addEventListener("change", getSearchDepth);
 ui.gameMode.addEventListener("change", () => {
   if (!game.started) {

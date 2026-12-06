@@ -1,0 +1,32 @@
+name: SHACH audit fixes checks
+
+on:
+  push:
+    branches: ["main", "shach-fixes-a-c-e-20261206"]
+    paths:
+      - "chess-modular/**"
+      - ".github/workflows/shach-audit-fixes-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check chess-modular/chess-rules.js
+          node --check chess-modular/ai.js
+          node --check chess-modular/game.js
+          node --check chess-modular/online.js
+          node --check online-server/server.js
+      - name: Run focused regression tests
+        working-directory: chess-modular
+        run: node audit-checks.cjs
