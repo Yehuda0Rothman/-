@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const context = vm.createContext({ console, Math, Date });
+let mockedClockTime = 1000;
+const context = vm.createContext({ console, Math, Date, performance: { now: () => mockedClockTime } });
 const run = (source) => vm.runInContext(source, context);
 
 for (const file of ["chess-rules.js", "ai.js"]) {
@@ -27,6 +28,15 @@ assert.deepEqual(counts, [20, 400, 8902, 197281]);
 
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
+
+// Local and online clocks must use a monotonic source, not the adjustable system clock.
+const clockNowHelper = gameSource.match(/function clockNow\\(\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(clockNowHelper, "Missing monotonic clock helper");
+run(clockNowHelper[0]);
+assert.equal(run("clockNow()"), 1000);
+mockedClockTime = 1500;
+assert.equal(run("clockNow()"), 1500);
+assert.ok(!gameSource.includes("Date.now()"), "The game clock must not depend on adjustable system time");
 
 // The evaluation bar converts the computer's side-to-move score to White's view.
 const scoreHelper = gameSource.match(/function scoreFromWhiteView\(movingColor, score\) \{[\s\S]*?\n\}/);
