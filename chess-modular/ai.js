@@ -309,7 +309,7 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
   // כלל 50 המהלכים מאפשר לדרוש תיקו; החיפוש משווה גם את האפשרות הזו.
   let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
   if (position.halfmoveClock >= 100 && alpha < 0) alpha = 0;
-  if (alpha >= beta) return 0;
+  if (alpha >= beta) return alpha;
   for (const move of orderMoves(position, moves)) {
     const score = -alphaBeta(move.nextPosition, depth - 1, -beta, -alpha, ply + 1, search);
     if (score > bestScore) bestScore = score;
