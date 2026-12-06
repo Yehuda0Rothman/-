@@ -1799,10 +1799,8 @@ function moveOrderScore(position, move) {
     const rookFromCol = toCol === 6 ? 7 : 0;
     const rookToCol = toCol === 6 ? 5 : 3;
     const rook = board[fromRow][rookFromCol];
-    if (rook) {
-      delta -= pieceScore(rook, fromRow, rookFromCol);
-      delta += pieceScore(rook, fromRow, rookToCol);
-    }
+    delta -= pieceScore(rook, fromRow, rookFromCol);
+    delta += pieceScore(rook, fromRow, rookToCol);
   }
 
   return position.turn === "w" ? delta : -delta;

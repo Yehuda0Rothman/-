@@ -58,6 +58,15 @@ assert.equal(epResults.noCapturer, "-");
 assert.equal(epResults.pinned, "-");
 assert.equal(epResults.sameAsNoEp, true);
 
+// Legal castling moves always contain the correctly placed rook for move ordering.
+const castleOrdering = run(`
+(() => {
+  const position = parseFEN("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  const moves = orderMoves(position, generateLegalMoves(position));
+  return moves.filter(move => move.fromCol === 4 && (move.toCol === 2 || move.toCol === 6)).length;
+})()
+`);
+assert.equal(castleOrdering, 2);
 // The 50-move rule remains a claim option, not an automatic draw.
 const fiftyMoveSearchScore = run(`
 (() => {
