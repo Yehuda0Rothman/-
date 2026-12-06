@@ -1895,7 +1895,6 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0, positionKey = 
   search.nodes++;
 
   const key = positionKey || repetitionKey(position);
-  const repetitions = searchRepetitionCount(search, key);
   const canClaimDraw = canClaimSearchDraw(position, search, key);
   const inCheck = isInCheck(position);
   let moves;
@@ -2101,7 +2100,6 @@ function findBestMove(position, maxDepth, history = []) {
   }
 
   let bestMove = rootMoves[0];
-  let bestScore = canClaimSearchDraw(position, search, rootKey) ? 0 : -Infinity;
   let completedDepth = 0;
 
   // מעמיקים בהדרגה; maxPly מגדיר את מספר חצאי-המהלכים מהשורש.
@@ -2109,7 +2107,6 @@ function findBestMove(position, maxDepth, history = []) {
     search.maxPly = depth;
     const result = searchRoot(position, rootMoves, search);
     bestMove = result.move;
-    bestScore = result.score;
     completedDepth = depth;
 
     // המהלך המוביל מהעומק הקודם נבדק ראשון בעומק הבא.
@@ -2120,9 +2117,8 @@ function findBestMove(position, maxDepth, history = []) {
   }
 
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
-  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
+  return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
-
 </script>
 <script>
 // ===== ניהול המשחק =====
@@ -2687,7 +2683,17 @@ function computerMove() {
     if (!game.started || game.finished || !game.thinking || online.active ||
         game.mode !== "computer" || game.position.turn === game.playerColor) return;
 
-    const result = findBestMove(game.position, getSearchDepth(), game.history);
+    let result;
+    try {
+      result = findBestMove(game.position, getSearchDepth(), game.history);
+    } catch (error) {
+      // אם החיפוש נכשל, משחררים את הממשק במקום להשאיר את המשחק במצב "חושב".
+      game.thinking = false;
+      setStatus("החישוב של המחשב נכשל. אפשר לנסות שוב.");
+      render();
+      return;
+    }
+
     game.thinking = false;
     ui.depth.textContent = result.depth;
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
@@ -2700,7 +2706,11 @@ function computerMove() {
       return;
     }
 
-    if (result.move) playMove(result.move);
+    // אם המהלך שהמנוע החזיר אינו יכול להתבצע, לא ממשיכים כאילו בוצע.
+    if (result.move && !playMove(result.move)) {
+      render();
+      return;
+    }
     afterMove();
   }, 30);
 }
@@ -2958,7 +2968,6 @@ ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 game.history = [toFEN(game.position)];
 render();
-
 </script>
 <script>
 // ===== משחק אונליין =====

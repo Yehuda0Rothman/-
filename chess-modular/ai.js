@@ -450,7 +450,6 @@ function findBestMove(position, maxDepth, history = []) {
   }
 
   let bestMove = rootMoves[0];
-  let bestScore = canClaimSearchDraw(position, search, rootKey) ? 0 : -Infinity;
   let completedDepth = 0;
 
   // מעמיקים בהדרגה; maxPly מגדיר את מספר חצאי-המהלכים מהשורש.
@@ -458,7 +457,6 @@ function findBestMove(position, maxDepth, history = []) {
     search.maxPly = depth;
     const result = searchRoot(position, rootMoves, search);
     bestMove = result.move;
-    bestScore = result.score;
     completedDepth = depth;
 
     // המהלך המוביל מהעומק הקודם נבדק ראשון בעומק הבא.
@@ -469,5 +467,5 @@ function findBestMove(position, maxDepth, history = []) {
   }
 
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
-  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
+  return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
