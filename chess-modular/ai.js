@@ -349,7 +349,7 @@ function searchRoot(position, rootMoves, depth, search) {
 
 /**
  * Finds a move by searching to the requested maximum depth (in half-moves).
- * Returns { move, depth, nodes, timeMs }; timeMs is measurement only.
+ * Returns { move, score, depth, nodes, timeMs }; timeMs is measurement only.
  */
 // הסבר: "העמקה הדרגתית": מחפשים לעומק 1, אחר כך 2, אחר כך 3,
 // וכן הלאה עד לעומק שהשחקן בחר. בכל שלב שומרים את התשובה המלאה
@@ -371,15 +371,17 @@ function findBestMove(position, maxDepth) {
   const search = { nodes: 0 };
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
-  if (rootMoves.length === 0) return { move: null, depth: 0, nodes: 0, timeMs: 0 };
+  if (rootMoves.length === 0) return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
 
   let bestMove = rootMoves[0];
+  let bestScore = 0;
   let completedDepth = 0;
 
   // מעמיקים בהדרגה עד לעומק שנבחר. אין עצירה לפי שעון.
   for (let depth = 1; depth <= targetDepth; depth++) {
     const result = searchRoot(position, rootMoves, depth, search);
     bestMove = result.move;
+    bestScore = result.score;
     completedDepth = depth;
 
     // אם נמצא מט כפוי, אין צורך להמשיך לחפש.
@@ -387,5 +389,5 @@ function findBestMove(position, maxDepth) {
   }
 
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
-  return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
+  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
