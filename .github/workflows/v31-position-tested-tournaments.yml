@@ -1,0 +1,62 @@
+name: V31 Position-Tested Changes — 24-Game Tournaments
+on:
+  push:
+    branches:
+      - v31-position-only-tournaments-20261206
+    paths:
+      - "chess-v31/engine-benchmarks/match-24-position-tested.mjs"
+permissions:
+  contents: read
+jobs:
+  tournament:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        candidate:
+          - root-ordering
+          - lmp-plus-8
+          - lmp-plus-11
+          - no-lmp
+          - lmr-delay-index-6
+          - lmr-cap-one-ply
+          - lmr-delay6-cap-one
+          - no-lmr
+          - no-null
+          - king-safety-25
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout isolated V31 experiment branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          chmod +x "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Run 24 paired games for selected V31 change
+        env:
+          CANDIDATE: ${{ matrix.candidate }}
+          MOVE_TIME_MS: '5000'
+          JUDGE_DEPTH: '15'
+          OPENING_PLIES: '8'
+          OPENING_SEED_OFFSET: '24'
+        run: |
+          node chess-v31/engine-benchmarks/match-24-position-tested.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$STOCKFISH_BIN" "v31-position-tournaments/${{ matrix.candidate }}"
+      - name: Upload 24-game results
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-24-game-${{ matrix.candidate }}-${{ github.run_number }}
+          path: v31-position-tournaments/${{ matrix.candidate }}/
+          if-no-files-found: error
+          retention-days: 30
