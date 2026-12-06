@@ -1881,37 +1881,69 @@ function pieceScore(piece, row, col) {
 // בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
 // המטרה: ללמד את המנוע את התוכנית הבסיסית של סיום צריח מול מלך:
 // לקרב את המלך שלנו, ולדחוק את המלך היריב אל שפת הלוח.
-function loneKingEndgameBonus(position) {
-  let whiteMaterial = 0;
-  let blackMaterial = 0;
+// בודק אם רגלי הוא רגלי חופשי: אין רגלי יריב לפניו או לצדו.
+function isPassedPawn(position, color, row, col) {
+  const direction = color === "w" ? -1 : 1;
+  for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
+    for (let scanCol = Math.max(0, col - 1); scanCol <= Math.min(7, col + 1); scanCol++) {
+      const piece = position.board[scanRow][scanCol];
+      if (piece && typeOf(piece) === "P" && colorOf(piece) !== color) return false;
+    }
+  }
+  return true;
+}
 
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      const piece = position.board[row][col];
-      if (!piece || typeOf(piece) === "K") continue;
-      const value = PIECE_VALUES[typeOf(piece)];
-      if (colorOf(piece) === "w") whiteMaterial += value;
-      else blackMaterial += value;
+// מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
+function passedPawnBonus(position, color, row, col) {
+  if (!isPassedPawn(position, color, row, col)) return 0;
+
+  const ownKing = position.kingSquares[color];
+  const enemyKing = position.kingSquares[color === "w" ? "b" : "w"];
+  const promotionRow = color === "w" ? 0 : 7;
+  const movesToPromotion = color === "w" ? row : 7 - row;
+  const kingDistanceToPawn = Math.max(
+    Math.abs(ownKing.row - row),
+    Math.abs(ownKing.col - col)
+  );
+  const enemyDistanceToPromotion = Math.max(
+    Math.abs(enemyKing.row - promotionRow),
+    Math.abs(enemyKing.col - col)
+  );
+
+  const rowsAdvanced = color === "w" ? 6 - row : row - 1;
+  const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
+  const kingSupportBonus = (7 - Math.min(7, kingDistanceToPawn)) * 5;
+  const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
+
+  // כלי שחוסם את הדרך באותו הטור מקטין את הסיכוי שהרגלי יגיע להכתרה.
+  let pathIsClear = true;
+  for (let scanRow = row + (color === "w" ? -1 : 1);
+       scanRow !== promotionRow + (color === "w" ? -1 : 1);
+       scanRow += color === "w" ? -1 : 1) {
+    if (position.board[scanRow][col]) {
+      pathIsClear = false;
+      break;
     }
   }
 
-  // מפעילים את הבונוס רק אם צד אחד מחזיק לפחות צריח, והיריב נותר עם מלך בלבד.
+  const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
+  return pathIsClear ? bonus : Math.floor(bonus / 2);
+}
+
+// בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
+// המטרה: לקרב את המלך התוקף ולדחוק את המלך המתגונן אל שפת הלוח.
+function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
   const winnerColor = whiteMaterial >= 500 && blackMaterial === 0 ? "w"
     : blackMaterial >= 500 && whiteMaterial === 0 ? "b"
     : null;
   if (!winnerColor) return 0;
 
   const winningKing = position.kingSquares[winnerColor];
-  const defendingColor = winnerColor === "w" ? "b" : "w";
-  const defendingKing = position.kingSquares[defendingColor];
-
-  // מרחק המלכים נמדד במספר צעדי מלך (מרחק מלך): כמה שיותר קרוב, כך טוב יותר.
+  const defendingKing = position.kingSquares[winnerColor === "w" ? "b" : "w"];
   const kingDistance = Math.max(
     Math.abs(winningKing.row - defendingKing.row),
     Math.abs(winningKing.col - defendingKing.col)
   );
-
-  // 0 פירושו שהמלך היריב כבר על שפת הלוח; 3 הוא המרחק הגדול ביותר מהשפה.
   const edgeDistance = Math.min(
     defendingKing.row,
     7 - defendingKing.row,
@@ -1922,25 +1954,41 @@ function loneKingEndgameBonus(position) {
   const approachBonus = (7 - kingDistance) * 12;
   const edgeBonus = (3 - Math.min(3, edgeDistance)) * 18;
   const bonus = approachBonus + edgeBonus;
-
-  // evaluate() מחזירה ציון מנקודת המבט של הלבן, לכן בונוס שחור מקבל סימן שלילי.
   return winnerColor === "w" ? bonus : -bonus;
 }
 
 /** Score of the position from the side to move's point of view. */
-// הסבר: מחשבים תחילה את ערך הכלים והמיקום, ואז מוסיפים בונוס מיוחד
-// לסיום שבו לצד אחד יש לפחות צריח ולצד השני נשאר רק המלך.
+// הסבר: עוברים על כל הכלים, מחשבים חומר ומיקום, ומוסיפים שני שיפורים:
+//   1. רגלי חופשי מקבל בונוס על התקדמות, תמיכת המלך ומרחק ההכתרה.
+//   2. בסיום מול מלך בודד, המלך התוקף מתקרב והמלך היריב נדחק לקצה.
 function evaluate(position) {
   let whiteScore = 0;
+  let whiteMaterial = 0;
+  let blackMaterial = 0;
+
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const piece = position.board[row][col];
       if (!piece) continue;
+
+      const color = colorOf(piece);
+      const type = typeOf(piece);
       whiteScore += pieceScore(piece, row, col);
+
+      if (type !== "K") {
+        const value = PIECE_VALUES[type];
+        if (color === "w") whiteMaterial += value;
+        else blackMaterial += value;
+      }
+
+      if (type === "P") {
+        const bonus = passedPawnBonus(position, color, row, col);
+        whiteScore += color === "w" ? bonus : -bonus;
+      }
     }
   }
 
-  whiteScore += loneKingEndgameBonus(position);
+  whiteScore += loneKingEndgameBonus(position, whiteMaterial, blackMaterial);
   return position.turn === "w" ? whiteScore : -whiteScore;
 }
 
