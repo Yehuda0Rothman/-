@@ -760,7 +760,7 @@ input:focus-visible {
 .clock-player.low strong { color: var(--danger); }
 
   
-  </style>
+</style>
 </head>
 <body>
 <div class="setup-screen" id="setupScreen">
@@ -838,6 +838,7 @@ input:focus-visible {
               <div class="controls main-controls">
                 <button id="newGame" class="action primary">משחק חדש</button>
                 <button id="undo" class="action" disabled>בטל תור</button>
+                <button id="claimDraw" class="action" hidden>דרוש תיקו</button>
                 <button id="flip" class="action">הפוך לוח</button>
                 <button id="resign" class="action">כניעה</button>
               </div>
@@ -916,7 +917,6 @@ input:focus-visible {
 
 <!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
 <script>
-
 // ===== חוקי השחמט =====
 "use strict";
 // =====================================================================
@@ -1600,7 +1600,6 @@ function uciToMove(uci) {
 
 </script>
 <script>
-
 // ===== מנוע המחשב =====
 "use strict";
 // =====================================================================
@@ -1649,6 +1648,8 @@ const MATE_SCORE = 100000;
 // הסבר: עומק החיפוש המרבי שאפשר לבחור בממשק. העומק נמדד בחצאי־מהלכים.
 // ברירת המחדל בממשק נמוכה יותר, כי עומקים גדולים עלולים לדרוש חיפוש ממושך.
 const MAX_DEPTH = 20;
+// מונע מחיפוש ההכאות להמשיך ללא סוף ברצפי שח והתחמקויות חוזרים.
+const MAX_QUIESCENCE_PLY = 32;
 
 // ---------------------------------------------------------------------
 // 1. Evaluation
@@ -1790,7 +1791,7 @@ function orderMoves(position, moves) {
 //   • אם הוא טוב מ-alpha — מעדכנים את alpha.
 // אחר כך מנסים כל הכאה (מסודרות — הטובות קודם), ובודקים רקורסיבית
 // מה קורה אחריה, עם היפוך סימן והיפוך החלון (-beta, -alpha) לפי נגהמקס.
-function quiescence(position, alpha, beta, ply, search) {
+function quiescence(position, alpha, beta, ply, search, qPly = 0) {
   search.nodes++;
 
   const inCheck = isInCheck(position);
@@ -1802,13 +1803,41 @@ function quiescence(position, alpha, beta, ply, search) {
     if (moves.length === 0) return -(MATE_SCORE - ply);
   }
 
-  // אותו כלל תיקו כמו ב-alphaBeta: 100 חצאי-מהלכים בלי רגלי או הכאה.
-  // הבדיקה באה אחרי זיהוי מט, כדי שמט לא יהפוך בטעות לתיקו.
-  if (position.halfmoveClock >= 100) return 0;
+  // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
+  if (position.halfmoveClock >= 150) return 0;
+
+  // לאחר 50 מהלכים ללא הכאה או מהלך רגלי אפשר לדרוש תיקו.
+  // בחיפוש מתייחסים לדרישה כאפשרות שהשחקן יכול לבחור בה.
+  if (position.halfmoveClock >= 100) {
+    if (alpha < 0) alpha = 0;
+    if (alpha >= beta) return alpha;
+  }
+
+  // גבול בטיחות לחיפוש השקט. בשח בודקים לפחות את כל ההתחמקויות
+  // החוקיות, ואז מעריכים את העמדה שאחריהן בלי להמשיך רקורסיה.
+  if (qPly >= MAX_QUIESCENCE_PLY) {
+    if (!inCheck) return hasLegalMove(position) ? Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity) : 0;
+
+    let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
+    for (const move of moves) {
+      const child = move.nextPosition;
+      let score;
+      if (!hasLegalMove(child)) {
+        score = isInCheck(child) ? MATE_SCORE - (ply + 1) : 0;
+      } else if (child.halfmoveClock >= 150) {
+        score = 0;
+      } else {
+        const childScore = evaluate(child);
+        score = -(child.halfmoveClock >= 100 ? Math.max(0, childScore) : childScore);
+      }
+      if (score > bestScore) bestScore = score;
+    }
+    return bestScore;
+  }
 
   if (!inCheck) {
     // Stand pat: כשאין שח, אפשר להעריך את העמדה בלי לבצע הכאה.
-    const standPat = evaluate(position);
+    const standPat = Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity);
     if (standPat >= beta) {
       // גם בחיתוך מוקדם צריך לוודא שזו לא עמדת פט.
       return hasLegalMove(position) ? standPat : 0;
@@ -1824,7 +1853,7 @@ function quiescence(position, alpha, beta, ply, search) {
 
   for (const move of moves) {
     const score = -quiescence(
-      move.nextPosition, -beta, -alpha, ply + 1, search
+      move.nextPosition, -beta, -alpha, ply + 1, search, qPly + 1
     );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
@@ -1861,7 +1890,8 @@ function quiescence(position, alpha, beta, ply, search) {
 //      אחרת — פט (תיקו, ציון 0).
 //      שימו לב ל-(MATE_SCORE - ply): מט קרוב (ply קטן) גרוע יותר
 //      מאשר מט רחוק. כך המחשב מעדיף לתת מט מהר ולדחות מט נגדו.
-//   4. אם עברו 50 מהלכים בלי הכאה או מהלך רגלי — תיקו.
+//   4. אחרי 75 מהלכים בלי הכאה או מהלך רגלי — תיקו אוטומטי;
+//      אחרי 50 מהלכים אפשר לדרוש תיקו, ולכן ציון 0 נשאר אפשרות.
 //   5. לכל מהלך (מסודר): משחקים אותו, קוראים לעצמנו רקורסיבית עם
 //      עומק קטן ב-1, הופכים סימן, ומעדכנים את הציון הטוב ביותר ואת
 //      alpha. אם alpha הגיע ל-beta — חותכים (break).
@@ -1876,9 +1906,12 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
     // No legal moves: checkmate (very bad for us) or stalemate (draw).
     return isInCheck(position) ? -(MATE_SCORE - ply) : 0;
   }
-  if (position.halfmoveClock >= 100) return 0; // 50-move rule draw
+  if (position.halfmoveClock >= 150) return 0; // 75-move automatic draw
 
-  let bestScore = -Infinity;
+  // כלל 50 המהלכים מאפשר לדרוש תיקו; החיפוש משווה גם את האפשרות הזו.
+  let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
+  if (position.halfmoveClock >= 100 && alpha < 0) alpha = 0;
+  if (alpha >= beta) return alpha;
   for (const move of orderMoves(position, moves)) {
     const score = -alphaBeta(move.nextPosition, depth - 1, -beta, -alpha, ply + 1, search);
     if (score > bestScore) bestScore = score;
@@ -1919,7 +1952,7 @@ function searchRoot(position, rootMoves, depth, search) {
 
 /**
  * Finds a move by searching to the requested maximum depth (in half-moves).
- * Returns { move, depth, nodes, timeMs }; timeMs is measurement only.
+ * Returns { move, score, depth, nodes, timeMs }; timeMs is measurement only.
  */
 // הסבר: "העמקה הדרגתית": מחפשים לעומק 1, אחר כך 2, אחר כך 3,
 // וכן הלאה עד לעומק שהשחקן בחר. בכל שלב שומרים את התשובה המלאה
@@ -1941,15 +1974,17 @@ function findBestMove(position, maxDepth) {
   const search = { nodes: 0 };
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
-  if (rootMoves.length === 0) return { move: null, depth: 0, nodes: 0, timeMs: 0 };
+  if (rootMoves.length === 0) return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
 
   let bestMove = rootMoves[0];
+  let bestScore = 0;
   let completedDepth = 0;
 
   // מעמיקים בהדרגה עד לעומק שנבחר. אין עצירה לפי שעון.
   for (let depth = 1; depth <= targetDepth; depth++) {
     const result = searchRoot(position, rootMoves, depth, search);
     bestMove = result.move;
+    bestScore = result.score;
     completedDepth = depth;
 
     // אם נמצא מט כפוי, אין צורך להמשיך לחפש.
@@ -1957,7 +1992,7 @@ function findBestMove(position, maxDepth) {
   }
 
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
-  return { move: bestMove, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
+  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
 
 </script>
@@ -2033,6 +2068,7 @@ const ui = {
   undo: document.getElementById("undo"),
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
+  claimDraw: document.getElementById("claimDraw"),
   gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
@@ -2205,6 +2241,9 @@ function render() {
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
+  const canClaimDraw = Boolean(claimableDrawReason());
+  ui.claimDraw.hidden = !canClaimDraw;
+  ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
   ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   ui.gameMode.disabled = online.active;
@@ -2222,6 +2261,7 @@ function render() {
     ui.searchStats.hidden = setupMode !== "computer";
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
+    ui.claimDraw.hidden = true;
     return;
   }
   if (online.active) {
@@ -2236,7 +2276,7 @@ function render() {
   if (game.mode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
     if (game.finished || game.thinking) return;
-    setStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
+    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
     return;
   }
 
@@ -2251,7 +2291,7 @@ function render() {
     ? "אתה משחק בשחור · המחשב בלבן"
     : "אתה משחק בלבן · המחשב בשחור";
   if (game.finished || game.thinking) return;
-  setStatus(game.position.turn === game.playerColor
+  setTurnStatus(game.position.turn === game.playerColor
     ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
     : "תור המחשב.");
 }
@@ -2260,6 +2300,12 @@ function render() {
 function setStatus(text) {
   ui.status.hidden = false;
   ui.status.textContent = text;
+}
+
+// מוסיף להודעת התור מידע כאשר קיימת אפשרות לדרוש תיקו.
+function setTurnStatus(message) {
+  const reason = claimableDrawReason();
+  setStatus(reason ? message + " אפשר לדרוש תיקו לפי " + reason + "." : message);
 }
 
 // הסבר: מאפסת את הסטטיסטיקות של המחשב (עומק, מספר עמדות, זמן) לקו "—".
@@ -2519,6 +2565,13 @@ function computerMove() {
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
     ui.elapsed.textContent = (result.timeMs / 1000).toFixed(2) + " שניות";
 
+    const drawReason = availableDrawClaimReason();
+    if (drawReason && result.score <= 0) {
+      endGame("המחשב דרש תיקו לפי " + drawReason + ".");
+      render();
+      return;
+    }
+
     if (result.move) playMove(result.move);
     afterMove();
   }, 30);
@@ -2531,11 +2584,69 @@ function computerMove() {
 
 /** The part of a FEN that must match for a "repeated position". */
 // הסבר: מתי שתי עמדות נחשבות "אותה עמדה" לצורך חזרה משולשת?
-// כשהכלים, תור מי, זכויות ההצרחה ומשבצת ההכאה דרך הילוכו — זהים.
-// אלה ארבעת החלקים הראשונים של FEN. את מוני המהלכים (החלקים 5-6)
-// מתעלמים, כי הם תמיד משתנים. לכן לוקחים רק את 4 החלקים הראשונים.
-function repetitionKey(fen) {
-  return fen.split(" ").slice(0, 4).join(" ");
+// כשהכלים, תור מי וזכויות ההצרחה זהים; משבצת הכאה דרך הילוכו נחשבת
+// רק אם קיימת ממנה הכאה חוקית. את שני מוני המהלכים שבסוף FEN מתעלמים.
+function repetitionKey(position) {
+  const fields = toFEN(position).split(" ");
+  if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
+  return fields.slice(0, 4).join(" ");
+}
+
+// משבצת הכאה דרך הילוכו מבדילה בין עמדות רק אם קיימת הכאה חוקית.
+// בודקים רק את שני הרגלים הסמוכים, בלי לייצר את כל המהלכים.
+function hasLegalEnPassant(position) {
+  const ep = position.enPassant;
+  if (!ep) return false;
+
+  const direction = position.turn === "w" ? -1 : 1;
+  const fromRow = ep.row - direction;
+  const pawn = position.turn === "w" ? "P" : "p";
+  const capturedPawn = position.turn === "w" ? "p" : "P";
+
+  // חייב להיות גם הרגלי היריב שאמור להיאכל דרך הילוכו.
+  if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
+
+  for (const fromCol of [ep.col - 1, ep.col + 1]) {
+    if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
+    if (position.board[fromRow][fromCol] !== pawn) continue;
+
+    const move = {
+      fromRow, fromCol,
+      toRow: ep.row, toCol: ep.col,
+      promotion: null
+    };
+    if (!isInCheck(makeMove(position, move), position.turn)) return true;
+  }
+  return false;
+}
+
+function countPositionOccurrences(position) {
+  const key = repetitionKey(position);
+  const [board, turn, castling] = key.split(" ");
+  let count = 0;
+
+  for (const fen of game.history) {
+    const fields = fen.split(" ");
+    // רוב ההיסטוריה נפסלת מיד לפי הלוח, התור או זכויות ההצרחה.
+    if (fields[0] !== board || fields[1] !== turn || fields[2] !== castling) continue;
+    if (repetitionKey(parseFEN(fen)) === key) count++;
+  }
+  return count;
+}
+
+// תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
+function availableDrawClaimReason() {
+  if (!game.started || game.finished) return null;
+  if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
+  if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
+  if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
+  return null;
+}
+
+// במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
+function claimableDrawReason() {
+  if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
+  return availableDrawClaimReason();
 }
 
 /** True when only kings remain, plus at most one knight or bishop. */
@@ -2570,10 +2681,12 @@ function endGame(message) {
 //   1. אין מהלכים חוקיים לשחקן שתורו:
 //      • אם הוא בשח → מט! הצד השני ניצח.
 //      • אם לא → פט, תיקו.
-//   2. 100 חצאי-מהלכים (= 50 מהלכים מלאים) בלי הכאה ובלי מהלך רגלי → תיקו.
-//   3. חזרה משולשת: סופרים כמה פעמים העמדה הנוכחית מופיעה בהיסטוריה.
-//      אם 3 פעמים או יותר → תיקו.
-//   4. חומר לא מספיק למט → תיקו.
+//   2. 150 חצאי-מהלכים (= 75 מהלכים מלאים) ללא הכאה או מהלך רגלי
+//      → תיקו אוטומטי.
+//   3. חזרה חמש פעמים על אותה עמדה → תיקו אוטומטי.
+//   4. 100 חצאי-מהלכים או חזרה שלוש פעמים מאפשרים לשחקן שתורו
+//      לדרוש תיקו; הם אינם מסיימים את המשחק מעצמם.
+//   5. חומר לא מספיק למט → תיקו.
 // כל בדיקה שמצליחה מסיימת את המשחק ויוצאת (return), כדי לא להציג
 // כמה הודעות סיום.
 function checkGameEnd() {
@@ -2584,17 +2697,15 @@ function checkGameEnd() {
     else endGame("פט — תיקו.");
     return;
   }
-  if (position.halfmoveClock >= 100) {
-    endGame("תיקו לפי כלל 50 המהלכים.");
+  if (position.halfmoveClock >= 150) {
+    endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
     return;
   }
-  const key = repetitionKey(toFEN(position));
-  let repetitions = 0;
-  for (const fen of game.history) {
-    if (repetitionKey(fen) === key && ++repetitions === 3) {
-      endGame("תיקו בחזרה משולשת.");
-      return;
-    }
+
+  const repetitions = countPositionOccurrences(position);
+  if (repetitions >= 5) {
+    endGame("תיקו אוטומטי בחזרה חמש פעמים.");
+    return;
   }
   if (insufficientMaterial(position.board)) {
     endGame("תיקו בגלל חומר לא מספיק למט.");
@@ -2714,6 +2825,16 @@ ui.board.addEventListener("click", onBoardClick);
 ui.newGame.addEventListener("click", newGame);
 ui.undo.addEventListener("click", undoTurn);
 ui.resign.addEventListener("click", resign);
+ui.claimDraw.addEventListener("click", () => {
+  const reason = claimableDrawReason();
+  if (!reason) return;
+  if (online.active) {
+    claimOnlineDraw();
+    return;
+  }
+  endGame("תיקו נדרש לפי " + reason + ".");
+  render();
+});
 ui.searchDepth.addEventListener("change", getSearchDepth);
 ui.gameMode.addEventListener("change", () => {
   if (!game.started) {
@@ -2770,7 +2891,6 @@ render();
 
 </script>
 <script>
-
 // ===== משחק אונליין =====
 "use strict";
 // =====================================================================
@@ -2894,6 +3014,11 @@ function describeRoomClock(clock) {
 // הסבר: מודיעה לשרת שאנחנו נכנעים.
 function resignOnlineGame() {
   send({ type: "resign" });
+}
+
+// דרישת תיקו נשלחת לשרת, שהוא בודק את מצב המשחק הרשמי.
+function claimOnlineDraw() {
+  send({ type: "claim_draw" });
 }
 
 // הסבר: יציאה מהמשחק המקוון וחזרה למשחק מול המחשב:
@@ -3104,9 +3229,7 @@ function startOnlineGame(action, room) {
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
 
-  const socketAddress = location.protocol === "file:"
-    ? "wss://shach.onrender.com/ws"
-    : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  const socketAddress = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   const thisSocket = new WebSocket(socketAddress);
   socket = thisSocket;
 
