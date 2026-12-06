@@ -208,7 +208,7 @@ function quiescence(position, alpha, beta, ply, search, qPly = 0) {
   // בחיפוש מתייחסים לדרישה כאפשרות שהשחקן יכול לבחור בה.
   if (position.halfmoveClock >= 100) {
     if (alpha < 0) alpha = 0;
-    if (alpha >= beta) return 0;
+    if (alpha >= beta) return alpha;
   }
 
   // גבול בטיחות לחיפוש השקט. בשח בודקים לפחות את כל ההתחמקויות
