@@ -1,4 +1,4 @@
-name: SHACH 24-Game singular-extensions Tournament
+name: V31 48-Game singular-extensions Tournament
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +26,10 @@ jobs:
   match:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        opening_seed_offset: [0, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,13 +49,14 @@ jobs:
           JUDGE_DEPTH: 15
           OPENING_PLIES: ${{ inputs.opening_plies || '8' }}
           CANDIDATE: singular-extensions
+          OPENING_SEED_OFFSET: ${{ matrix.opening_seed_offset }}
         run: |
           node chess-v31/engine-benchmarks/match-24.mjs \
             chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
             "$STOCKFISH_BIN" match-results
       - uses: actions/upload-artifact@v4
         with:
-          name: shach-24-game-singular-extensions-${{ github.run_number }}
+          name: v31-48-game-singular-extensions-seed-${{ matrix.opening_seed_offset }}-${{ github.run_number }}
           path: match-results/
           if-no-files-found: error
           retention-days: 30
