@@ -134,10 +134,11 @@ assert.equal(repetitionRestore.after, 1);
 const shallowSearch = run(`
 (() => {
   const result = findBestMove(parseFEN(START_FEN), 1, [toFEN(parseFEN(START_FEN))]);
-  return {hasMove: Boolean(result.move), depth: result.depth, nodes: result.nodes};
+  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), depth: result.depth, nodes: result.nodes};
 })()
 `);
 assert.equal(shallowSearch.hasMove, true);
+assert.equal(shallowSearch.hasScore, false);
 assert.equal(shallowSearch.depth, 1);
 assert.ok(shallowSearch.nodes > 0);
 
