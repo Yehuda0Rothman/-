@@ -1,3 +1,4 @@
+// Run configuration: 12 paired openings, each played twice with colors reversed (24 games total).
 // 24-game paired-color tournament: baseline V31 vs in-memory pieceSafety evaluation.
 import fs from 'node:fs';
 import vm from 'node:vm';
