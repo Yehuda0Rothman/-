@@ -560,7 +560,17 @@ function computerMove() {
     if (!game.started || game.finished || !game.thinking || online.active ||
         game.mode !== "computer" || game.position.turn === game.playerColor) return;
 
-    const result = findBestMove(game.position, getSearchDepth(), game.history);
+    let result;
+    try {
+      result = findBestMove(game.position, getSearchDepth(), game.history);
+    } catch (error) {
+      // אם החיפוש נכשל, משחררים את הממשק במקום להשאיר את המשחק במצב "חושב".
+      game.thinking = false;
+      setStatus("החישוב של המחשב נכשל. אפשר לנסות שוב.");
+      render();
+      return;
+    }
+
     game.thinking = false;
     ui.depth.textContent = result.depth;
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
@@ -573,7 +583,11 @@ function computerMove() {
       return;
     }
 
-    if (result.move) playMove(result.move);
+    // אם המהלך שהמנוע החזיר אינו יכול להתבצע, לא ממשיכים כאילו בוצע.
+    if (result.move && !playMove(result.move)) {
+      render();
+      return;
+    }
     afterMove();
   }, 30);
 }
