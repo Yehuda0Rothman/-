@@ -31,7 +31,7 @@ jobs:
         env:
           DEPTH: '5'
           NODES: '300000'
-        run: node chess-v31/engine-benchmarks/bench-piece-safety.mjs "$STOCKFISH_BIN"
+        run: node chess-v31/engine-benchmarks/bench-piece-safety-holdout.mjs "$STOCKFISH_BIN"
       - name: Upload full comparison
         uses: actions/upload-artifact@v4
         with:
