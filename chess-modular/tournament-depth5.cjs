@@ -56,23 +56,47 @@ function moveToUci(move) {
 }
 
 function createOpening(seed) {
-  const random = makeRandom(seed);
-  let position = rules.parseFEN(rules.START_FEN);
-  const history = [rules.toFEN(position)];
-  const moves = [];
+  // A random sequence can accidentally produce an early mate or stalemate.
+  // Retry deterministically so both color-swapped games use the same valid opening.
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const random = makeRandom((seed + attempt * 104729) >>> 0);
+    let position = rules.parseFEN(rules.START_FEN);
+    const history = [rules.toFEN(position)];
+    const moves = [];
+    const repetitions = new Map();
+    const addHistory = current => {
+      const key = rules.repetitionKey(current);
+      repetitions.set(key, (repetitions.get(key) || 0) + 1);
+    };
+    addHistory(position);
 
-  for (let ply = 0; ply < OPENING_PLIES; ply++) {
-    const legal = rules.generateLegalMoves(position);
-    if (!legal.length) throw new Error("Random opening ended unexpectedly.");
-    const move = legal[Math.floor(random() * legal.length)];
-    moves.push(moveToUci(move));
-    position = move.nextPosition;
-    history.push(rules.toFEN(position));
+    let valid = true;
+    for (let ply = 0; ply < OPENING_PLIES; ply++) {
+      const legal = rules.generateLegalMoves(position);
+      if (!legal.length) {
+        valid = false;
+        break;
+      }
+      const move = legal[Math.floor(random() * legal.length)];
+      moves.push(moveToUci(move));
+      position = move.nextPosition;
+      history.push(rules.toFEN(position));
+      addHistory(position);
+
+      const count = repetitions.get(rules.repetitionKey(position)) || 0;
+      if (position.halfmoveClock >= 100 || count >= 3 ||
+          position.halfmoveClock >= 150 || count >= 5 ||
+          rules.insufficientMaterial(position.board)) {
+        valid = false;
+        break;
+      }
+    }
+
+    if (valid && moves.length === OPENING_PLIES) return { position, history, moves };
   }
 
-  return { position, history, moves };
+  throw new Error("Could not generate a playable random opening for seed " + seed);
 }
-
 function countHistory(history) {
   const counts = new Map();
   for (const fen of history) {
