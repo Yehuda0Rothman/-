@@ -422,7 +422,7 @@ function searchRoot(position, rootMoves, search) {
 
 /**
  * Finds a move by searching to the requested maximum depth (in half-moves).
- * Returns { move, score, depth, nodes, timeMs }; timeMs is measurement only.
+ * Returns { move, depth, nodes, timeMs }; timeMs is measurement only.
  */
 // הסבר: "העמקה הדרגתית": מחפשים לעומק 1, אחר כך 2, אחר כך 3,
 // וכן הלאה עד לעומק שהשחקן בחר. בכל שלב שומרים את התשובה המלאה
@@ -446,7 +446,7 @@ function findBestMove(position, maxDepth, history = []) {
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
   if (rootMoves.length === 0 || isSearchDraw(position, search, rootKey)) {
-    return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
+    return { move: null, depth: 0, nodes: 0, timeMs: 0 };
   }
 
   let bestMove = rootMoves[0];
