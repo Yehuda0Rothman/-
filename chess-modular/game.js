@@ -567,6 +567,13 @@ function computerMove() {
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
     ui.elapsed.textContent = (result.timeMs / 1000).toFixed(2) + " שניות";
 
+    const drawReason = availableDrawClaimReason();
+    if (drawReason && result.score <= 0) {
+      endGame("המחשב דרש תיקו לפי " + drawReason + ".");
+      render();
+      return;
+    }
+
     if (result.move) playMove(result.move);
     afterMove();
   }, 30);
@@ -631,11 +638,17 @@ function countPositionOccurrences(position) {
 }
 
 // תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
-function claimableDrawReason() {
+function availableDrawClaimReason() {
   if (!game.started || game.finished || online.active) return null;
   if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
   if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
   return null;
+}
+
+// במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
+function claimableDrawReason() {
+  if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
+  return availableDrawClaimReason();
 }
 
 /** True when only kings remain, plus at most one knight or bishop. */
