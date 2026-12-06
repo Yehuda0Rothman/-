@@ -292,7 +292,9 @@ try {
           history.push(afterFen);
           plies += 1;
           const sfAfter = await judgeFen(afterFen);
-          const cpl = sfBefore.type === 'cp' && sfAfter.type === 'cp'
+          const afterHasLegalMoves = position.generateLegalMoves().length > 0;
+          // Exclude mate and stalemate positions from CPL, even if Stockfish reports a CP score.
+          const cpl = afterHasLegalMoves && sfBefore.type === 'cp' && sfAfter.type === 'cp'
             ? Math.max(0, sfBefore.value + sfAfter.value) : null;
           const mateAgainstMover = sfAfter.type === 'mate' && sfAfter.value > 0;
           const moverAlreadyMated = sfBefore.type === 'mate' && sfBefore.value < 0;
@@ -388,7 +390,7 @@ const summary = {
   }])),
   pairResults: pairSummary,
   games,
-  note: '24 head-to-head games: 12 fixed generated openings, each played twice with colors reversed. All engines use depth-limited search. CPL is calculated only when Stockfish scores both before and after as centipawns; mate scores are tracked separately. A 600-ply emergency cap prevents pathological games; normal 50-move and threefold rules are applied. Ponder excluded.'
+  note: '24 head-to-head games: 12 fixed generated openings, each played twice with colors reversed. All engines use depth-limited search. CPL is calculated only for non-terminal positions when Stockfish scores both before and after as centipawns; mate and stalemate positions are excluded, with forced mates tracked separately. A 600-ply emergency cap prevents pathological games; normal 50-move and threefold rules are applied. Ponder excluded.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
