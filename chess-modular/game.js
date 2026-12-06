@@ -269,7 +269,6 @@ function render() {
     ui.modeLabel.textContent = online.color === "w"
       ? "אתה בלבן · היריב בשחור"
       : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-    ui.claimDraw.hidden = true;
     if (game.finished || game.thinking) return;
     if (!online.ready) setStatus("ממתין לחיבור השחקן השני…");
     else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
