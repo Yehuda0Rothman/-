@@ -98,6 +98,7 @@ class UCI {
   close() { try { this.send("quit"); } finally { this.proc.kill(); } }
 }
 
+async function runComparison() {
 const sf = new UCI(stockfishPath);
 await sf.init();
 const stockfishCache = new Map();
@@ -171,3 +172,5 @@ console.log(JSON.stringify({
  averageCplOnOldLargeSwings:summary.averageCplOnOldLargeSwings,
  averageCplOnPreMateContext:summary.averageCplOnPreMateContext
 },null,2));
+}
+runComparison().catch(error => { console.error(error); process.exitCode = 1; });
