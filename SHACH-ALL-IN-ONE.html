@@ -1021,6 +1021,14 @@ input:focus-visible {
 
     <!-- הלוח במרכז. -->
 <section class="play-area" aria-label="לוח המשחק">
+      <div class="analysis-column" id="analysisColumn" hidden aria-label="הערכת העמדה">
+        <div class="analysis-score" id="analysisScore">—</div>
+        <div class="analysis-bar" id="analysisBar" role="img" aria-label="הערכת העמדה טרם חושבה">
+          <div class="analysis-black" id="analysisBlack"></div>
+          <div class="analysis-white" id="analysisWhite"></div>
+        </div>
+        <div class="analysis-ends"><span>♚</span><span>♔</span></div>
+      </div>
       <div class="board-frame">
         <div id="board" role="grid" aria-label="לוח שחמט"></div>
       </div>
