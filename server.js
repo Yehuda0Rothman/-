@@ -18,14 +18,12 @@ const publicFiles = new Map([
   ["/game.js", "game.js"],
   ["/online.js", "online.js"],
   ["/knight.svg", "knight.svg"],
-  ["/SHACH-ALL-IN-ONE.txt", "../SHACH-ALL-IN-ONE.txt"]
 ]);
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8"
+  ".svg": "image/svg+xml"
 };
 
 const server = http.createServer((request, response) => {
@@ -63,9 +61,6 @@ const server = http.createServer((request, response) => {
       "cache-control": "no-cache",
       "x-content-type-options": "nosniff"
     };
-    if (pathname === "/SHACH-ALL-IN-ONE.txt") {
-      headers["content-disposition"] = 'attachment; filename="SHACH-ALL-IN-ONE.txt"';
-    }
     response.writeHead(200, headers);
     response.end(request.method === "HEAD" ? undefined : content);
   });
