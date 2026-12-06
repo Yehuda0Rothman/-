@@ -25,6 +25,8 @@ jobs:
           node --check chess-modular/chess-rules.js
           node --check chess-modular/ai.js
           node --check chess-modular/game.js
+          node --check chess-modular/online.js
+          node --check online-server/server.js
       - name: Run focused regression tests
         working-directory: chess-modular
         run: node audit-checks.cjs
