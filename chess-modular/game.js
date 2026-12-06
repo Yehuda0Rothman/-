@@ -638,7 +638,8 @@ function countPositionOccurrences(position) {
 
 // תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
 function availableDrawClaimReason() {
-  if (!game.started || game.finished || online.active) return null;
+  if (!game.started || game.finished) return null;
+  if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
   if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
   if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
   return null;
@@ -829,6 +830,10 @@ ui.resign.addEventListener("click", resign);
 ui.claimDraw.addEventListener("click", () => {
   const reason = claimableDrawReason();
   if (!reason) return;
+  if (online.active) {
+    claimOnlineDraw();
+    return;
+  }
   endGame("תיקו נדרש לפי " + reason + ".");
   render();
 });
