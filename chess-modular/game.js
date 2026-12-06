@@ -255,9 +255,11 @@ function render() {
   ui.gameMode.disabled = online.active;
   ui.onlineCard.hidden = game.mode !== "online";
   ui.searchStats.hidden = game.mode !== "computer" || online.active;
-  ui.analysisColumn.hidden = game.started
-    ? game.mode !== "computer" || online.active
-    : ui.gameMode.value !== "computer";
+  if (ui.analysisColumn) {
+    ui.analysisColumn.hidden = game.started
+      ? game.mode !== "computer" || online.active
+      : ui.gameMode.value !== "computer";
+  }
   ui.searchSettings.hidden = true;
   updateClockDisplay();
 
@@ -268,7 +270,7 @@ function render() {
       : setupMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = setupMode !== "computer";
-    ui.analysisColumn.hidden = true;
+    if (ui.analysisColumn) ui.analysisColumn.hidden = true;
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
@@ -321,6 +323,8 @@ function setTurnStatus(message) {
 // הסבר: מאפסת את הסטטיסטיקות של המחשב (עומק, מספר עמדות, זמן) לקו "—".
 // שימו לב לטריק: השמה משורשרת a = b = c = "—" מציבה את אותו ערך בשלושתם.
 function clearAnalysisBar() {
+  // סרגל ההערכה הוא רכיב תצוגה בלבד; היעדרו לא יעצור מהלך או שעון.
+  if (!ui.analysisScore || !ui.analysisBlack || !ui.analysisWhite || !ui.analysisBar) return;
   ui.analysisScore.textContent = "—";
   ui.analysisBlack.style.height = "50%";
   ui.analysisWhite.style.height = "50%";
@@ -336,7 +340,8 @@ function scoreFromWhiteView(movingColor, score) {
 }
 
 function updateAnalysisBar(whiteScore) {
-  if (!game.started || game.mode !== "computer" || online.active) return;
+  if (!game.started || game.mode !== "computer" || online.active ||
+      !ui.analysisScore || !ui.analysisBlack || !ui.analysisWhite || !ui.analysisBar) return;
 
   // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
   const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
