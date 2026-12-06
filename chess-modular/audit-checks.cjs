@@ -27,6 +27,16 @@ assert.deepEqual(counts, [20, 400, 8902, 197281]);
 
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
+
+// The online render branch must leave a valid draw-claim button visible.
+const renderStart = gameSource.indexOf("function render()");
+const onlineStart = gameSource.indexOf("  if (online.active) {", renderStart);
+const localStart = gameSource.indexOf('  if (game.mode === "local")', onlineStart);
+assert.ok(onlineStart >= 0 && localStart > onlineStart, "Could not find online render branch");
+assert.ok(
+  !gameSource.slice(onlineStart, localStart).includes("ui.claimDraw.hidden = true;"),
+  "Online mode must not unconditionally hide a valid draw-claim button"
+);
 function extractBetween(startMarker, endMarker) {
   const startAt = gameSource.indexOf(startMarker);
   const endAt = gameSource.indexOf(endMarker, startAt);
@@ -73,6 +83,18 @@ assert.ok(Number.isFinite(qScore));
 
 // Check the exact draw helpers used by the online server.
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
+
+// Guards already guaranteed by handleMove() must not be repeated later.
+const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");
+const messageHandlerStart = serverSource.indexOf("function handleMessage(ws, raw)", moveHandlerStart);
+assert.ok(moveHandlerStart >= 0 && messageHandlerStart > moveHandlerStart, "Could not find move handler");
+const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
+assert.equal((moveHandler.match(/connectedPlayers\\(room\\) !== 2/g) || []).length, 1);
+assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
+
+// The nonexistent all-in-one text download must not be exposed by the host.
+const hostSource = fs.readFileSync("../server.js", "utf8");
+assert.ok(!hostSource.includes('"/SHACH-ALL-IN-ONE.txt"'), "Do not expose a missing download file");
 const serverStart = serverSource.indexOf("function positionKey(fen)");
 const serverEnd = serverSource.indexOf("function handleDrawClaim(ws, room)", serverStart);
 assert.ok(serverStart >= 0 && serverEnd > serverStart, "Could not extract online draw helpers");
