@@ -26,7 +26,7 @@ jobs:
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Run 24-game head-to-head
         env:
-          DEPTH: '5'
+          DEPTH: '15'
           JUDGE_NODES: '25000'
           OPENING_PLIES: '8'
         run: |
