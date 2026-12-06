@@ -17,7 +17,7 @@ const OPENINGS_PER_PAIR = 12;
 const GAMES_PER_PAIR = OPENINGS_PER_PAIR * 2;
 const GAME_COUNT = 24;
 if (GAME_COUNT !== 24) throw new Error('Tournament configuration must contain exactly 24 games');
-if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 12) throw new Error('DEPTH must be 1–12');
+if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 15) throw new Error('DEPTH must be 1–15');
 if (!Number.isInteger(JUDGE_NODES) || JUDGE_NODES < 1000) throw new Error('JUDGE_NODES must be >= 1000');
 if (!Number.isInteger(OPENING_PLIES) || OPENING_PLIES < 2 || OPENING_PLIES > 20 || OPENING_PLIES % 2) {
   throw new Error('OPENING_PLIES must be an even number from 2 to 20');
