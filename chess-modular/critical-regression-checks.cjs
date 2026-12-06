@@ -20,7 +20,7 @@ const cases = [
   { id: "g13-p053", kind: "avoid-forced-mate", expected: "a5c5", fen: "3r1rk1/8/4q3/R1b4p/P6P/8/6K1/3QB2R w - - 5 31" },
   { id: "g15-p054", kind: "avoid-forced-mate", expected: "g7g6", fen: "1r3k2/ppp3p1/5p2/1PNQ4/8/q1P5/4R1K1/8 b - - 3 31" },
   { id: "g18-p063", kind: "avoid-forced-mate", expected: "f2e1", fen: "r7/5k2/4p1p1/QpB2p1p/2qP1PnP/6P1/5K2/R1R5 w - - 1 36" },
-  { id: "g02-p111", kind: "convert-forced-win", expected: "f5f6", fen: "8/8/7k/3BNKp/7p/7P/8/8 w - - 11 60" },
+  { id: "g02-p111", kind: "convert-forced-win", expected: "f5f6", fen: "8/8/7k/3BNKp1/7p/7P/8/8 w - - 11 60" },
   { id: "g03-p057", kind: "convert-forced-win", expected: "f1f6", fen: "1r2q2r/1k6/8/2Q1p3/8/PN6/1BP4P/R3KR2 w Q - 5 33" },
   { id: "g12-p069", kind: "convert-forced-win", expected: "f7e6", fen: "2k5/1p3B2/8/p2pQ3/2p3p1/8/6K1/8 w - - 0 39" },
   { id: "g13-p050", kind: "convert-forced-win", expected: "e6e4", fen: "2r2rk1/4b3/4q3/R6p/P6P/8/3B2K1/3Q3R b - - 2 29" },
