@@ -96,15 +96,117 @@ function pieceScore(piece, row, col) {
 // כך מקבלים ציון "מנקודת המבט של הלבן" (חיובי = טוב ללבן).
 // בסוף, לפי מוסכמת הנגהמקס: אם תור השחור — הופכים את הסימן, כדי
 // שהציון יהיה תמיד מנקודת המבט של מי שתורו.
+// בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
+// המטרה: ללמד את המנוע את התוכנית הבסיסית של סיום צריח מול מלך:
+// לקרב את המלך שלנו, ולדחוק את המלך היריב אל שפת הלוח.
+// בודק אם רגלי הוא רגלי חופשי: אין רגלי יריב לפניו או לצדו.
+function isPassedPawn(position, color, row, col) {
+  const direction = color === "w" ? -1 : 1;
+  for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
+    for (let scanCol = Math.max(0, col - 1); scanCol <= Math.min(7, col + 1); scanCol++) {
+      const piece = position.board[scanRow][scanCol];
+      if (piece && typeOf(piece) === "P" && colorOf(piece) !== color) return false;
+    }
+  }
+  return true;
+}
+
+// מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
+function passedPawnBonus(position, color, row, col) {
+  if (!isPassedPawn(position, color, row, col)) return 0;
+
+  const ownKing = position.kingSquares[color];
+  const enemyKing = position.kingSquares[color === "w" ? "b" : "w"];
+  const promotionRow = color === "w" ? 0 : 7;
+  const movesToPromotion = color === "w" ? row : 7 - row;
+  const kingDistanceToPawn = Math.max(
+    Math.abs(ownKing.row - row),
+    Math.abs(ownKing.col - col)
+  );
+  const enemyDistanceToPromotion = Math.max(
+    Math.abs(enemyKing.row - promotionRow),
+    Math.abs(enemyKing.col - col)
+  );
+
+  const rowsAdvanced = color === "w" ? 6 - row : row - 1;
+  const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
+  const kingSupportBonus = (7 - Math.min(7, kingDistanceToPawn)) * 5;
+  const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
+
+  // כלי שחוסם את הדרך באותו הטור מקטין את הסיכוי שהרגלי יגיע להכתרה.
+  let pathIsClear = true;
+  for (let scanRow = row + (color === "w" ? -1 : 1);
+       scanRow !== promotionRow + (color === "w" ? -1 : 1);
+       scanRow += color === "w" ? -1 : 1) {
+    if (position.board[scanRow][col]) {
+      pathIsClear = false;
+      break;
+    }
+  }
+
+  const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
+  return pathIsClear ? bonus : Math.floor(bonus / 2);
+}
+
+// בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
+// המטרה: לקרב את המלך התוקף ולדחוק את המלך המתגונן אל שפת הלוח.
+function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
+  const winnerColor = whiteMaterial >= 500 && blackMaterial === 0 ? "w"
+    : blackMaterial >= 500 && whiteMaterial === 0 ? "b"
+    : null;
+  if (!winnerColor) return 0;
+
+  const winningKing = position.kingSquares[winnerColor];
+  const defendingKing = position.kingSquares[winnerColor === "w" ? "b" : "w"];
+  const kingDistance = Math.max(
+    Math.abs(winningKing.row - defendingKing.row),
+    Math.abs(winningKing.col - defendingKing.col)
+  );
+  const edgeDistance = Math.min(
+    defendingKing.row,
+    7 - defendingKing.row,
+    defendingKing.col,
+    7 - defendingKing.col
+  );
+
+  const approachBonus = (7 - kingDistance) * 12;
+  const edgeBonus = (3 - Math.min(3, edgeDistance)) * 18;
+  const bonus = approachBonus + edgeBonus;
+  return winnerColor === "w" ? bonus : -bonus;
+}
+
+/** Score of the position from the side to move's point of view. */
+// הסבר: עוברים על כל הכלים, מחשבים חומר ומיקום, ומוסיפים שני שיפורים:
+//   1. רגלי חופשי מקבל בונוס על התקדמות, תמיכת המלך ומרחק ההכתרה.
+//   2. בסיום מול מלך בודד, המלך התוקף מתקרב והמלך היריב נדחק לקצה.
 function evaluate(position) {
   let whiteScore = 0;
+  let whiteMaterial = 0;
+  let blackMaterial = 0;
+
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const piece = position.board[row][col];
       if (!piece) continue;
+
+      const color = colorOf(piece);
+      const type = typeOf(piece);
       whiteScore += pieceScore(piece, row, col);
+
+      if (type !== "K") {
+        const value = PIECE_VALUES[type];
+        if (color === "w") whiteMaterial += value;
+        else blackMaterial += value;
+      }
+
+      if (type === "P") {
+        const bonus = passedPawnBonus(position, color, row, col);
+        whiteScore += color === "w" ? bonus : -bonus;
+      }
     }
   }
+
+  whiteScore += loneKingEndgameBonus(position, whiteMaterial, blackMaterial);
   return position.turn === "w" ? whiteScore : -whiteScore;
 }
 
