@@ -37,7 +37,9 @@ assert.ok(
   !gameSource.slice(onlineStart, localStart).includes("ui.claimDraw.hidden = true;"),
   "Online mode must not unconditionally hide a valid draw-claim button"
 );
-// Repetition-key and material helpers are shared from chess-rules.js.\n\nconst epResults = run(`
+// Repetition-key and material helpers are shared from chess-rules.js.
+
+const epResults = run(`
 (() => {
   const legal = parseFEN("k7/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
   const noCapturer = parseFEN("k7/8/8/3p4/8/8/8/4K3 w - d6 0 1");
@@ -91,7 +93,7 @@ assert.equal(mateScore, -100000);
 const searchRepetitionResults = run(`
 (() => {
   const current = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-  const history = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 9"];
+  const history = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 9","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"];
   const threefold = createSearchState(current, history);
   const key = repetitionKey(current);
   const before = searchRepetitionCount(threefold, key);
