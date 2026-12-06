@@ -107,7 +107,13 @@ function playGame(opening, openingIndex, withClaimsColor) {
   let position = initial.position;
   const history = initial.history.slice();
   const historyKeys = initial.historyKeys.slice();
-  const moves = [];
+  const moves = opening.moves.map((uci, index) => ({
+    ply: index + 1,
+    side: index % 2 === 0 ? "w" : "b",
+    engine: "opening",
+    uci,
+    opening: true
+  }));
 
   const stats = {
     withClaims: { moves: 0, nodes: 0, searchMs: 0 },
@@ -126,7 +132,10 @@ function playGame(opening, openingIndex, withClaimsColor) {
 
     if (legalMoves.length === 0) {
       const inCheck = withClaims.isInCheck(position);
-      const winner = inCheck ? (position.turn === "w" ? "withoutClaims" : "withClaims") : "draw";
+      const winnerColor = position.turn === "w" ? "b" : "w";
+      const winner = inCheck
+        ? (winnerColor === withClaimsColor ? "withClaims" : "withoutClaims")
+        : "draw";
       const end = inCheck ? "checkmate" : "stalemate";
       return finishGame(end, winner);
     }
