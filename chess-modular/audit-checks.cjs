@@ -41,6 +41,7 @@ assert.equal(run('scoreFromWhiteView("b", -75)'), 75);
 assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
 assert.ok(gameSource.includes('game.mode !== "computer" || online.active'));
 assert.ok(gameSource.includes('ui.analysisColumn.hidden = game.started'));
+assert.ok(gameSource.includes('ui.analysisColumn.hidden = true;'));
 
 const styleSource = fs.readFileSync("style.css", "utf8");
 assert.ok(styleSource.includes("calc(100dvh - 16px)"));
