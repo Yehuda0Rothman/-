@@ -1,0 +1,52 @@
+name: V31 Quiescence Quiet-Check Benchmark
+
+on:
+  push:
+    branches:
+      - analysis/v31-critical-stockfish-20261206
+    paths:
+      - 'chess-v31/engine-benchmarks/candidate-02-quiescence-checks.js'
+      - 'chess-v31/engine-benchmarks/bench-critical.mjs'
+      - '.github/workflows/v31-quiescence-benchmark.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout V31 test branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} \\;
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Syntax check
+        run: |
+          node --check chess-v31/engine-benchmarks/candidate-02-quiescence-checks.js
+          node --check chess-v31/engine-benchmarks/bench-critical.mjs
+      - name: Benchmark all 73 critical positions
+        run: |
+          node chess-v31/engine-benchmarks/bench-critical.mjs \\
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \\
+            chess-v31/engine-benchmarks/candidate-02-quiescence-checks.js \\
+            "$STOCKFISH_BIN" v31-quiescence-results.csv \\
+            "250,500,1000" "1" "300000"
+      - name: Upload V31-only results
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-quiescence-quiet-check-results
+          path: v31-quiescence-results.csv
+          if-no-files-found: error
+          retention-days: 30
