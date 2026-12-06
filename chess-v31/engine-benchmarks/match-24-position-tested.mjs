@@ -35,16 +35,16 @@ function patchCandidate(source, name) {
   if (name === "root-ordering") {
     source = replaceOnce(source,
       "this.pathCounts = new Map();",
-      "this.pathCounts = new Map();\\n    this.rootScoreHistory = new Map();\\n    this.currentRootScores = new Map();",
+      "this.pathCounts = new Map();\n    this.rootScoreHistory = new Map();\n    this.currentRootScores = new Map();",
       "root iteration score memory");
     const rootStart = source.indexOf("  searchRoot(position, rootMoves, depth) {");
     const searchStart = source.indexOf("  search(position", rootStart);
     if (rootStart < 0 || searchStart < 0) throw new Error("Could not isolate searchRoot");
     let root = source.slice(rootStart, searchStart);
     root = replaceOnce(root, "const key = position.hash;",
-      "const key = position.hash;\\n    this.currentRootScores = new Map();", "root score map");
+      "const key = position.hash;\n    this.currentRootScores = new Map();", "root score map");
     root = replaceOnce(root, "if (score > bestScore) {",
-      "this.currentRootScores.set(move, score);\\n      if (score > bestScore) {", "record root scores");
+      "this.currentRootScores.set(move, score);\n      if (score > bestScore) {", "record root scores");
     source = source.slice(0, rootStart) + root + source.slice(searchStart);
     const orderLine = "this.orderMoves(position, rootMoves, this.ttMove[position.hash & this.ttMask], 0);";
     const orderReplacement = [
@@ -59,11 +59,11 @@ function patchCandidate(source, name) {
       "            return scoreB - scoreA;",
       "          });",
       "        }"
-    ].join("\\n");
+    ].join("\n");
     source = replaceOnce(source, orderLine, orderReplacement, "root iteration reordering");
     const resultLine = "const result = this.searchRoot(position, rootMoves, depth);";
     source = replaceOnce(source, resultLine,
-      resultLine + "\\n        this.rootScoreHistory = new Map(this.currentRootScores);",
+      resultLine + "\n        this.rootScoreHistory = new Map(this.currentRootScores);",
       "save completed root iteration scores");
     return source;
   }
@@ -73,26 +73,26 @@ function patchCandidate(source, name) {
       "const lmpThreshold = depth * depth + " + amount + ";", "LMP threshold");
   }
   if (name === "no-lmp") {
-    const oldLmp = "const considerLMP = !inCheck && !pvNode && quiet && movingType !== X88.KING && move !== ttMove\\n        && bestScore <= originalAlpha && bestScore > -MATE + MAX_PLY\\n        && depth <= 3 && index >= lmpThreshold;";
+    const oldLmp = "const considerLMP = !inCheck && !pvNode && quiet && movingType !== X88.KING && move !== ttMove\n        && bestScore <= originalAlpha && bestScore > -MATE + MAX_PLY\n        && depth <= 3 && index >= lmpThreshold;";
     return replaceOnce(source, oldLmp, "const considerLMP = false;", "disable LMP");
   }
   if (name === "lmr-delay-index-6") {
-    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 4\\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
-    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 6\\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
+    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 4\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
+    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 6\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
     return replaceOnce(source, oldReduction, nextReduction, "LMR start index");
   }
   if (name === "lmr-cap-one-ply") {
-    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 4\\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
-    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 4\\n          ? 1 : 0;";
+    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 4\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
+    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 4\n          ? 1 : 0;";
     return replaceOnce(source, oldReduction, nextReduction, "LMR cap one ply");
   }
   if (name === "lmr-delay6-cap-one") {
-    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 4\\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
-    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 6\\n          ? 1 : 0;";
+    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 4\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
+    const nextReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 6\n          ? 1 : 0;";
     return replaceOnce(source, oldReduction, nextReduction, "LMR combined conservative variant");
   }
   if (name === "no-lmr") {
-    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\\n          && !givesCheck && depth >= 3 && index >= 4\\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
+    const oldReduction = "const reduction = !inCheck && quiet && movingType !== X88.KING\n          && !givesCheck && depth >= 3 && index >= 4\n          ? (depth >= 5 && index >= 10 ? 2 : 1) : 0;";
     return replaceOnce(source, oldReduction, "const reduction = 0;", "disable LMR");
   }
   if (name === "no-null") {
@@ -118,7 +118,7 @@ function patchCandidate(source, name) {
       "      }",
       "    }",
       evalEnd
-    ].join("\\n");
+    ].join("\n");
     return replaceOnce(source, evalEnd, patch, "king-safety evaluation");
   }
 
