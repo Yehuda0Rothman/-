@@ -37,18 +37,7 @@ assert.ok(
   !gameSource.slice(onlineStart, localStart).includes("ui.claimDraw.hidden = true;"),
   "Online mode must not unconditionally hide a valid draw-claim button"
 );
-function extractBetween(startMarker, endMarker) {
-  const startAt = gameSource.indexOf(startMarker);
-  const endAt = gameSource.indexOf(endMarker, startAt);
-  assert.ok(startAt >= 0 && endAt > startAt, "Could not extract " + startMarker);
-  return gameSource.slice(startAt, endAt);
-}
-run(
-  extractBetween("function repetitionKey(position)", "// משבצת הכאה דרך הילוכו") +
-  extractBetween("function hasLegalEnPassant(position)", "\nfunction countPositionOccurrences")
-);
-
-const epResults = run(`
+// Repetition-key and material helpers are shared from chess-rules.js.\n\nconst epResults = run(`
 (() => {
   const legal = parseFEN("k7/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
   const noCapturer = parseFEN("k7/8/8/3p4/8/8/8/4K3 w - d6 0 1");
@@ -67,15 +56,88 @@ assert.equal(epResults.noCapturer, "-");
 assert.equal(epResults.pinned, "-");
 assert.equal(epResults.sameAsNoEp, true);
 
-// A 50-move claim is an available zero score, not an automatic draw.
-const claimScore = run('alphaBeta(parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 1"), 1, -Infinity, Infinity, 0, {nodes:0})');
-assert.ok(claimScore >= 0);
+// The 50-move rule remains a claim option, not an automatic draw.
+const fiftyMoveSearchScore = run(`
+(() => {
+  const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 1");
+  const search = createSearchState(position, []);
+  search.maxPly = 1;
+  return alphaBeta(position, -Infinity, Infinity, 0, search);
+})()
+`);
+assert.ok(fiftyMoveSearchScore >= 0);
 
 // At 75 moves the draw is automatic, but checkmate still takes precedence.
-const automaticScore = run('alphaBeta(parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 1"), 1, -Infinity, Infinity, 0, {nodes:0})');
+const automaticScore = run(`
+(() => {
+  const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 1");
+  const search = createSearchState(position, []);
+  search.maxPly = 1;
+  return alphaBeta(position, -Infinity, Infinity, 0, search);
+})()
+`);
 assert.equal(automaticScore, 0);
-const mateScore = run('alphaBeta(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 150 1"), 1, -Infinity, Infinity, 0, {nodes:0})');
+const mateScore = run(`
+(() => {
+  const position = parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 150 1");
+  const search = createSearchState(position, []);
+  search.maxPly = 1;
+  return alphaBeta(position, -Infinity, Infinity, 0, search);
+})()
+`);
 assert.equal(mateScore, -100000);
+
+// Threefold repetition is a draw claim option in search; fivefold is automatic.
+const searchRepetitionResults = run(`
+(() => {
+  const current = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+  const history = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 9"];
+  const threefold = createSearchState(current, history);
+  const key = repetitionKey(current);
+  const before = searchRepetitionCount(threefold, key);
+  const claimable = canClaimSearchDraw(current, threefold, key);
+  const score = alphaBeta(current, -Infinity, Infinity, 0, Object.assign(threefold, {maxPly:1}), key);
+
+  const fivefoldHistory = [...history, history[0], history[2]];
+  const fivefold = createSearchState(current, fivefoldHistory);
+  return {
+    before,
+    claimable,
+    score,
+    fivefoldCount: searchRepetitionCount(fivefold, key),
+    fivefoldAutomatic: isSearchDraw(current, fivefold, key)
+  };
+})()
+`);
+assert.equal(searchRepetitionResults.before, 3);
+assert.equal(searchRepetitionResults.claimable, true);
+assert.ok(searchRepetitionResults.score >= 0);
+assert.equal(searchRepetitionResults.fivefoldCount, 5);
+assert.equal(searchRepetitionResults.fivefoldAutomatic, true);
+
+// A branch-local repetition count is restored after the branch returns.
+const repetitionRestore = run(`
+(() => {
+  const position = parseFEN(START_FEN);
+  const search = createSearchState(position, [toFEN(position)]);
+  const key = repetitionKey(position);
+  const during = withSearchPosition(position, search, childKey => search.positionCounts.get(childKey));
+  return {during, after: search.positionCounts.get(key)};
+})()
+`);
+assert.equal(repetitionRestore.during, 2);
+assert.equal(repetitionRestore.after, 1);
+
+// The engine still returns a legal move using iterative maxPly.
+const shallowSearch = run(`
+(() => {
+  const result = findBestMove(parseFEN(START_FEN), 1, [toFEN(parseFEN(START_FEN))]);
+  return {hasMove: Boolean(result.move), depth: result.depth, nodes: result.nodes};
+})()
+`);
+assert.equal(shallowSearch.hasMove, true);
+assert.equal(shallowSearch.depth, 1);
+assert.ok(shallowSearch.nodes > 0);
 
 // Quiescence check evasion terminates at its safety limit.
 const qScore = run('quiescence(parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1"), -1000000, 1000000, 0, {nodes:0}, 32)');
@@ -153,4 +215,4 @@ assert.ok(!/<script\s+src=/i.test(standaloneHtml), "Standalone LAN page must not
 assert.ok(!/<link\s+rel="stylesheet"/i.test(standaloneHtml), "Standalone LAN page must not load external CSS");
 assert.ok(standaloneHtml.includes('id="claimDraw"'), "Standalone LAN page must include the draw-claim control");
 
-console.log("SHACH audit checks passed: perft, legal en-passant repetition, 50/75-move rules, threefold/fivefold, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
+console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
