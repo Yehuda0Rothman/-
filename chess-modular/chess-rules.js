@@ -224,6 +224,54 @@ function toFEN(position) {
     position.halfmoveClock, position.fullmoveNumber].join(" ");
 }
 
+// שתי עמדות נחשבות זהות לחזרה אם הלוח, התור וזכויות ההצרחה זהים.
+// En Passant נחשב רק אם קיימת ממנו הכאה חוקית בפועל.
+function repetitionKey(position) {
+  const fields = toFEN(position).split(" ");
+  if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
+  return fields.slice(0, 4).join(" ");
+}
+
+// בודקים רק את שני הרגלים הסמוכים למשבצת En Passant.
+function hasLegalEnPassant(position) {
+  const ep = position.enPassant;
+  if (!ep) return false;
+
+  const direction = position.turn === "w" ? -1 : 1;
+  const fromRow = ep.row - direction;
+  const pawn = position.turn === "w" ? "P" : "p";
+  const capturedPawn = position.turn === "w" ? "p" : "P";
+
+  if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
+
+  for (const fromCol of [ep.col - 1, ep.col + 1]) {
+    if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
+    if (position.board[fromRow][fromCol] !== pawn) continue;
+
+    const move = {
+      fromRow, fromCol,
+      toRow: ep.row, toCol: ep.col,
+      promotion: null
+    };
+    if (!isInCheck(makeMove(position, move), position.turn)) return true;
+  }
+  return false;
+}
+
+// תיקו בגלל חומר לא מספיק — לפי אותה בדיקה שבה משתמש ממשק המשחק.
+function insufficientMaterial(board) {
+  let minorPieces = 0;
+  for (const row of board) {
+    for (const piece of row) {
+      if (!piece) continue;
+      const type = typeOf(piece);
+      if (type === "P" || type === "R" || type === "Q") return false;
+      if (type === "N" || type === "B") minorPieces++;
+    }
+  }
+  return minorPieces <= 1;
+}
+
 // ---------------------------------------------------------------------
 // Attacks and check
 // התקפות ושח — איך יודעים אם משבצת מאוימת, ואם המלך בסכנה.
