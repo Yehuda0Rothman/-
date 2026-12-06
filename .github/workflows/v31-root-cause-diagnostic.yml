@@ -1,0 +1,29 @@
+name: V31 Root-Cause Diagnostic
+on:
+  push:
+    branches:
+      - diagnostic/v31-rootcause-20261206
+    paths:
+      - "chess-v31/engine-benchmarks/diagnose-root-cause.mjs"
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout isolated V31 diagnostic branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run fixed-depth ablations on critical positions
+        run: node chess-v31/engine-benchmarks/diagnose-root-cause.mjs
+      - name: Upload root-cause report
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-root-cause-diagnostic
+          path: v31-root-cause-results/
+          if-no-files-found: error
+          retention-days: 30
