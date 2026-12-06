@@ -129,7 +129,7 @@ assert.equal(matePrecedence, "מט! הלבן ניצח.");
 
 // The standalone LAN page must be an exact bundle of the modular sources.
 const standaloneHtml = fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8");
-const embeddedStyle = standaloneHtml.match(/<style>\\s*([\\s\\S]*?)\\s*<\\/style>/);
+const embeddedStyle = standaloneHtml.match(/<style>\s*([\s\S]*?)\s*<\/style>/);
 assert.ok(embeddedStyle, "Standalone LAN page must contain its stylesheet");
 assert.equal(
   embeddedStyle[1].trim(),
@@ -137,7 +137,7 @@ assert.equal(
   "Standalone LAN stylesheet must match style.css"
 );
 const embeddedScripts = Array.from(
-  standaloneHtml.matchAll(/<script>\\s*([\\s\\S]*?)\\s*<\\/script>/g),
+  standaloneHtml.matchAll(/<script>\s*([\s\S]*?)\s*<\/script>/g),
   match => match[1].trim()
 );
 const standaloneScriptFiles = ["chess-rules.js", "ai.js", "game.js", "online.js"];
@@ -149,8 +149,8 @@ for (let i = 0; i < standaloneScriptFiles.length; i++) {
     "Standalone LAN script must match " + standaloneScriptFiles[i]
   );
 }
-assert.ok(!/<script\\s+src=/i.test(standaloneHtml), "Standalone LAN page must not load external JavaScript");
-assert.ok(!/<link\\s+rel="stylesheet"/i.test(standaloneHtml), "Standalone LAN page must not load external CSS");
+assert.ok(!/<script\s+src=/i.test(standaloneHtml), "Standalone LAN page must not load external JavaScript");
+assert.ok(!/<link\s+rel="stylesheet"/i.test(standaloneHtml), "Standalone LAN page must not load external CSS");
 assert.ok(standaloneHtml.includes('id="claimDraw"'), "Standalone LAN page must include the draw-claim control");
 
 console.log("SHACH audit checks passed: perft, legal en-passant repetition, 50/75-move rules, threefold/fivefold, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
