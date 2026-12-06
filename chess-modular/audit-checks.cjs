@@ -205,6 +205,21 @@ const kingRookEndgame = run(`
 assert.ok(kingRookEndgame.near > kingRookEndgame.far, "The engine must reward bringing its king closer in a rook ending");
 assert.ok(kingRookEndgame.blackNear > 0, "The endgame bonus must work for Black as well as White");
 
+const passedPawnEvaluation = run(`
+(() => {
+  const far = parseFEN("7k/P7/8/8/8/8/8/4K3 w - - 0 1");
+  const near = parseFEN("7k/P7/1K6/8/8/8/8/8 w - - 0 1");
+  const blocked = parseFEN("7k/p7/P7/8/8/8/8/4K3 w - - 0 1");
+  return {
+    far: evaluate(far),
+    near: evaluate(near),
+    blockedBonus: passedPawnBonus(blocked, "w", 2, 0)
+  };
+})()
+`);
+assert.ok(passedPawnEvaluation.near > passedPawnEvaluation.far, "A passed pawn should be valued more when its king supports it");
+assert.equal(passedPawnEvaluation.blockedBonus, 0, "An enemy pawn in front must prevent passed-pawn scoring");
+
 // An ended position returns no move and exposes no obsolete score field.
 const emptySearch = run(`
 (() => {
