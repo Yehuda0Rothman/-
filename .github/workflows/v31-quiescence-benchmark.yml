@@ -38,11 +38,7 @@ jobs:
           node --check chess-v31/engine-benchmarks/bench-critical.mjs
       - name: Benchmark all 73 critical positions
         run: |
-          node chess-v31/engine-benchmarks/bench-critical.mjs \\
-            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \\
-            chess-v31/engine-benchmarks/candidate-02-quiescence-checks.js \\
-            "$STOCKFISH_BIN" v31-quiescence-results.csv \\
-            "250,500,1000" "1" "300000"
+          node chess-v31/engine-benchmarks/bench-critical.mjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html chess-v31/engine-benchmarks/candidate-02-quiescence-checks.js "$STOCKFISH_BIN" v31-quiescence-results.csv "250,500,1000" "1" "300000"
       - name: Upload V31-only results
         uses: actions/upload-artifact@v4
         with:
