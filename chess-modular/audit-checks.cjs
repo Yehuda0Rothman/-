@@ -44,6 +44,7 @@ assert.ok(gameSource.includes('ui.analysisColumn.hidden = game.started'));
 assert.ok(gameSource.includes('ui.analysisColumn.hidden = true;'));
 
 const styleSource = fs.readFileSync("style.css", "utf8");
+assert.ok(/\.analysis-column\s*\{[^}]*pointer-events:\s*none/.test(styleSource), "The evaluation bar must never intercept clicks on board squares");
 assert.ok(styleSource.includes("calc(100dvh - 16px)"));
 assert.ok(!styleSource.includes("--analysis-space"));
 assert.ok(styleSource.includes("width: var(--board-size);\n  height: var(--board-size);"));
