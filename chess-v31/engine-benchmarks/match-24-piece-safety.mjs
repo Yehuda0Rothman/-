@@ -13,11 +13,11 @@ if (!htmlPath || !stockfishPath || !outputDir) {
   process.exit(2);
 }
 const DEPTH = Number(process.env.DEPTH || 5);
-const JUDGE_NODES = Number(process.env.JUDGE_NODES || 25000);
+const JUDGE_DEPTH = Number(process.env.JUDGE_DEPTH || 15);
 const OPENING_PLIES = Number(process.env.OPENING_PLIES || 8);
 const GAME_COUNT = 24, PAIRS = 12, MAX_PLIES = 200;
 if (!Number.isInteger(DEPTH) || DEPTH < 1 || DEPTH > 12) throw new Error('DEPTH must be 1–12');
-if (!Number.isInteger(JUDGE_NODES) || JUDGE_NODES < 1000) throw new Error('JUDGE_NODES must be >= 1000');
+if (!Number.isInteger(JUDGE_DEPTH) || JUDGE_DEPTH < 1 || JUDGE_DEPTH > 40) throw new Error('JUDGE_DEPTH must be 1–40');
 if (!Number.isInteger(OPENING_PLIES) || OPENING_PLIES < 2 || OPENING_PLIES > 20 || OPENING_PLIES % 2) throw new Error('OPENING_PLIES must be an even number from 2 to 20');
 
 const html = fs.readFileSync(htmlPath, 'utf8');
@@ -123,11 +123,11 @@ class Stockfish {
     this.send('isready');
     await ready;
   }
-  async evaluate(fen, nodes) {
+  async evaluate(fen, depth) {
     this.lastInfo = null;
-    const done = this.wait(line => line.startsWith('bestmove '), 120000);
+    const done = this.wait(line => line.startsWith('bestmove '), 600000);
     this.send('position fen ' + fen);
-    this.send('go nodes ' + nodes);
+    this.send('go depth ' + depth);
     await done;
     if (!this.lastInfo) throw new Error('Stockfish returned no usable score for FEN: ' + fen);
     return this.lastInfo;
@@ -138,7 +138,7 @@ const sf = new Stockfish(stockfishPath);
 await sf.init();
 const judgeCache = new Map();
 async function judgeFen(fen) {
-  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen, JUDGE_NODES));
+  if (!judgeCache.has(fen)) judgeCache.set(fen, await sf.evaluate(fen, JUDGE_DEPTH));
   return judgeCache.get(fen);
 }
 function scoreToCp(score) {
@@ -274,7 +274,7 @@ const summary = {
   gameCount: GAME_COUNT,
   pairCount: PAIRS,
   depth: DEPTH,
-  judgeNodes: JUDGE_NODES,
+  judgeDepth: JUDGE_DEPTH,
   openingPlies: OPENING_PLIES,
   ponderIncluded: false,
   openingPositions: openings,
