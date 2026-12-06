@@ -28,6 +28,27 @@ assert.deepEqual(counts, [20, 400, 8902, 197281]);
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
+// The evaluation bar converts the computer's side-to-move score to White's view.
+const scoreHelper = gameSource.match(/function scoreFromWhiteView\(movingColor, score\) \{[\s\S]*?\n\}/);
+assert.ok(scoreHelper, "Missing score perspective helper");
+run(scoreHelper[0]);
+assert.equal(run('scoreFromWhiteView("w", 125)'), 125);
+assert.equal(run('scoreFromWhiteView("b", 125)'), -125);
+assert.equal(run('scoreFromWhiteView("w", -75)'), -75);
+assert.equal(run('scoreFromWhiteView("b", -75)'), 75);
+
+// Only the guarded computerMove() path performs a search; other modes never start one.
+assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
+assert.ok(gameSource.includes('game.mode !== "computer" || online.active'));
+assert.ok(gameSource.includes('ui.analysisColumn.hidden = game.started'));
+assert.ok(gameSource.includes('ui.analysisColumn.hidden = true;'));
+
+const styleSource = fs.readFileSync("style.css", "utf8");
+assert.ok(styleSource.includes("calc(100dvh - 16px)"));
+assert.ok(!styleSource.includes("--analysis-space"));
+assert.ok(styleSource.includes("width: var(--board-size);\n  height: var(--board-size);"));
+assert.ok(styleSource.includes("height: min(calc(100vw - 16px), calc(100dvh - 16px));"));
+
 // The online render branch must leave a valid draw-claim button visible.
 const renderStart = gameSource.indexOf("function render()");
 const onlineStart = gameSource.indexOf("  if (online.active) {", renderStart);

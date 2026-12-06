@@ -73,7 +73,12 @@ const ui = {
   gameMode: document.getElementById("gameMode"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
-  searchSettings: document.getElementById("searchSettings")
+  searchSettings: document.getElementById("searchSettings"),
+  analysisColumn: document.getElementById("analysisColumn"),
+  analysisScore: document.getElementById("analysisScore"),
+  analysisBar: document.getElementById("analysisBar"),
+  analysisBlack: document.getElementById("analysisBlack"),
+  analysisWhite: document.getElementById("analysisWhite")
 };
 
 // Everything about the current game.
@@ -250,6 +255,9 @@ function render() {
   ui.gameMode.disabled = online.active;
   ui.onlineCard.hidden = game.mode !== "online";
   ui.searchStats.hidden = game.mode !== "computer" || online.active;
+  ui.analysisColumn.hidden = game.started
+    ? game.mode !== "computer" || online.active
+    : ui.gameMode.value !== "computer";
   ui.searchSettings.hidden = true;
   updateClockDisplay();
 
@@ -260,6 +268,7 @@ function render() {
       : setupMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.searchStats.hidden = setupMode !== "computer";
+    ui.analysisColumn.hidden = true;
     ui.searchSettings.hidden = setupMode !== "computer";
     ui.status.hidden = true;
     ui.claimDraw.hidden = true;
@@ -311,8 +320,53 @@ function setTurnStatus(message) {
 
 // הסבר: מאפסת את הסטטיסטיקות של המחשב (עומק, מספר עמדות, זמן) לקו "—".
 // שימו לב לטריק: השמה משורשרת a = b = c = "—" מציבה את אותו ערך בשלושתם.
+function clearAnalysisBar() {
+  ui.analysisScore.textContent = "—";
+  ui.analysisBlack.style.height = "50%";
+  ui.analysisWhite.style.height = "50%";
+  ui.analysisBlack.style.width = "50%";
+  ui.analysisWhite.style.width = "50%";
+  ui.analysisBar.setAttribute("aria-label", "הערכת העמדה טרם חושבה");
+}
+
+// ציון החיפוש נמדד מנקודת המבט של הצד שביצע את המהלך.
+// הסרגל מציג תמיד את היתרון מנקודת המבט של הלבן.
+function scoreFromWhiteView(movingColor, score) {
+  return movingColor === "w" ? score : -score;
+}
+
+function updateAnalysisBar(whiteScore) {
+  if (!game.started || game.mode !== "computer" || online.active) return;
+
+  // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
+  const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
+  const whitePercent = 50 + boundedScore / 20;
+  const blackPercent = 100 - whitePercent;
+
+  // במחשב הסרגל אנכי; בטלפון הוא אופקי כדי לא להקטין את הלוח.
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    ui.analysisWhite.style.width = whitePercent + "%";
+    ui.analysisBlack.style.width = blackPercent + "%";
+    ui.analysisWhite.style.height = "100%";
+    ui.analysisBlack.style.height = "100%";
+  } else {
+    ui.analysisWhite.style.width = "100%";
+    ui.analysisBlack.style.width = "100%";
+    ui.analysisWhite.style.height = whitePercent + "%";
+    ui.analysisBlack.style.height = blackPercent + "%";
+  }
+
+  const scoreText = whiteScore >= MATE_SCORE - 1000 ? "+M"
+    : whiteScore <= -MATE_SCORE + 1000 ? "−M"
+    : (whiteScore > 0 ? "+" : whiteScore < 0 ? "−" : "") + (Math.abs(whiteScore) / 100).toFixed(2);
+  ui.analysisScore.textContent = scoreText;
+  ui.analysisBar.setAttribute("aria-label", "יתרון ללבן: " + scoreText);
+}
+
+// מאפסת את נתוני החיפוש ואת סרגל ההערכה.
 function clearStats() {
   ui.depth.textContent = ui.nodes.textContent = ui.elapsed.textContent = "—";
+  clearAnalysisBar();
 }
 
 function formatClock(ms) {
@@ -440,6 +494,8 @@ function playMove(move) {
 
     game.clock.remainingMs[index] += game.clock.incrementMs;
   }
+
+  if (game.mode === "computer" && movingColor === game.playerColor) clearAnalysisBar();
 
   game.moveList.push(moveToUci(move));
   game.position = makeMove(game.position, move);
@@ -578,16 +634,19 @@ function computerMove() {
 
     const drawReason = availableDrawClaimReason();
     if (drawReason && result.score <= 0) {
+      updateAnalysisBar(0);
       endGame("המחשב דרש תיקו לפי " + drawReason + ".");
       render();
       return;
     }
 
-    // אם המהלך שהמנוע החזיר אינו יכול להתבצע, לא ממשיכים כאילו בוצע.
+    // שומרים את צבע המחשב לפני המהלך, כי אחרי ביצועו תור האדם.
+    const computerColor = game.position.turn;
     if (result.move && !playMove(result.move)) {
       render();
       return;
     }
+    if (result.move) updateAnalysisBar(scoreFromWhiteView(computerColor, result.score));
     afterMove();
   }, 30);
 }
