@@ -142,6 +142,17 @@ assert.equal(shallowSearch.hasScore, false);
 assert.equal(shallowSearch.depth, 1);
 assert.ok(shallowSearch.nodes > 0);
 
+// An ended position returns no move and exposes no obsolete score field.
+const emptySearch = run(`
+(() => {
+  const result = findBestMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"), 1);
+  return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), depth: result.depth};
+})()
+`);
+assert.equal(emptySearch.hasMove, false);
+assert.equal(emptySearch.hasScore, false);
+assert.equal(emptySearch.depth, 0);
+
 // Quiescence check evasion terminates at its safety limit.
 const qScore = run('quiescence(parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1"), -1000000, 1000000, 0, {nodes:0}, 32)');
 assert.ok(Number.isFinite(qScore));
