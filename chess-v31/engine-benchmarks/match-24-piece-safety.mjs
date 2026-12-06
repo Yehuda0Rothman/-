@@ -142,8 +142,8 @@ async function judgeFen(fen) {
   return judgeCache.get(fen);
 }
 function scoreToCp(score) {
-  if (score.type === 'cp') return score.value;
-  return Math.sign(score.value || 1) * (30000 - Math.min(1000, Math.abs(score.value)) * 10);
+  // Mate scores are not centipawns; exclude them from CPL.
+  return score.type === 'cp' ? score.value : null;
 }
 function csvCell(value) {
   return '"' + String(value == null ? '' : value).replaceAll('"', '""') + '"';
@@ -190,10 +190,10 @@ function gameResult(position, history, PositionClass, plies) {
 fs.mkdirSync(outputDir, { recursive: true });
 const openings = generateOpenings(baseline.ChessPositionX88);
 const moveRows = [['game','pair','opening','move_number','ply','engine','color','fen_before','uci','fen_after','stockfish_before_cp','stockfish_after_for_mover_cp','cpl']];
-const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','pieceSafety_moves','baseline_avg_cpl','pieceSafety_avg_cpl']];
+const gameRows = [['game','pair','opening','baseline_color','result','reason','plies','baseline_moves','pieceSafety_moves','baseline_cpl_moves','pieceSafety_cpl_moves','baseline_avg_cpl','pieceSafety_avg_cpl']];
 const totals = {
-  baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 },
-  pieceSafety: { wins: 0, draws: 0, losses: 0, moves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
+  baseline: { wins: 0, draws: 0, losses: 0, moves: 0, cplMoves: 0, cpl: 0, blunders100: 0, blunders300: 0 },
+  pieceSafety: { wins: 0, draws: 0, losses: 0, moves: 0, cplMoves: 0, cpl: 0, blunders100: 0, blunders300: 0 }
 };
 const gameSummaries = [];
 
@@ -209,7 +209,7 @@ for (let pair = 0; pair < PAIRS; pair++) {
       baseline: new baseline.ChessSearchEngineX88(0, DEPTH),
       pieceSafety: new candidate.ChessSearchEngineX88(0, DEPTH)
     };
-    const perGame = { baseline: { moves: 0, cpl: 0 }, pieceSafety: { moves: 0, cpl: 0 } };
+    const perGame = { baseline: { moves: 0, cplMoves: 0, cpl: 0 }, pieceSafety: { moves: 0, cplMoves: 0, cpl: 0 } };
     let plies = 0, ending = null;
     console.log('\nGame ' + gameNumber + '/24 | pair ' + (pair + 1) + ' | baseline ' + baselineColor + ' | ' + openings[pair].id);
     while (!ending) {
@@ -229,16 +229,24 @@ for (let pair = 0; pair < PAIRS; pair++) {
       history.push(afterFen);
       plies++;
       const sfAfter = await judgeFen(afterFen);
+      const afterHasLegalMoves = position.generateLegalMoves().length > 0;
       const beforeCp = scoreToCp(sfBefore);
-      const afterForMoverCp = -scoreToCp(sfAfter);
-      const cpl = Math.max(0, beforeCp - afterForMoverCp);
+      const afterCp = afterHasLegalMoves ? scoreToCp(sfAfter) : null;
+      const afterForMoverCp = afterCp === null ? null : -afterCp;
+      // Exclude mate and stalemate positions: CPL is defined only for CP-to-CP comparisons.
+      const cpl = beforeCp === null || afterForMoverCp === null
+        ? null : Math.max(0, beforeCp - afterForMoverCp);
       moveRows.push([gameNumber,pair + 1,openings[pair].id,Math.floor((plies + 1) / 2),plies,label,mover,beforeFen,searchResult.uci,afterFen,beforeCp,afterForMoverCp,cpl]);
       perGame[label].moves++;
-      perGame[label].cpl += cpl;
       totals[label].moves++;
-      totals[label].cpl += cpl;
-      if (cpl >= 100) totals[label].blunders100++;
-      if (cpl >= 300) totals[label].blunders300++;
+      if (cpl !== null) {
+        perGame[label].cplMoves++;
+        perGame[label].cpl += cpl;
+        totals[label].cplMoves++;
+        totals[label].cpl += cpl;
+        if (cpl >= 100) totals[label].blunders100++;
+        if (cpl >= 300) totals[label].blunders300++;
+      }
       ending = gameResult(position, history, baseline.ChessPositionX88, plies);
       if (plies % 20 === 0) console.log('  game ' + gameNumber + ': ' + plies + ' plies completed');
     }
@@ -253,10 +261,10 @@ for (let pair = 0; pair < PAIRS; pair++) {
       totals[winner].wins++;
       totals[loser].losses++;
     }
-    const baselineAvg = perGame.baseline.moves ? perGame.baseline.cpl / perGame.baseline.moves : 0;
-    const pieceSafetyAvg = perGame.pieceSafety.moves ? perGame.pieceSafety.cpl / perGame.pieceSafety.moves : 0;
+    const baselineAvg = perGame.baseline.cplMoves ? perGame.baseline.cpl / perGame.baseline.cplMoves : 0;
+    const pieceSafetyAvg = perGame.pieceSafety.cplMoves ? perGame.pieceSafety.cpl / perGame.pieceSafety.cplMoves : 0;
     gameRows.push([gameNumber,pair + 1,openings[pair].id,baselineColor,ending.result,ending.reason,plies,
-      perGame.baseline.moves,perGame.pieceSafety.moves,baselineAvg.toFixed(2),pieceSafetyAvg.toFixed(2)]);
+      perGame.baseline.moves,perGame.pieceSafety.moves,perGame.baseline.cplMoves,perGame.pieceSafety.cplMoves,baselineAvg.toFixed(2),pieceSafetyAvg.toFixed(2)]);
     gameSummaries.push({ game: gameNumber, pair: pair + 1, opening: openings[pair].id, baselineColor,
       result: ending.result, reason: ending.reason, plies, baselineAvgCpl: Number(baselineAvg.toFixed(2)),
       pieceSafetyAvgCpl: Number(pieceSafetyAvg.toFixed(2)) });
@@ -281,10 +289,10 @@ const summary = {
   totals,
   games: gameSummaries,
   averageCpl: {
-    baseline: Number((totals.baseline.cpl / Math.max(1, totals.baseline.moves)).toFixed(2)),
-    pieceSafety: Number((totals.pieceSafety.cpl / Math.max(1, totals.pieceSafety.moves)).toFixed(2))
+    baseline: Number((totals.baseline.cpl / Math.max(1, totals.baseline.cplMoves)).toFixed(2)),
+    pieceSafety: Number((totals.pieceSafety.cpl / Math.max(1, totals.pieceSafety.cplMoves)).toFixed(2))
   },
-  note: 'Stockfish 19 node-limited before/after estimates for every move played. Each paired opening is played twice with engine colors reversed.'
+  note: 'Stockfish 19 analyzes every before/after position at fixed depth 15. Mate and stalemate positions are excluded from CPL; only CP-to-CP comparisons are included, with forced-mate information retained separately. Each paired opening is played twice with engine colors reversed.'
 };
 fs.writeFileSync(outputDir + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
 fs.writeFileSync(outputDir + '/openings.json', JSON.stringify(openings, null, 2) + '\n');
