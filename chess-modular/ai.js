@@ -46,6 +46,8 @@ const MATE_SCORE = 100000;
 // הסבר: עומק החיפוש המרבי שאפשר לבחור בממשק. העומק נמדד בחצאי־מהלכים.
 // ברירת המחדל בממשק נמוכה יותר, כי עומקים גדולים עלולים לדרוש חיפוש ממושך.
 const MAX_DEPTH = 20;
+// מונע מחיפוש ההכאות להמשיך ללא סוף ברצפי שח והתחמקויות חוזרים.
+const MAX_QUIESCENCE_PLY = 32;
 
 // ---------------------------------------------------------------------
 // 1. Evaluation
@@ -187,7 +189,7 @@ function orderMoves(position, moves) {
 //   • אם הוא טוב מ-alpha — מעדכנים את alpha.
 // אחר כך מנסים כל הכאה (מסודרות — הטובות קודם), ובודקים רקורסיבית
 // מה קורה אחריה, עם היפוך סימן והיפוך החלון (-beta, -alpha) לפי נגהמקס.
-function quiescence(position, alpha, beta, ply, search) {
+function quiescence(position, alpha, beta, ply, search, qPly = 0) {
   search.nodes++;
 
   const inCheck = isInCheck(position);
@@ -199,13 +201,41 @@ function quiescence(position, alpha, beta, ply, search) {
     if (moves.length === 0) return -(MATE_SCORE - ply);
   }
 
-  // אותו כלל תיקו כמו ב-alphaBeta: 100 חצאי-מהלכים בלי רגלי או הכאה.
-  // הבדיקה באה אחרי זיהוי מט, כדי שמט לא יהפוך בטעות לתיקו.
-  if (position.halfmoveClock >= 100) return 0;
+  // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
+  if (position.halfmoveClock >= 150) return 0;
+
+  // לאחר 50 מהלכים ללא הכאה או מהלך רגלי אפשר לדרוש תיקו.
+  // בחיפוש מתייחסים לדרישה כאפשרות שהשחקן יכול לבחור בה.
+  if (position.halfmoveClock >= 100) {
+    if (alpha < 0) alpha = 0;
+    if (alpha >= beta) return 0;
+  }
+
+  // גבול בטיחות לחיפוש השקט. בשח בודקים לפחות את כל ההתחמקויות
+  // החוקיות, ואז מעריכים את העמדה שאחריהן בלי להמשיך רקורסיה.
+  if (qPly >= MAX_QUIESCENCE_PLY) {
+    if (!inCheck) return hasLegalMove(position) ? Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity) : 0;
+
+    let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
+    for (const move of moves) {
+      const child = move.nextPosition;
+      let score;
+      if (!hasLegalMove(child)) {
+        score = isInCheck(child) ? MATE_SCORE - (ply + 1) : 0;
+      } else if (child.halfmoveClock >= 150) {
+        score = 0;
+      } else {
+        const childScore = evaluate(child);
+        score = -(child.halfmoveClock >= 100 ? Math.max(0, childScore) : childScore);
+      }
+      if (score > bestScore) bestScore = score;
+    }
+    return bestScore;
+  }
 
   if (!inCheck) {
     // Stand pat: כשאין שח, אפשר להעריך את העמדה בלי לבצע הכאה.
-    const standPat = evaluate(position);
+    const standPat = Math.max(evaluate(position), position.halfmoveClock >= 100 ? 0 : -Infinity);
     if (standPat >= beta) {
       // גם בחיתוך מוקדם צריך לוודא שזו לא עמדת פט.
       return hasLegalMove(position) ? standPat : 0;
@@ -221,7 +251,7 @@ function quiescence(position, alpha, beta, ply, search) {
 
   for (const move of moves) {
     const score = -quiescence(
-      move.nextPosition, -beta, -alpha, ply + 1, search
+      move.nextPosition, -beta, -alpha, ply + 1, search, qPly + 1
     );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
@@ -273,9 +303,12 @@ function alphaBeta(position, depth, alpha, beta, ply, search) {
     // No legal moves: checkmate (very bad for us) or stalemate (draw).
     return isInCheck(position) ? -(MATE_SCORE - ply) : 0;
   }
-  if (position.halfmoveClock >= 100) return 0; // 50-move rule draw
+  if (position.halfmoveClock >= 150) return 0; // 75-move automatic draw
 
-  let bestScore = -Infinity;
+  // כלל 50 המהלכים מאפשר לדרוש תיקו; החיפוש משווה גם את האפשרות הזו.
+  let bestScore = position.halfmoveClock >= 100 ? 0 : -Infinity;
+  if (position.halfmoveClock >= 100 && alpha < 0) alpha = 0;
+  if (alpha >= beta) return 0;
   for (const move of orderMoves(position, moves)) {
     const score = -alphaBeta(move.nextPosition, depth - 1, -beta, -alpha, ply + 1, search);
     if (score > bestScore) bestScore = score;
