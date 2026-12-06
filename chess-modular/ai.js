@@ -208,7 +208,7 @@ function withSearchPosition(position, search, searchFunction) {
 }
 
 function searchRepetitionCount(search, key) {
-  return search.positionCounts ? (search.positionCounts.get(key) || 0) : 0;
+  return search.positionCounts.get(key) || 0;
 }
 
 // חמש הופעות הן תיקו אוטומטי; שלוש הופעות מאפשרות לדרוש תיקו.

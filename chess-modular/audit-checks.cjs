@@ -154,7 +154,13 @@ assert.equal(emptySearch.hasScore, false);
 assert.equal(emptySearch.depth, 0);
 
 // Quiescence check evasion terminates at its safety limit.
-const qScore = run('quiescence(parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1"), -1000000, 1000000, 0, {nodes:0}, 32)');
+const qScore = run(`
+(() => {
+  const qPosition = parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1");
+  const qSearch = createSearchState(qPosition);
+  return quiescence(qPosition, -1000000, 1000000, 0, qSearch, 32);
+})()
+`);
 assert.ok(Number.isFinite(qScore));
 
 // Check the exact draw helpers used by the online server.
