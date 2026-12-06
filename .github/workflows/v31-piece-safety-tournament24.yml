@@ -1,0 +1,46 @@
+name: V31 24-Game Piece-Safety Tournament
+on:
+  push:
+    branches:
+      - diagnostic/v31-rootcause-20261206
+    paths:
+      - "chess-v31/engine-benchmarks/match-24-piece-safety.mjs"
+permissions:
+  contents: read
+jobs:
+  tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout isolated V31 diagnostic branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Stockfish 19
+        run: |
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -perm -u+x | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          chmod +x "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Run 24-game paired-color tournament at fixed depth
+        env:
+          DEPTH: '5'
+          JUDGE_NODES: '25000'
+          OPENING_PLIES: '8'
+        run: |
+          node chess-v31/engine-benchmarks/match-24-piece-safety.mjs \
+            chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html \
+            "$STOCKFISH_BIN" \
+            v31-piece-safety-tournament24/
+      - name: Upload tournament PGN-style move log and results
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-piece-safety-tournament24
+          path: v31-piece-safety-tournament24/
+          if-no-files-found: error
+          retention-days: 30
