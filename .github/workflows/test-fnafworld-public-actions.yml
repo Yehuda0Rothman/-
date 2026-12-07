@@ -1,0 +1,31 @@
+name: Test public GitHub Actions trigger
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/test-fnafworld-public-actions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a harmless test ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-package
+          printf 'GitHub Actions public trigger test only. No game files.\n' > test-package/README.txt
+          (cd test-package && zip -q ../fnafworld-actions-test.zip README.txt)
+          unzip -t fnafworld-actions-test.zip
+      - name: Upload test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fnafworld-public-actions-test
+          path: fnafworld-actions-test.zip
+          retention-days: 1
