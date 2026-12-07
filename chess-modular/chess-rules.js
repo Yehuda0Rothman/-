@@ -244,7 +244,7 @@ function hasLegalEnPassant(position) {
 
   if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
 
-  for (const fromCol of [ep.col - 1, ep.col + 1]) {
+  for (let fromCol = ep.col - 1; fromCol <= ep.col + 1; fromCol += 2) {
     if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
     if (position.board[fromRow][fromCol] !== pawn) continue;
 
@@ -419,9 +419,10 @@ function addPawnMoves(position, row, col, moves) {
     const toCol = col + colStep;
     if (!isOnBoard(oneAhead, toCol)) continue;
     const target = board[oneAhead][toCol];
-    const isEnemy = target && colorOf(target) !== turn;
-    const isEnPassant = enPassant && enPassant.row === oneAhead && enPassant.col === toCol;
-    if (isEnemy || isEnPassant) addPawnMove(oneAhead, toCol);
+    if ((target && colorOf(target) !== turn) ||
+        (enPassant && enPassant.row === oneAhead && enPassant.col === toCol)) {
+      addPawnMove(oneAhead, toCol);
+    }
   }
 }
 
