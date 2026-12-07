@@ -1542,10 +1542,11 @@ function isCapture(position, move) {
 // בדיקה מהירה האם קיים לפחות מהלך חוקי אחד, בלי לבנות רשימה מלאה.
 function hasLegalMove(position) {
   // בודקים כלי אחד בכל פעם, ועוצרים ברגע שמוצאים מהלך חוקי.
-  // כך לא יוצרים מראש רשימת מהלכים של כל הכלים בעמדה.
+  // משתמשים באותה רשימת מהלכים מחדש כדי לא ליצור מערך בכל משבצת.
+  const moves = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const moves = [];
+      moves.length = 0;
       addPiecePseudoMoves(position, row, col, moves);
 
       for (const move of moves) {
@@ -1793,28 +1794,24 @@ function pieceScore(piece, row, col) {
 // כך מקבלים ציון "מנקודת המבט של הלבן" (חיובי = טוב ללבן).
 // בסוף, לפי מוסכמת הנגהמקס: אם תור השחור — הופכים את הסימן, כדי
 // שהציון יהיה תמיד מנקודת המבט של מי שתורו.
-// בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
-// המטרה: ללמד את המנוע את התוכנית הבסיסית של סיום צריח מול מלך:
-// לקרב את המלך שלנו, ולדחוק את המלך היריב אל שפת הלוח.
-// בודק אם רגלי הוא רגלי חופשי: אין רגלי יריב לפניו או לצדו.
-function isPassedPawn(position, color, row, col) {
+// מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
+// בסריקה אחת בודקים גם רגלי יריב בטורים הסמוכים וגם חסימה במסלול ההכתרה.
+function passedPawnBonus(position, color, row, col) {
   const direction = color === "w" ? -1 : 1;
+  const promotionRow = color === "w" ? 0 : 7;
+  let pathIsClear = true;
+
   for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
     for (let scanCol = Math.max(0, col - 1); scanCol <= Math.min(7, col + 1); scanCol++) {
       const piece = position.board[scanRow][scanCol];
-      if (piece && typeOf(piece) === "P" && colorOf(piece) !== color) return false;
+      if (!piece) continue;
+      if (typeOf(piece) === "P" && colorOf(piece) !== color) return 0;
+      if (scanCol === col) pathIsClear = false;
     }
   }
-  return true;
-}
-
-// מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
-function passedPawnBonus(position, color, row, col) {
-  if (!isPassedPawn(position, color, row, col)) return 0;
 
   const ownKing = position.kingSquares[color];
   const enemyKing = position.kingSquares[color === "w" ? "b" : "w"];
-  const promotionRow = color === "w" ? 0 : 7;
   const movesToPromotion = color === "w" ? row : 7 - row;
   const kingDistanceToPawn = Math.max(
     Math.abs(ownKing.row - row),
@@ -1829,18 +1826,6 @@ function passedPawnBonus(position, color, row, col) {
   const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
   const kingSupportBonus = (7 - Math.min(7, kingDistanceToPawn)) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
-
-  // כלי שחוסם את הדרך באותו הטור מקטין את הסיכוי שהרגלי יגיע להכתרה.
-  let pathIsClear = true;
-  for (let scanRow = row + (color === "w" ? -1 : 1);
-       scanRow !== promotionRow + (color === "w" ? -1 : 1);
-       scanRow += color === "w" ? -1 : 1) {
-    if (position.board[scanRow][col]) {
-      pathIsClear = false;
-      break;
-    }
-  }
-
   const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
   return pathIsClear ? bonus : Math.floor(bonus / 2);
 }
