@@ -210,6 +210,7 @@ function evaluate(position) {
 function moveOrderScore(position, move) {
   const board = position.board;
   const { fromRow, fromCol, toRow, toCol, promotion } = move;
+  const isWhite = position.turn === "w";
   const piece = board[fromRow][fromCol];
   const type = typeOf(piece);
   let delta = -pieceScore(piece, fromRow, fromCol, type);
@@ -224,7 +225,7 @@ function moveOrderScore(position, move) {
   }
 
   const movedPiece = promotion
-    ? (position.turn === "w" ? promotion : promotion.toLowerCase())
+    ? (isWhite ? promotion : promotion.toLowerCase())
     : piece;
   delta += pieceScore(movedPiece, toRow, toCol, promotion || type);
 
@@ -236,7 +237,7 @@ function moveOrderScore(position, move) {
     delta += pieceScore(rook, fromRow, rookToCol);
   }
 
-  return position.turn === "w" ? delta : -delta;
+  return isWhite ? delta : -delta;
 }
 
 // הסבר: ממיינת את רשימת המהלכים מהציון הגבוה לנמוך:
