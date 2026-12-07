@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate syntax and NNUE make/unmake behaviour
+      - name: Validate syntax, NNUE accumulators and search integration
         run: |
-          node --check chess-v31/nnue-smoke.mjs
-          node chess-v31/nnue-smoke.mjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
+          node --check chess-v31/nnue-checks.cjs
+          node chess-v31/nnue-checks.cjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
