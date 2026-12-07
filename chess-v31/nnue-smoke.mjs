@@ -35,7 +35,7 @@ function verifyPosition(fen, label, requiredMoves = []) {
   for (const needed of requiredMoves) assert(ucis.includes(needed), label + ' missing legal move ' + needed);
   for (const move of moves) {
     const undo = p.makeMove(move);
-    const expected = { squares: p.squares, turn: p.turn };
+    const expected = { squares: p.squares, kingSquare: Array.from(p.kingSquare), turn: p.turn };
     initializeNNUE(expected);
     assert(same(ensureNNUE(p), expected.nnueFrames[0]), label + ' accumulator mismatch after ' + Position.moveToUci(move));
     assert(p.nnuePieceCounts[p.nnuePly] === expected.nnuePieceCounts[0], label + ' piece count mismatch after move');
@@ -68,7 +68,7 @@ for (const uci of ['e2e4', 'e7e5', 'g1f3', 'b8c6']) {
   const move = sequence.generateLegalMoves().find(m => Position.moveToUci(m) === uci);
   assert(move !== undefined, 'Missing sequence move ' + uci);
   sequenceUndos.push(sequence.makeMove(move));
-  const rebuilt = { squares: sequence.squares, turn: sequence.turn };
+  const rebuilt = { squares: sequence.squares, kingSquare: Array.from(sequence.kingSquare), turn: sequence.turn };
   initializeNNUE(rebuilt);
   assert(same(ensureNNUE(sequence), rebuilt.nnueFrames[0]), 'Multi-ply accumulator mismatch after ' + uci);
 }
@@ -83,7 +83,10 @@ assert(searched.move >= 0, 'Search did not return a move');
 assert(initial.generateLegalMoves().includes(searched.move), 'Search returned an illegal move');
 
 const cases = [
-  verifyPosition('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', 'castling', ['e1g1', 'e1c1']),
+  verifyPosition('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', 'castling-and-white-king-mirror', ['e1g1', 'e1c1']),
+  verifyPosition('4k3/8/8/8/8/8/8/R2K3R w - - 0 1', 'white-king-crosses-to-mirrored-side', ['d1e1']),
+  verifyPosition('4k3/8/8/8/8/8/8/R3K2R b KQ - 0 1', 'black-king-crosses-from-mirrored-side', ['e8d8']),
+  verifyPosition('3k4/8/8/8/8/8/8/R3K2R b - - 0 1', 'black-king-crosses-to-mirrored-side', ['d8e8']),
   verifyPosition('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'en-passant', ['e5d6']),
   verifyPosition('4k3/P7/8/8/8/8/8/4K3 w - - 0 1', 'promotion',
     ['a7a8q', 'a7a8r', 'a7a8b', 'a7a8n']),
