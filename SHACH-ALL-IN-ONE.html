@@ -1765,10 +1765,8 @@ function pieceScore(piece, row, col, type = typeOf(piece)) {
 
   let score = PIECE_VALUES[type];
 
-  if (type === "N") {
-    score += centrality(row, col) * 4; // לפרש יש בונוס גדול על מרכזיות.
-  } else if (type === "B") {
-    score += centrality(row, col) * 2; // לרץ יש בונוס קטן יותר.
+  if (type === "N" || type === "B") {
+    score += centrality(row, col) * (type === "N" ? 4 : 2);
   } else if (type === "P") {
     const rowsAdvanced = isWhite ? 6 - row : row - 1;
     score += rowsAdvanced * 7 + centrality(row, col);
