@@ -247,7 +247,7 @@ function render() {
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
   const canClaimDraw = Boolean(claimableDrawReason());
   ui.claimDraw.hidden = !canClaimDraw;
-  ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
+  ui.claimDraw.disabled = !canClaimDraw || game.thinking;
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   const computerMode = selectedMode === "computer";
   ui.onlineCard.hidden = selectedMode !== "online";
@@ -263,7 +263,6 @@ function render() {
       : selectedMode === "online" ? "משחק אונליין"
       : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
     ui.status.hidden = true;
-    ui.claimDraw.hidden = true;
     return;
   }
   if (online.active) {
@@ -507,7 +506,6 @@ function playMove(move) {
     game.clock.activeColor = game.position.turn;
     game.clock.startedAt = clockNow();
   }
-  updateClockDisplay();
   return true;
 }
 
@@ -772,8 +770,6 @@ function returnToSetup() {
   ui.setupColor.value = game.playerColor;
   ui.setupDepthRow.hidden = nextMode !== "computer";
   ui.setupColorRow.hidden = nextMode !== "computer";
-  clearSelection();
-  clearStats();
   ui.gameApp.hidden = true;
   ui.setupScreen.hidden = false;
 }

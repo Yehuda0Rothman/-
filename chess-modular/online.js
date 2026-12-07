@@ -222,7 +222,6 @@ function onRoomEntered(message) {
 //      יש הבדל — השרת צודק, טוענים את המצב שלו.
 //   5. afterMove — בודק סוף משחק ומצייר.
 function onOpponentMove(message) {
-  if (message.clock) setOnlineClock(message.clock);
   const requested = typeof message.uci === "string" && message.uci.length >= 4
     ? uciToMove(message.uci)
     : null;
@@ -235,6 +234,7 @@ function onOpponentMove(message) {
     setStatus("סנכרנתי מחדש את מצב הלוח.");
     return;
   }
+  if (message.clock) setOnlineClock(message.clock);
   playMove(move);
   // If our board somehow differs from the server's, trust the server.
   if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
@@ -269,7 +269,6 @@ function onServerMessage(event) {
     case "room_status":
       online.ready = message.ready;
       if (message.clock) setOnlineClock(message.clock);
-      setStatus(message.ready ? "שני השחקנים מחוברים. הלבן מתחיל!" : "ממתין לחיבור השחקן השני…");
       render();
       break;
     case "opponent_move":
