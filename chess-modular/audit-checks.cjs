@@ -40,13 +40,22 @@ assert.equal(run("clockNow()"), 1500);
 assert.ok(!gameSource.includes("Date.now()"), "The game clock must not depend on adjustable system time");
 
 // The evaluation bar converts the computer's side-to-move score to White's view.
-const scoreHelper = gameSource.match(/function scoreFromWhiteView\(movingColor, score\) \{[\s\S]*?\n\}/);
-assert.ok(scoreHelper, "Missing score perspective helper");
-run(scoreHelper[0]);
-assert.equal(run('scoreFromWhiteView("w", 125)'), 125);
-assert.equal(run('scoreFromWhiteView("b", 125)'), -125);
-assert.equal(run('scoreFromWhiteView("w", -75)'), -75);
-assert.equal(run('scoreFromWhiteView("b", -75)'), 75);
+const scoreExpression = gameSource.match(/updateAnalysisBar\((computerColor === "w" \? result\.score : -result\.score)\);/);
+assert.ok(scoreExpression, "Missing inline score perspective conversion");
+assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "w", { score: 125 })`), 125);
+assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { score: 125 })`), -125);
+assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "w", { score: -75 })`), -75);
+assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { score: -75 })`), 75);
+
+// setOnlineClock changes stored state; its caller refreshes immediately only when
+// no render follows (the move_accepted message with a matching local position).
+const onlineSource = fs.readFileSync("online.js", "utf8");
+const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
+assert.ok(onlineClockSetter, "Missing online clock setter");
+assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
+const acceptedMoveBranch = onlineSource.match(/case "move_accepted":[\s\S]*?break;/);
+assert.ok(acceptedMoveBranch && acceptedMoveBranch[0].includes("else if (message.clock) updateClockDisplay();"),
+  "Accepted moves must refresh the clock when no render follows");
 
 // Only the guarded computerMove() path performs a search; other modes never start one.
 assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
