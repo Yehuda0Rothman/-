@@ -309,26 +309,26 @@ function firstPieceInDirection(board, row, col, rowStep, colStep) {
 function isSquareAttacked(board, row, col, byColor) {
   // Convert a type letter to this attacker's letter: "N" -> "N" or "n".
   const isWhite = byColor === "w";
-  const own = isWhite ? (type => type) : (type => type.toLowerCase());
+  const pieces = isWhite ? "PNKQBR" : "pnkqbr";
 
   // Pawns attack diagonally forward. A white pawn attacking (row, col)
   // must stand one row BELOW it (row + 1); a black pawn one row above.
   const pawnRow = isWhite ? row + 1 : row - 1;
-  if (board[pawnRow]?.[col - 1] === own("P") ||
-      board[pawnRow]?.[col + 1] === own("P")) return true;
+  if (board[pawnRow]?.[col - 1] === pieces[0] ||
+      board[pawnRow]?.[col + 1] === pieces[0]) return true;
 
   for (const [dr, dc] of KNIGHT_JUMPS) {
-    if (board[row + dr]?.[col + dc] === own("N")) return true;
+    if (board[row + dr]?.[col + dc] === pieces[1]) return true;
   }
   for (const [dr, dc] of KING_STEPS) {
-    if (board[row + dr]?.[col + dc] === own("K")) return true;
+    if (board[row + dr]?.[col + dc] === pieces[2]) return true;
   }
 
   // A bishop uses diagonals, a rook uses straight lines, and a queen uses both.
   for (const [dr, dc] of QUEEN_DIRECTIONS) {
     const piece = firstPieceInDirection(board, row, col, dr, dc);
     const isDiagonal = dr !== 0 && dc !== 0;
-    if (piece === own("Q") || piece === own(isDiagonal ? "B" : "R")) return true;
+    if (piece === pieces[3] || piece === pieces[isDiagonal ? 4 : 5]) return true;
   }
   return false;
 }
