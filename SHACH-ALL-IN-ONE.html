@@ -2019,8 +2019,7 @@ function canClaimSearchDraw(position, search, key) {
 function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
   search.nodes++;
 
-  const key = positionKey;
-  const canClaimDraw = canClaimSearchDraw(position, search, key);
+  const canClaimDraw = canClaimSearchDraw(position, search, positionKey);
   const inCheck = isInCheck(position);
   let moves;
 
@@ -2031,7 +2030,7 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
   }
 
   // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
-  if (isSearchDraw(position, search, key)) return 0;
+  if (isSearchDraw(position, search, positionKey)) return 0;
 
   // גם חזרה שלישית מאפשרת לשחקן לבחור בתיקו, אפילו כשהוא בשח.
   if (canClaimDraw && alpha < 0) alpha = 0;
@@ -2130,10 +2129,8 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
 //      עומק קטן ב-1, הופכים סימן, ומעדכנים את הציון הטוב ביותר ואת
 //      alpha. אם alpha הגיע ל-beta — חותכים (break).
 function alphaBeta(position, alpha, beta, ply, search, positionKey) {
-  const key = positionKey;
-
   // maxPly הוא גבול החיפוש הרגיל; אחריו ממשיכים ב-quiescence.
-  if (ply >= search.maxPly) return quiescence(position, alpha, beta, ply, search, 0, key);
+  if (ply >= search.maxPly) return quiescence(position, alpha, beta, ply, search, 0, positionKey);
 
   search.nodes++;
 
@@ -2142,10 +2139,10 @@ function alphaBeta(position, alpha, beta, ply, search, positionKey) {
     // No legal moves: checkmate (very bad for us) or stalemate (draw).
     return isInCheck(position) ? -(MATE_SCORE - ply) : 0;
   }
-  if (isSearchDraw(position, search, key)) return 0;
+  if (isSearchDraw(position, search, positionKey)) return 0;
 
   // תיקו בחזרה שלישית או לפי כלל 50 המהלכים הוא אפשרות בחירה, לא חובה.
-  const canClaimDraw = canClaimSearchDraw(position, search, key);
+  const canClaimDraw = canClaimSearchDraw(position, search, positionKey);
   let bestScore = canClaimDraw ? 0 : -Infinity;
   if (canClaimDraw && alpha < 0) alpha = 0;
   if (alpha >= beta) return alpha;
@@ -2171,8 +2168,7 @@ function alphaBeta(position, alpha, beta, ply, search, positionKey) {
 // אם הציון הכי טוב עד עכשיו — זוכרים גם את הציון וגם את המהלך.
 // בשורש אין beta (אין "יריב" מעלינו שמגביל), ולכן beta הוא אינסוף.
 function searchRoot(position, rootMoves, search) {
-  const key = search.rootKey;
-  let alpha = canClaimSearchDraw(position, search, key) ? 0 : -Infinity;
+  let alpha = canClaimSearchDraw(position, search, search.rootKey) ? 0 : -Infinity;
   let bestMove = rootMoves[0];
 
   for (const move of rootMoves) {
