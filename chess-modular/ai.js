@@ -263,7 +263,7 @@ function createSearchState(position, history = []) {
   }
 
   const currentKey = repetitionKey(position);
-  if (!positionCounts.has(currentKey)) positionCounts.set(currentKey, 1);
+  positionCounts.set(currentKey, positionCounts.get(currentKey) || 1);
 
   return { nodes: 0, positionCounts, rootKey: currentKey, maxPly: 0 };
 }
