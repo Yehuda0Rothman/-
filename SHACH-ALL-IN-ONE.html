@@ -1071,13 +1071,6 @@ function isOnBoard(row, col) {
   return row >= 0 && row < 8 && col >= 0 && col < 8;
 }
 
-/** The piece on a square, or null if the square is empty or off the board. */
-// הסבר: גרסה "בטוחה" לקריאת משבצת. אם המשבצת מחוץ ללוח,
-// במקום לקרוס אנחנו פשוט מחזירים null (כאילו היא ריקה).
-function pieceAt(board, row, col) {
-  return isOnBoard(row, col) ? board[row][col] : null;
-}
-
 /** (row 7, col 4) -> "e1" */
 // הסבר: ממירה מספרי שורה ועמודה לשם משבצת כמו בשחמט האמיתי.
 // העמודה הופכת לאות (0→a, 1→b ...), והשורה הופכת למספר.
@@ -1286,14 +1279,14 @@ function isSquareAttacked(board, row, col, byColor) {
   // Pawns attack diagonally forward. A white pawn attacking (row, col)
   // must stand one row BELOW it (row + 1); a black pawn one row above.
   const pawnRow = byColor === "w" ? row + 1 : row - 1;
-  if (pieceAt(board, pawnRow, col - 1) === own("P") ||
-      pieceAt(board, pawnRow, col + 1) === own("P")) return true;
+  if (board[pawnRow]?.[col - 1] === own("P") ||
+      board[pawnRow]?.[col + 1] === own("P")) return true;
 
   for (const [dr, dc] of KNIGHT_JUMPS) {
-    if (pieceAt(board, row + dr, col + dc) === own("N")) return true;
+    if (board[row + dr]?.[col + dc] === own("N")) return true;
   }
   for (const [dr, dc] of KING_STEPS) {
-    if (pieceAt(board, row + dr, col + dc) === own("K")) return true;
+    if (board[row + dr]?.[col + dc] === own("K")) return true;
   }
 
   // Sliding pieces: look along each line for the first piece.
