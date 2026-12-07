@@ -16,6 +16,14 @@ h1{font-size:clamp(25px,4vw,38px);margin:0;color:var(--gold)}
 .layout{display:grid;grid-template-columns:minmax(280px,640px) minmax(240px,1fr);gap:20px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 50px #0004}
 #board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);direction:ltr;border:5px solid #443629;border-radius:9px;overflow:hidden;box-shadow:0 12px 30px #0005}
+.board-wrap{position:relative;width:100%}
+.analysis-column{position:absolute;z-index:5;top:0;right:-18px;display:flex;flex-direction:column;align-items:center;gap:6px;width:14px;height:100%;direction:ltr}
+.analysis-column[hidden]{display:none}
+.analysis-score{position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:var(--gold);font-size:12px;font-weight:bold;font-variant-numeric:tabular-nums;white-space:nowrap}
+.analysis-bar{display:flex;flex:1 1 auto;flex-direction:column;width:14px;min-height:0;margin-top:24px;overflow:hidden;border:1px solid #687386;border-radius:3px;background:#202630;box-shadow:0 2px 8px #0005}
+.analysis-black{flex:0 0 auto;width:100%;height:50%;background:#303946}
+.analysis-white{flex:0 0 auto;width:100%;height:50%;background:#f5f0df}
+.analysis-ends{display:flex;flex:0 0 16px;flex-direction:column;justify-content:space-between;width:100%;color:var(--muted);font-size:.78rem;line-height:1;direction:ltr}
 .square{position:relative;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;min-width:0;min-height:0}
 .square.light{background:var(--light)}.square.dark{background:var(--dark)}
 .square.selected{box-shadow:inset 0 0 0 5px #f2c14e}
@@ -47,6 +55,7 @@ summary{color:var(--gold);cursor:pointer;font-weight:bold}
 .foot{color:var(--muted);font-size:12px;margin-top:14px;line-height:1.5}
 .online-info{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#141e2b;line-height:1.5}.online-info input{width:min(100%,340px);direction:ltr;text-align:left}.online-tools input{max-width:130px}.online-info[hidden]{display:none}
 @media(max-width:800px){main{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:12px}.piece{font-size:clamp(25px,9vw,58px)}header{align-items:flex-start;flex-direction:column}}
+@media(max-width:800px){.analysis-column{position:relative;top:auto;right:auto;flex-direction:row;align-items:center;gap:8px;width:100%;height:22px;margin-top:10px}.analysis-score{position:static;transform:none;flex:0 0 42px;text-align:left}.analysis-bar{flex-direction:row;flex:1;width:auto;height:14px;min-height:14px;margin:0}.analysis-black{width:50%;height:100%}.analysis-white{width:50%;height:100%}.analysis-ends{flex:0 0 38px;flex-direction:row;align-items:center;height:auto}}
 </style>
 </head>
 <body>
@@ -57,7 +66,17 @@ summary{color:var(--gold);cursor:pointer;font-weight:bold}
 </header>
 <div class="layout">
 <section class="panel">
+<div class="board-wrap">
 <div id="board" role="grid" aria-label="לוח שחמט"></div>
+<div class="analysis-column" id="analysisColumn" aria-label="הערכת העמדה">
+<div class="analysis-score" id="analysisScore">—</div>
+<div class="analysis-bar" id="analysisBar" role="img" aria-label="הערכת העמדה טרם חושבה">
+<div class="analysis-black" id="analysisBlack"></div>
+<div class="analysis-white" id="analysisWhite"></div>
+</div>
+<div class="analysis-ends"><span>♚</span><span>♔</span></div>
+</div>
+</div>
 <div class="controls">
 <button id="newGame" class="action primary">משחק חדש</button>
 <button id="undo" class="action" disabled>בטל תור</button>
@@ -719,7 +738,7 @@ class ChessSearchEngineX88 {
       const file = square & 7;
       const center = 7 - Math.abs(file * 2 - 7) - Math.abs(row * 2 - 7);
       score += sign * MATERIAL[type];
-      if (type !== X88.PAWN && type !== X88.KING) nonPawnMaterial += MATERIAL[type];
+      if (type !== X88.PAWN) nonPawnMaterial += MATERIAL[type];
       if (type === X88.KNIGHT) score += sign * center * 4;
       else if (type === X88.BISHOP) score += sign * center * 2;
       else if (type === X88.PAWN) {
@@ -1206,6 +1225,11 @@ const nodesEl = document.getElementById("nodes");
 const elapsedEl = document.getElementById("elapsed");
 const timeInput = document.getElementById("thinkTime");
 const undoButton = document.getElementById("undo");
+const analysisColumn = document.getElementById("analysisColumn");
+const analysisScoreEl = document.getElementById("analysisScore");
+const analysisBarEl = document.getElementById("analysisBar");
+const analysisBlackEl = document.getElementById("analysisBlack");
+const analysisWhiteEl = document.getElementById("analysisWhite");
 
 // מצב המשחק הראשי. המנוע מקבל עותק FEN בתוך ה-Worker, לא משנה את הלוח הזה.
 let position = new ChessPositionX88(START_FEN);
@@ -1361,12 +1385,49 @@ self.onmessage = event => {
   };
 }
 
+// מאפס את מד היתרון כאשר העמדה משתנה ועדיין אין הערכה חדשה.
+function clearAnalysisBar() {
+  analysisScoreEl.textContent = "—";
+  analysisBlackEl.style.height = "50%";
+  analysisWhiteEl.style.height = "50%";
+  analysisBlackEl.style.width = "50%";
+  analysisWhiteEl.style.width = "50%";
+  analysisBarEl.setAttribute("aria-label", "הערכת העמדה טרם חושבה");
+}
+
+// ציון המנוע הוא מנקודת המבט של הצד שבתורו; הסרגל מציג תמיד את נקודת המבט של הלבן.
+function updateAnalysisBar(whiteScore) {
+  if (window.onlineMode) return;
+  const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
+  const whitePercent = 50 + boundedScore / 20;
+  const blackPercent = 100 - whitePercent;
+
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    analysisWhiteEl.style.width = whitePercent + "%";
+    analysisBlackEl.style.width = blackPercent + "%";
+    analysisWhiteEl.style.height = "100%";
+    analysisBlackEl.style.height = "100%";
+  } else {
+    analysisWhiteEl.style.width = "100%";
+    analysisBlackEl.style.width = "100%";
+    analysisWhiteEl.style.height = whitePercent + "%";
+    analysisBlackEl.style.height = blackPercent + "%";
+  }
+
+  const scoreText = whiteScore >= MATE - 1000 ? "+M"
+    : whiteScore <= -MATE + 1000 ? "−M"
+    : (whiteScore > 0 ? "+" : whiteScore < 0 ? "−" : "") + (Math.abs(whiteScore) / 100).toFixed(2);
+  analysisScoreEl.textContent = scoreText;
+  analysisBarEl.setAttribute("aria-label", "יתרון ללבן: " + scoreText);
+}
+
 // מקבל תשובה, מוודא שהיא שייכת לחיפוש הנוכחי ושהמהלך חוקי לפני ביצועו.
 function receiveEngineResult(event) {
   const data = event.data;
   if (data.type === "ponderError") return;
   if (data.id !== requestId) return;
   thinking = false;
+  const computerColor = position.turn;
   if (data.error) {
     statusEl.textContent = "שגיאה במנוע: " + data.error;
     render();
@@ -1377,6 +1438,7 @@ function receiveEngineResult(event) {
   elapsedEl.textContent = (data.result.timeMs / 1000).toFixed(2) + " שניות" +
     (data.result.ponderUsed ? " · Ponder" : "");
   if (data.result.move < 0) {
+    updateAnalysisBar(computerColor === 0 ? data.result.score : -data.result.score);
     checkGameEnd();
     render();
     return;
@@ -1388,6 +1450,7 @@ function receiveEngineResult(event) {
     return;
   }
   applyMove(move);
+  updateAnalysisBar(computerColor === 0 ? data.result.score : -data.result.score);
   afterMove();
 }
 
@@ -1447,6 +1510,7 @@ function checkGameEnd() {
 
 // מבצע מהלך אחד ושומר FEN כדי לאפשר ביטול מדויק.
 function applyMove(move) {
+  clearAnalysisBar();
   const uci = ChessPositionX88.moveToUci(move);
   position.makeMove(move);
   position.ply = 0; // מהלך משחק אמיתי אינו חלק ממחסנית החיפוש; מתחילים חיפוש חדש מעומק 0.
@@ -1544,6 +1608,7 @@ function renderMoves() {
 }
 
 function render() {
+  analysisColumn.hidden = Boolean(window.onlineMode);
   renderBoard();
   renderMoves();
   undoButton.disabled = window.onlineMode || thinking || moves.length === 0;
@@ -1592,6 +1657,7 @@ function undoTurn() {
     lastMove = position.generateLegalMoves().find(move => ChessPositionX88.moveToUci(move) === uci) ?? -1;
   }
   finished = false;
+  clearAnalysisBar();
   depthEl.textContent = nodesEl.textContent = elapsedEl.textContent = "—";
   render();
   if (!window.onlineMode && position.turn === 0) startPonder();
@@ -1606,6 +1672,7 @@ function newGame(suppressPonder = false) {
   history = [position.toFEN()];
   moves = [];
   lastMove = -1;
+  clearAnalysisBar();
   depthEl.textContent = nodesEl.textContent = elapsedEl.textContent = "—";
   startWorker();
   statusEl.textContent = "משחק חדש — אתה בלבן.";
@@ -1706,6 +1773,7 @@ function startOnlineGame(action, room) {
   newGame(true); // כל חדר חדש מתחיל מעמדת פתיחה נקייה, ללא חיפוש מקומי.
   window.onlineMode = true;
   window.onlineReady = false;
+  render();
   window.onlineColor = null;
   statusEl.textContent = "מתחבר לשרת המשחק…";
   // גם הקישור הישן ממשיך לעבוד, אבל כל חדרי המשחק מנוהלים בשרת החדש והקצר.
