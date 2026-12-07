@@ -209,7 +209,8 @@ function nnueAddPerspectiveFeature(frame, piece, square, sign, perspective, mirr
   if (!piece) return;
   const type = (piece - 1) % 6;
   const pieceColor = piece > 6 ? 1 : 0;
-  const boardSquare = (square >> 4) * 8 + (square & 7);
+  // Leorik uses a1=0; V31's 0x88 board uses a8=0, so flip ranks.
+  const boardSquare = (7 - (square >> 4)) * 8 + (square & 7);
   // White mirrors files only; Black mirrors ranks and, when needed, files.
   const featureSquare = perspective === 0
     ? boardSquare ^ (mirrored ? 7 : 0)
