@@ -1604,21 +1604,23 @@ function makeMove(position, move) {
   const board = position.board.map(row => row.slice()); // copy the board
   const piece = board[fromRow][fromCol];
   const type = typeOf(piece);
+  const isPawn = type === "P";
+  const isKing = type === "K";
   const color = position.turn;
-  const kingSquares = type === "K"
+  const kingSquares = isKing
     ? { ...position.kingSquares, [color]: { row: toRow, col: toCol } }
     : position.kingSquares;
   const captured = board[toRow][toCol] !== null ||
-    (type === "P" && fromCol !== toCol);
+    (isPawn && fromCol !== toCol);
 
   // En passant: a pawn moves diagonally onto an empty square and captures
   // the enemy pawn standing next to it (same row it started on).
-  if (type === "P" && fromCol !== toCol && !board[toRow][toCol]) {
+  if (isPawn && fromCol !== toCol && !board[toRow][toCol]) {
     board[fromRow][toCol] = null;
   }
 
   // Castling: the king moves two squares, so move the rook next to it.
-  if (type === "K" && Math.abs(toCol - fromCol) === 2) {
+  if (isKing && Math.abs(toCol - fromCol) === 2) {
     const rookFromCol = toCol === 6 ? 7 : 0;
     const rookToCol = toCol === 6 ? 5 : 3;
     board[fromRow][rookToCol] = board[fromRow][rookFromCol];
@@ -1641,7 +1643,7 @@ function makeMove(position, move) {
   if (touches(0, 0)) castling.q = false;
 
   // After a two-square pawn move, the skipped square can be captured en passant.
-  const enPassant = type === "P" && Math.abs(toRow - fromRow) === 2
+  const enPassant = isPawn && Math.abs(toRow - fromRow) === 2
     ? { row: (fromRow + toRow) / 2, col: fromCol }
     : null;
 
@@ -1651,7 +1653,7 @@ function makeMove(position, move) {
     turn: opponent(color),
     castling,
     enPassant,
-    halfmoveClock: type === "P" || captured ? 0 : position.halfmoveClock + 1,
+    halfmoveClock: isPawn || captured ? 0 : position.halfmoveClock + 1,
     fullmoveNumber: color === "b" ? position.fullmoveNumber + 1 : position.fullmoveNumber
   };
 }
