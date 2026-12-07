@@ -262,7 +262,7 @@ function insufficientMaterial(board) {
       if ((type === "N" || type === "B") && ++minorPieces > 1) return false;
     }
   }
-  return minorPieces <= 1;
+  return true;
 }
 
 // ---------------------------------------------------------------------
