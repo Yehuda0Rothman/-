@@ -256,15 +256,12 @@ function orderMoves(position, moves) {
 function createSearchState(position, history = []) {
   const positionCounts = new Map();
 
-  if (Array.isArray(history)) {
-    for (const fen of history) {
-      if (typeof fen !== "string" || !fen.trim()) continue;
-      try {
-        const key = repetitionKey(parseFEN(fen));
-        positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
-      } catch (error) {
-        // מתעלמים מרשומת FEN פגומה; שאר ההיסטוריה עדיין שימושית.
-      }
+  for (const fen of history) {
+    try {
+      const key = repetitionKey(parseFEN(fen));
+      positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
+    } catch {
+      // מתעלמים מרשומת FEN פגומה; שאר ההיסטוריה עדיין שימושית.
     }
   }
 
