@@ -277,6 +277,7 @@ function onServerMessage(event) {
     case "move_accepted":
       if (message.clock) setOnlineClock(message.clock);
       if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
+      else if (message.clock) updateClockDisplay();
       break;
     case "game_over":
       if (message.clock) setOnlineClock(message.clock);
