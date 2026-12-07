@@ -1211,7 +1211,7 @@ function hasLegalEnPassant(position) {
   if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
 
   for (let fromCol = ep.col - 1; fromCol <= ep.col + 1; fromCol += 2) {
-    if (fromCol < 0 || fromCol > 7 || fromRow < 0 || fromRow > 7) continue;
+    if (fromCol < 0 || fromCol > 7) continue;
     if (position.board[fromRow][fromCol] !== pawn) continue;
 
     const move = {
