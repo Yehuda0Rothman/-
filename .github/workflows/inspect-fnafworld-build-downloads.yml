@@ -16,37 +16,47 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Resolve download links and inspect file metadata
+      - name: Test Game Jolt download API request formats
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import requests, json
-          from urllib.parse import urlparse, unquote
-
-          ids = [1664357, 1730230, 1754595, 2069701]
+          import requests
+          ids = [1664357]
           s = requests.Session()
-          s.headers.update({"User-Agent": "Mozilla/5.0"})
+          s.headers.update({
+              "User-Agent": "Mozilla/5.0",
+              "Origin": "https://gamejolt.com",
+              "Referer": "https://gamejolt.com/games/FnafWorldUpdate3/488610",
+          })
+          overview = s.get(
+              "https://gamejolt.com/site-api/web/discover/games/overview/488610?ignore",
+              timeout=30
+          )
+          print("OVERVIEW", overview.status_code, "COOKIES", sorted(c.name for c in s.cookies))
+          overview.raise_for_status()
           for build_id in ids:
               endpoint = f"https://gamejolt.com/site-api/web/discover/games/builds/get-download-url/{build_id}"
-              r = s.post(endpoint, data="forceDownload:true", timeout=45)
-              print(f"BUILD {build_id} POST_STATUS {r.status_code}")
-              r.raise_for_status()
-              obj = r.json()
-              payload = obj.get("payload") or {}
-              url = payload.get("url")
-              print("RESPONSE_KEYS", sorted(obj.keys()), "PAYLOAD_KEYS", sorted(payload.keys()))
-              if not url:
-                  print("NO_DOWNLOAD_URL", json.dumps(obj, ensure_ascii=False)[:1200])
-                  continue
-              p = urlparse(url)
-              print("URL_HOST", p.netloc)
-              print("URL_PATH", unquote(p.path))
-              # HEAD is not reliable for every CDN, so use streamed GET without saving bytes.
-              h = s.get(url, stream=True, allow_redirects=True, timeout=60)
-              print("FILE_STATUS", h.status_code, "CONTENT_TYPE", h.headers.get("Content-Type"),
-                    "CONTENT_LENGTH", h.headers.get("Content-Length"),
-                    "CONTENT_DISPOSITION", h.headers.get("Content-Disposition"))
-              h.raise_for_status()
-              h.close()
+              tests = [
+                  ("raw_colon", {"data": "forceDownload:true"}),
+                  ("form_equals", {"data": {"forceDownload": "true"}}),
+                  ("json_boolean", {"json": {"forceDownload": True}}),
+                  ("json_text", {"data": '{"forceDownload":true}', "headers": {"Content-Type": "application/json"}}),
+                  ("empty_json", {"data": "{}"}),
+              ]
+              for label, kwargs in tests:
+                  try:
+                      headers = kwargs.pop("headers", {})
+                      r = s.post(endpoint, timeout=30, headers=headers, **kwargs)
+                      print("TEST", label, "STATUS", r.status_code, "BODY", r.text[:800].replace("\\n", " "))
+                      if r.ok:
+                          try:
+                              obj = r.json()
+                              payload = obj.get("payload") or {}
+                              if payload.get("url"):
+                                  print("URL_PRESENT", label, True)
+                          except Exception:
+                              pass
+                  except Exception as e:
+                      print("TEST", label, "ERROR", type(e).__name__, str(e)[:250])
           PY
