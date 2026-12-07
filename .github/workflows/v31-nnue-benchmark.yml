@@ -54,12 +54,7 @@ jobs:
           fs.writeFileSync('chess-v31/engine-benchmarks/nnue-candidate.js', html.slice(start + marker.length, end));
           NODE
       - name: Compare original V31 and V31 plus NNUE
-        run: |
-          node chess-v31/engine-benchmarks/bench.mjs \\
-            /tmp/v31-original.html \\
-            chess-v31/engine-benchmarks/nnue-candidate.js \\
-            "$STOCKFISH_BIN" nnue-results.csv \\
-            '250,500' '3' '80000'
+        run: node chess-v31/engine-benchmarks/bench.mjs /tmp/v31-original.html chess-v31/engine-benchmarks/nnue-candidate.js "$STOCKFISH_BIN" nnue-results.csv '250,500' '3' '80000'
       - name: Summarize paired position results
         run: |
           node --input-type=module <<'NODE'
