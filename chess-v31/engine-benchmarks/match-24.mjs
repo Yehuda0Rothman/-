@@ -10,6 +10,29 @@ if (!htmlPath || !stockfishPath || !outputDir) {
   console.error('Usage: node match-24.mjs <V31.html> <stockfish> <output-directory>');
   process.exit(2);
 }
+
+/*
+ * Temporary research helper: preserve the normal paired match, while also
+ * capturing the exact published Lozza 11.0 JS build for an NNUE-only port.
+ * This file is written into the existing match-results artifact; the V31
+ * engine source and the game-matching logic remain unchanged.
+ */
+fs.mkdirSync(outputDir, { recursive: true });
+const nnueReferencePath = outputDir + '/lozza11.0.js';
+await new Promise((resolve, reject) => {
+  const downloader = spawn('curl', [
+    '--fail', '--location', '--retry', '3',
+    '--output', nnueReferencePath,
+    'https://github.com/op12no2/lozza/releases/download/v11.0/lozza11.0.js'
+  ], { stdio: 'inherit' });
+  downloader.once('error', reject);
+  downloader.once('close', code => code === 0
+    ? resolve()
+    : reject(new Error('Lozza NNUE reference download failed: curl exit ' + code)));
+});
+if (fs.statSync(nnueReferencePath).size !== 668003) {
+  throw new Error('Unexpected Lozza reference size; refusing to use an unverified file');
+}
 const DEPTH = Number(process.env.DEPTH || 5);
 const JUDGE_NODES = Number(process.env.JUDGE_NODES || 25000);
 const OPENING_PLIES = Number(process.env.OPENING_PLIES || 8);
