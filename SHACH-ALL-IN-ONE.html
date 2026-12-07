@@ -1793,9 +1793,10 @@ function pieceScore(piece, row, col) {
 // מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
 // בסריקה אחת בודקים גם רגלי יריב בטורים הסמוכים וגם חסימה במסלול ההכתרה.
 function passedPawnBonus(position, color, row, col) {
-  const direction = color === "w" ? -1 : 1;
-  const promotionRow = color === "w" ? 0 : 7;
-  const enemyPawn = color === "w" ? "p" : "P";
+  const isWhite = color === "w";
+  const direction = isWhite ? -1 : 1;
+  const promotionRow = isWhite ? 0 : 7;
+  const enemyPawn = isWhite ? "p" : "P";
   let pathIsClear = true;
 
   for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
