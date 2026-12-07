@@ -719,7 +719,7 @@ class ChessSearchEngineX88 {
       const file = square & 7;
       const center = 7 - Math.abs(file * 2 - 7) - Math.abs(row * 2 - 7);
       score += sign * MATERIAL[type];
-      if (type !== X88.PAWN && type !== X88.KING) nonPawnMaterial += MATERIAL[type];
+      if (type !== X88.PAWN) nonPawnMaterial += MATERIAL[type];
       if (type === X88.KNIGHT) score += sign * center * 4;
       else if (type === X88.BISHOP) score += sign * center * 2;
       else if (type === X88.PAWN) {
