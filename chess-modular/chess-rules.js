@@ -309,11 +309,12 @@ function firstPieceInDirection(board, row, col, rowStep, colStep) {
 // אם אף בדיקה לא הצליחה — המשבצת בטוחה.
 function isSquareAttacked(board, row, col, byColor) {
   // Convert a type letter to this attacker's letter: "N" -> "N" or "n".
-  const own = type => (byColor === "w" ? type : type.toLowerCase());
+  const isWhite = byColor === "w";
+  const own = isWhite ? (type => type) : (type => type.toLowerCase());
 
   // Pawns attack diagonally forward. A white pawn attacking (row, col)
   // must stand one row BELOW it (row + 1); a black pawn one row above.
-  const pawnRow = byColor === "w" ? row + 1 : row - 1;
+  const pawnRow = isWhite ? row + 1 : row - 1;
   if (board[pawnRow]?.[col - 1] === own("P") ||
       board[pawnRow]?.[col + 1] === own("P")) return true;
 
