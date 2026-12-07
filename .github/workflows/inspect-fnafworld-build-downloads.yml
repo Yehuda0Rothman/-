@@ -1,0 +1,52 @@
+name: Inspect FNaF World Update 3 downloadable builds
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-fnafworld-build-downloads.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Resolve download links and inspect file metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import requests, json
+          from urllib.parse import urlparse, unquote
+
+          ids = [1664357, 1730230, 1754595, 2069701]
+          s = requests.Session()
+          s.headers.update({"User-Agent": "Mozilla/5.0"})
+          for build_id in ids:
+              endpoint = f"https://gamejolt.com/site-api/web/discover/games/builds/get-download-url/{build_id}"
+              r = s.post(endpoint, data="forceDownload:true", timeout=45)
+              print(f"BUILD {build_id} POST_STATUS {r.status_code}")
+              r.raise_for_status()
+              obj = r.json()
+              payload = obj.get("payload") or {}
+              url = payload.get("url")
+              print("RESPONSE_KEYS", sorted(obj.keys()), "PAYLOAD_KEYS", sorted(payload.keys()))
+              if not url:
+                  print("NO_DOWNLOAD_URL", json.dumps(obj, ensure_ascii=False)[:1200])
+                  continue
+              p = urlparse(url)
+              print("URL_HOST", p.netloc)
+              print("URL_PATH", unquote(p.path))
+              # HEAD is not reliable for every CDN, so use streamed GET without saving bytes.
+              h = s.get(url, stream=True, allow_redirects=True, timeout=60)
+              print("FILE_STATUS", h.status_code, "CONTENT_TYPE", h.headers.get("Content-Type"),
+                    "CONTENT_LENGTH", h.headers.get("Content-Length"),
+                    "CONTENT_DISPOSITION", h.headers.get("Content-Disposition"))
+              h.raise_for_status()
+              h.close()
+          PY
