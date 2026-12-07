@@ -5,9 +5,9 @@ import { performance } from 'node:perf_hooks';
 
 const htmlPath = process.argv[2] || 'chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html';
 const html = fs.readFileSync(htmlPath, 'utf8');
-const match = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/);
 assert.ok(match, 'V31 engine-source script must exist');
-assert.ok(html.includes('Leorik 3.1 NNUE network by Thomas Jahn'), 'MIT attribution must be embedded in HTML');
+assert.ok(html.includes('Copyright (c) 2023 Thomas Jahn'), 'full MIT notice must be embedded in HTML');
 
 const context = vm.createContext({
   console, performance, Date, Math, Map, Set, Object, Array, Number, String, Boolean,
@@ -15,7 +15,7 @@ const context = vm.createContext({
   Uint32Array, Float32Array, Float64Array
 });
 vm.runInContext(
-  match[1] + '\\n;globalThis.__v31 = { ChessPositionX88, ChessSearchEngineX88, NeuralAccumulator };',
+  match[1] + ';globalThis.__v31 = { ChessPositionX88, ChessSearchEngineX88, NeuralAccumulator };',
   context,
   { timeout: 20000, filename: 'v31-nnue-engine.js' }
 );
