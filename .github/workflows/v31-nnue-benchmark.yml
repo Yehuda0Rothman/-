@@ -1,0 +1,84 @@
+name: V31 NNUE paired position benchmark
+on:
+  push:
+    branches:
+      - experiment/v31-nnue-20261207
+    paths:
+      - chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
+      - chess-v31/engine-benchmarks/bench.mjs
+      - chess-v31/engine-benchmarks/positions.json
+      - .github/workflows/v31-nnue-benchmark.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the NNUE experiment
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch original V31 from main
+        run: |
+          git fetch origin main --depth=1
+          git show origin/main:chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html > /tmp/v31-original.html
+      - name: Download Stockfish 19
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
+          mkdir stockfish-bin
+          tar -xzf stockfish.tar.gz -C stockfish-bin
+          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} \\;
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' | head -n 1)"
+          test -n "$STOCKFISH_BIN"
+          echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
+      - name: Extract the candidate NNUE engine source
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html', 'utf8');
+          const match = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
+          if (!match) throw new Error('Missing NNUE engine-source script');
+          fs.writeFileSync('chess-v31/engine-benchmarks/nnue-candidate.js', match[1]);
+          NODE
+      - name: Compare original V31 and V31 plus NNUE
+        run: |
+          node chess-v31/engine-benchmarks/bench.mjs \\
+            /tmp/v31-original.html \\
+            chess-v31/engine-benchmarks/nnue-candidate.js \\
+            "$STOCKFISH_BIN" nnue-results.csv \\
+            '250,500' '3' '80000'
+      - name: Summarize paired position results
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const rows = fs.readFileSync('nnue-results.csv', 'utf8').trim().split(/\\r?\\n/).slice(1)
+            .map(line => line.split(',').map(value => value.replace(/^"|"$/g, '')));
+          const summary = {};
+          for (const row of rows) {
+            const engine = row[3];
+            const item = summary[engine] ||= { positions: 0, legal: 0, cpl: 0, depth: 0, nodes: 0, timeMs: 0 };
+            item.positions++;
+            item.legal += row[11] === 'true' ? 1 : 0;
+            item.cpl += Number(row[10] || 0);
+            item.depth += Number(row[5] || 0);
+            item.nodes += Number(row[6] || 0);
+            item.timeMs += Number(row[7] || 0);
+          }
+          for (const item of Object.values(summary)) {
+            for (const key of ['cpl', 'depth', 'nodes', 'timeMs']) item[key] = Number((item[key] / item.positions).toFixed(2));
+          }
+          console.log('=== NNUE POSITION BENCHMARK SUMMARY ===');
+          console.log(JSON.stringify(summary, null, 2));
+          NODE
+      - name: Upload benchmark CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: v31-nnue-position-benchmark-${{ github.run_number }}
+          path: nnue-results.csv
+          if-no-files-found: error
+          retention-days: 30
