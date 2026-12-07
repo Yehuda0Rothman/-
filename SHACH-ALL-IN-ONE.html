@@ -1374,8 +1374,7 @@ function addPawnMoves(position, row, col, moves) {
   }
 
   // Diagonal captures, including en passant.
-  for (const colStep of [-1, 1]) {
-    const toCol = col + colStep;
+  for (let toCol = col - 1; toCol <= col + 1; toCol += 2) {
     if (!isOnBoard(oneAhead, toCol)) continue;
     const target = board[oneAhead][toCol];
     if ((target && colorOf(target) !== turn) ||
