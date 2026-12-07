@@ -130,7 +130,7 @@ summary{color:var(--gold);cursor:pointer;font-weight:bold}
 // הם משבצות אמיתיות. בדיקה (square & 0x88) מזהה יציאה מגבולות הלוח.
 // מספר משבצת מחושב כך: שורה * 16 + טור.
 //
-// קידוד הכלים: 0 = ריק; 1–6 = כלים לבנים; 7–12 = כלים שחורים.
+// קידוד הכלים בביטים: 0 = ריק; 3 הביטים הנמוכים הם סוג הכלי וביט 3 מסמן שחור.
 // turn: 0 = לבן, 1 = שחור. מספרי הכלים מאפשרים לחשב צבע וסוג במהירות.
 //
 // הקובץ אחראי על מצב הלוח, יצירת מהלכים, ביצוע/ביטול מהלכים ו-hash.
@@ -146,6 +146,10 @@ const X88 = Object.freeze({
   CASTLE_WHITE_KING: 1, CASTLE_WHITE_QUEEN: 2,
   CASTLE_BLACK_KING: 4, CASTLE_BLACK_QUEEN: 8
 });
+const PIECE_TYPE_MASK = 0x07;
+const PIECE_SIDE_SHIFT = 3;
+const PIECE_SIDE_MASK = 1 << PIECE_SIDE_SHIFT;
+const PIECE_CODE_COUNT = 15;
 // מרחקי קפיצה בייצוג 0x88: פרש, מלך, רץ וצריח.
 const KNIGHT_STEPS = [-33, -31, -18, -14, 14, 18, 31, 33];
 const KING_STEPS = [-17, -16, -15, -1, 1, 15, 16, 17];
@@ -167,13 +171,13 @@ const ZOBRIST = (() => {
     seed ^= seed << 5;
     return seed >>> 0;
   };
-  const pieces = new Uint32Array(128 * 15);
+  const pieces = new Uint32Array(128 * PIECE_CODE_COUNT);
   for (let square = 0; square < 128; square += 1) {
     if (square & 0x88) continue;
     for (let oldPiece = 1; oldPiece <= 12; oldPiece += 1) {
       // שומרים על אותם ערכי Zobrist גם לאחר קידוד הכלים החדש.
       const piece = oldPiece <= 6 ? oldPiece : oldPiece + 2;
-      pieces[square * 15 + piece] = next();
+      pieces[square * PIECE_CODE_COUNT + piece] = next();
     }
   }
   const castling = Uint32Array.from({ length: 16 }, next);
@@ -183,8 +187,8 @@ const ZOBRIST = (() => {
 })();
 
 // פונקציות קטנות לפענוח קידוד כלי/מהלך ולבדיקה אם תא הוא חלק מהלוח.
-function sideOf(piece) { return (piece >>> 3) & 1; }
-function typeOf(piece) { return piece & 7; }
+function sideOf(piece) { return (piece & PIECE_SIDE_MASK) >>> PIECE_SIDE_SHIFT; }
+function typeOf(piece) { return piece & PIECE_TYPE_MASK; }
 function isBoardSquare(square) { return (square & 0x88) === 0; }
 // מהלך נשמר כמספר אחד: 7 ביטים למקור, 7 ליעד ו-3 לקידום.
 function moveFrom(move) { return move & 0x7f; }
@@ -297,7 +301,7 @@ class ChessPositionX88 {
     for (let square = 0; square < 128; square += 1) {
       if (square & 0x88) { square += 7; continue; }
       const piece = this.squares[square];
-      if (piece) hash ^= ZOBRIST.pieces[square * 15 + piece];
+      if (piece) hash ^= ZOBRIST.pieces[square * PIECE_CODE_COUNT + piece];
     }
     return hash >>> 0;
   }
@@ -318,8 +322,8 @@ class ChessPositionX88 {
   hasLegalEnPassantCapture() {
     if (this.epSquare < 0) return false;
     const side = this.turn;
-    const pawn = side === 0 ? X88.PAWN : X88.PAWN | 8;
-    const capturedPawn = side === 0 ? X88.PAWN | 8 : X88.PAWN;
+    const pawn = side === 0 ? X88.PAWN : X88.PAWN | PIECE_SIDE_MASK;
+    const capturedPawn = side === 0 ? X88.PAWN | PIECE_SIDE_MASK : X88.PAWN;
     const direction = side === 0 ? -16 : 16;
     const fromBase = this.epSquare - direction;
 
@@ -341,7 +345,7 @@ class ChessPositionX88 {
   // ואז קרני תנועה של רצים/צריחים/מלכות עד הכלי הראשון בכל כיוון.
   isSquareAttacked(square, bySide) {
     const board = this.squares;
-    const pieceOffset = (bySide << 3);
+    const pieceOffset = (bySide << PIECE_SIDE_SHIFT);
     const pawn = X88.PAWN + pieceOffset;
     if (bySide === 0) {
       if (board[square + 15] === pawn || board[square + 17] === pawn) return true;
@@ -399,7 +403,7 @@ class ChessPositionX88 {
     // side הוא הצד הנוכחי; enemy הוא היריב; כיוון הרגלי תלוי בצבע.
     const side = this.turn;
     const enemy = side ^ 1;
-    const pawn = X88.PAWN | (side << 3);
+    const pawn = X88.PAWN | (side << PIECE_SIDE_SHIFT);
     const pawnDirection = side === 0 ? -16 : 16;
     const startRank = side === 0 ? 6 : 1;
     const promotionRank = side === 0 ? 0 : 7;
@@ -463,12 +467,12 @@ class ChessPositionX88 {
         const longRight = side === 0 ? X88.CASTLE_WHITE_QUEEN : X88.CASTLE_BLACK_QUEEN;
         const home = side === 0 ? 116 : 4;
         const enemySide = side ^ 1;
-        if ((this.castling & shortRight) && board[home + 3] === X88.ROOK | (side << 3)
+        if ((this.castling & shortRight) && board[home + 3] === (X88.ROOK | (side << PIECE_SIDE_SHIFT))
           && !board[home + 1] && !board[home + 2]
           && !this.isSquareAttacked(home + 1, enemySide) && !this.isSquareAttacked(home + 2, enemySide)) {
           moves.push(encodeMove(home, home + 2));
         }
-        if ((this.castling & longRight) && board[home - 4] === X88.ROOK | (side << 3)
+        if ((this.castling & longRight) && board[home - 4] === (X88.ROOK | (side << PIECE_SIDE_SHIFT))
           && !board[home - 1] && !board[home - 2] && !board[home - 3]
           && !this.isSquareAttacked(home - 1, enemySide) && !this.isSquareAttacked(home - 2, enemySide)) {
           moves.push(encodeMove(home, home - 2));
@@ -516,26 +520,26 @@ class ChessPositionX88 {
       ^ ZOBRIST.castling[this.castling]
       ^ ZOBRIST.enPassant[this.epSquare + 1]
       ^ ZOBRIST.halfmove[Math.min(100, this.halfmoveClock)]
-      ^ ZOBRIST.pieces[from * 15 + moving];
+      ^ ZOBRIST.pieces[from * PIECE_CODE_COUNT + moving];
 
     this.squares[from] = 0;
     if (captured) {
-      hash ^= ZOBRIST.pieces[capturedSquare * 15 + captured];
+      hash ^= ZOBRIST.pieces[capturedSquare * PIECE_CODE_COUNT + captured];
       this.squares[capturedSquare] = 0;
     }
     if (isCastle) {
       undo.rookFrom = to > from ? from + 3 : from - 4;
       undo.rookTo = to > from ? from + 1 : from - 1;
       undo.rook = this.squares[undo.rookFrom];
-      hash ^= ZOBRIST.pieces[undo.rookFrom * 15 + undo.rook]
-        ^ ZOBRIST.pieces[undo.rookTo * 15 + undo.rook];
+      hash ^= ZOBRIST.pieces[undo.rookFrom * PIECE_CODE_COUNT + undo.rook]
+        ^ ZOBRIST.pieces[undo.rookTo * PIECE_CODE_COUNT + undo.rook];
       this.squares[undo.rookFrom] = 0;
       this.squares[undo.rookTo] = undo.rook;
     }
     // אם הרגלי קודם, מציבים את הכלי החדש; אחרת מציבים את הכלי המקורי.
-    const placed = promotion ? PROMOTION_TYPE[promotion] | (side << 3) : moving;
+    const placed = promotion ? PROMOTION_TYPE[promotion] | (side << PIECE_SIDE_SHIFT) : moving;
     this.squares[to] = placed;
-    hash ^= ZOBRIST.pieces[to * 15 + placed];
+    hash ^= ZOBRIST.pieces[to * PIECE_CODE_COUNT + placed];
     if (typeOf(moving) === X88.KING) {
       this.kingSquare[side] = to;
       this.castling &= side === 0
@@ -775,7 +779,7 @@ class ChessSearchEngineX88 {
     if (position.squares[to]) return position.squares[to];
     const moving = position.squares[moveFrom(move)];
     if (typeOf(moving) === X88.PAWN && to === position.epSquare) {
-      return X88.PAWN | ((position.turn ^ 1) << 3);
+      return X88.PAWN | ((position.turn ^ 1) << PIECE_SIDE_SHIFT);
     }
     return 0;
   }
