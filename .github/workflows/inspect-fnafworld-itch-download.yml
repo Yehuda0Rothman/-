@@ -1,0 +1,37 @@
+name: Inspect official itch.io demo download
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-fnafworld-itch-download.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public itch.io page for official file links
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import requests, re
+          from html import unescape
+          url="https://toychicaentertainment.itch.io/fnaf-world-update-3-reimagined"
+          s=requests.Session()
+          s.headers["User-Agent"]="Mozilla/5.0"
+          r=s.get(url,timeout=45)
+          print("STATUS",r.status_code,"FINAL_URL",r.url,"BYTES",len(r.content))
+          r.raise_for_status()
+          html=r.text
+          for term in ("0.8.9","0.8.8","upload_id","download"):
+              print("TERM",term,"COUNT",html.lower().count(term.lower()))
+          for m in re.finditer(r".{0,400}(?:0\.8\.9|0\.8\.8|upload_id|/download/).{0,500}",html,re.I|re.S):
+              snippet=re.sub(r"\\s+"," ",unescape(m.group(0)))
+              print("SNIPPET",snippet[:1200])
+          PY
