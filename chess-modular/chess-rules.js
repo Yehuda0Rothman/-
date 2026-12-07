@@ -259,7 +259,7 @@ function insufficientMaterial(board) {
       if (!piece) continue;
       const type = typeOf(piece);
       if (type === "P" || type === "R" || type === "Q") return false;
-      if (type === "N" || type === "B") minorPieces++;
+      if ((type === "N" || type === "B") && ++minorPieces > 1) return false;
     }
   }
   return minorPieces <= 1;
