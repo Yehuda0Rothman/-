@@ -6,6 +6,7 @@ on:
     paths:
       - chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
       - chess-v31/nnue-smoke.mjs
+      - chess-v31/nnue-checks.mjs
       - .github/workflows/v31-nnue-validation.yml
 permissions:
   contents: read
@@ -19,5 +20,5 @@ jobs:
           node-version: 22
       - name: Validate syntax, NNUE accumulators and search integration
         run: |
-          node --check chess-v31/nnue-checks.cjs
-          node chess-v31/nnue-checks.cjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
+          node --check chess-v31/nnue-checks.mjs
+          node chess-v31/nnue-checks.mjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
