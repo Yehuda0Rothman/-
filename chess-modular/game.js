@@ -248,7 +248,6 @@ function render() {
   const canClaimDraw = Boolean(claimableDrawReason());
   ui.claimDraw.hidden = !canClaimDraw;
   ui.claimDraw.disabled = !canClaimDraw || game.thinking || game.finished;
-  ui.undo.textContent = "בטל תור";
   ui.resign.disabled = !game.started || game.finished || game.thinking;
   const computerMode = selectedMode === "computer";
   ui.onlineCard.hidden = selectedMode !== "online";
@@ -736,19 +735,24 @@ function checkGameEnd() {
 // ---------------------------------------------------------------------
 
 // הסבר: מאפסת את מצב המשחק אחרי שבוחרים את ההגדרות ולוחצים "התחל משחק".
-function resetGameState() {
+function resetGamePosition(started) {
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
-  game.started = true;
-  game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
-  game.clock.activeColor = "w";
-  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? clockNow() : null;
+  game.started = started;
+  game.clock.startedAt = null;
   game.clock.onlineSnapshot = null;
   clearSelection();
   clearStats();
+}
+
+function resetGameState() {
+  resetGamePosition(true);
+  game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
+  game.clock.activeColor = "w";
+  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? clockNow() : null;
   setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל."
     : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
     : game.playerColor === "b" ? "משחק חדש — המחשב פותח בלבן."
@@ -761,15 +765,8 @@ function returnToSetup() {
   // מאונליין חוזרים לברירת המחדל של משחק נגד המחשב; בשאר המצבים
   // משאירים את סוג המשחק והצבע שנבחרו כדי שיהיה קל להתחיל שוב.
   const nextMode = game.mode === "online" ? "computer" : game.mode;
-  game.position = parseFEN(START_FEN);
-  game.history = [toFEN(game.position)];
-  game.moveList = [];
-  game.thinking = false;
-  game.finished = false;
-  game.started = false;
   game.mode = nextMode;
-  game.clock.startedAt = null;
-  game.clock.onlineSnapshot = null;
+  resetGamePosition(false);
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
   ui.setupDepthRow.hidden = nextMode !== "computer";

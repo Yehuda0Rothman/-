@@ -5,6 +5,8 @@ const { WebSocketServer, WebSocket } = require("ws");
 const { Chess } = require("chess.js");
 
 const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
+const ALLOWED_ROOM_TIMES = [0, 60000, 180000, 300000, 600000, 900000, 1800000];
+const ALLOWED_ROOM_INCREMENTS = [0, 1000, 2000, 3000, 5000, 10000];
 const ALLOWED_ORIGINS = new Set([
   "https://shach.onrender.com",
   "null",
@@ -64,13 +66,14 @@ function connectedPlayers(room) {
 }
 
 function clockSnapshot(room) {
+  const now = Date.now();
   const remaining = room.clock.remainingMs.slice();
   const activeSide = room.game.turn() === "w" ? 0 : 1;
 
   if (room.clock.startedAt !== null && !room.finished) {
     remaining[activeSide] = Math.max(
       0,
-      remaining[activeSide] - (Date.now() - room.clock.startedAt)
+      remaining[activeSide] - (now - room.clock.startedAt)
     );
   }
 
@@ -80,7 +83,17 @@ function clockSnapshot(room) {
     remaining,
     activeColor: room.game.turn(),
     running: room.clock.startedAt !== null && !room.finished,
-    serverNow: Date.now()
+    serverNow: now
+  };
+}
+
+function roomSnapshot(room, finished = room.finished) {
+  return {
+    fen: room.game.fen(),
+    history: room.history.slice(),
+    moves: room.moves.slice(),
+    finished,
+    clock: clockSnapshot(room)
   };
 }
 
@@ -90,11 +103,7 @@ function sendRoomState(ws, room, color, token, type) {
     room: room.id,
     color,
     token,
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: room.finished,
-    clock: clockSnapshot(room)
+    ...roomSnapshot(room)
   });
 }
 
@@ -102,11 +111,7 @@ function sendRoomError(ws, room, message) {
   send(ws, {
     type: "room_error",
     message,
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: room.finished,
-    clock: clockSnapshot(room)
+    ...roomSnapshot(room)
   });
 }
 
@@ -176,13 +181,7 @@ function finishGame(room, message) {
   room.clock.startedAt = null;
   room.finished = true;
 
-  const finalState = {
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: true,
-    clock: clockSnapshot(room)
-  };
+  const finalState = roomSnapshot(room);
 
   for (const player of room.players) {
     if (player) send(player.ws, { type: "game_over", message, ...finalState });
@@ -271,14 +270,11 @@ function attachPlayer(room, color, ws, token) {
 
 function createGameRoom(ws, message) {
   const id = createRoomCode();
-  const allowedTimes = [0, 60000, 180000, 300000, 600000, 900000, 1800000];
-  const allowedIncrements = [0, 1000, 2000, 3000, 5000, 10000];
-
   const requestedTime = Number(message.initialMs);
   const requestedIncrement = Number(message.incrementMs);
-  const initialMs = allowedTimes.includes(requestedTime) ? requestedTime : 600000;
+  const initialMs = ALLOWED_ROOM_TIMES.includes(requestedTime) ? requestedTime : 600000;
   const incrementMs =
-    initialMs && allowedIncrements.includes(requestedIncrement)
+    initialMs && ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)
       ? requestedIncrement
       : 0;
 
@@ -416,13 +412,7 @@ function handleMove(ws, room, message) {
     room.clock.startedAt = Date.now();
   }
 
-  const state = {
-    fen: room.game.fen(),
-    history: room.history.slice(),
-    moves: room.moves.slice(),
-    finished: Boolean(endMessage),
-    clock: clockSnapshot(room)
-  };
+  const state = roomSnapshot(room, Boolean(endMessage));
 
   send(ws, { type: "move_accepted", ...state });
 

@@ -248,6 +248,56 @@ assert.ok(Number.isFinite(qScore));
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
 assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
+// Room snapshots share one implementation and one consistent server timestamp.
+const clockSnapshotStart = serverSource.indexOf("function clockSnapshot(room)");
+const clockSnapshotEnd = serverSource.indexOf("\n}\n", clockSnapshotStart) + 2;
+const roomSnapshotStart = serverSource.indexOf("function roomSnapshot(room, finished = room.finished)");
+const roomSnapshotEnd = serverSource.indexOf("\n}\n", roomSnapshotStart) + 2;
+assert.ok(clockSnapshotStart >= 0 && clockSnapshotEnd > clockSnapshotStart);
+assert.ok(roomSnapshotStart > clockSnapshotStart && roomSnapshotEnd > roomSnapshotStart);
+const clockSnapshotSource = serverSource.slice(clockSnapshotStart, clockSnapshotEnd);
+assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 1);
+run(clockSnapshotSource);
+run(serverSource.slice(roomSnapshotStart, roomSnapshotEnd));
+const roomSnapshotResult = run(`
+(() => {
+  const room = {
+    game: { fen: () => "test-fen", turn: () => "w" },
+    history: ["start-fen", "test-fen"],
+    moves: ["e2e4"],
+    finished: false,
+    clock: {
+      initialMs: 300000,
+      incrementMs: 2000,
+      remainingMs: [250000, 300000],
+      startedAt: null
+    }
+  };
+  return roomSnapshot(room, true);
+})()
+`);
+assert.equal(roomSnapshotResult.fen, "test-fen");
+assert.equal(roomSnapshotResult.history.length, 2);
+assert.equal(roomSnapshotResult.moves[0], "e2e4");
+assert.equal(roomSnapshotResult.finished, true);
+assert.equal(roomSnapshotResult.clock.initialMs, 300000);
+assert.equal(roomSnapshotResult.clock.remaining[0], 250000);
+assert.equal(roomSnapshotResult.clock.activeColor, "w");
+assert.ok(Number.isFinite(roomSnapshotResult.clock.serverNow));
+assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
+assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
+assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
+assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
+assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 4);
+
+// The undo label lives in the HTML, so render() does not rewrite it repeatedly.
+assert.ok(!gameSource.includes('ui.undo.textContent = "בטל תור"'));
+assert.ok(fs.readFileSync("index.html", "utf8").includes('id="undo" class="action" disabled>בטל תור</button>'));
+
+// Both game-start and return-to-setup paths share their common reset.
+assert.ok(gameSource.includes("function resetGamePosition(started)"));
+assert.equal(gameSource.split("resetGamePosition(").length - 1, 3);
+
 // Guards already guaranteed by handleMove() must not be repeated later.
 const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");
 const messageHandlerStart = serverSource.indexOf("function handleMessage(ws, raw)", moveHandlerStart);
