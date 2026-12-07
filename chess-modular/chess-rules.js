@@ -156,8 +156,9 @@ function parseFEN(fen = START_FEN) {
       if (char >= "1" && char <= "8") {
         for (let i = 0; i < Number(char); i++) row.push(null);
       } else {
-        if (char === "K") kingSquares.w = { row: rowIndex, col: row.length };
-        if (char === "k") kingSquares.b = { row: rowIndex, col: row.length };
+        if (char === "K" || char === "k") {
+          kingSquares[char === "K" ? "w" : "b"] = { row: rowIndex, col: row.length };
+        }
         row.push(char);
       }
     }
