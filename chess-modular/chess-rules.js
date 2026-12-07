@@ -575,10 +575,11 @@ function isCapture(position, move) {
 // בדיקה מהירה האם קיים לפחות מהלך חוקי אחד, בלי לבנות רשימה מלאה.
 function hasLegalMove(position) {
   // בודקים כלי אחד בכל פעם, ועוצרים ברגע שמוצאים מהלך חוקי.
-  // כך לא יוצרים מראש רשימת מהלכים של כל הכלים בעמדה.
+  // משתמשים באותה רשימת מהלכים מחדש כדי לא ליצור מערך בכל משבצת.
+  const moves = [];
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const moves = [];
+      moves.length = 0;
       addPiecePseudoMoves(position, row, col, moves);
 
       for (const move of moves) {
