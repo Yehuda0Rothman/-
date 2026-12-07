@@ -14,9 +14,9 @@ const context = vm.createContext({
   console, performance, Date, Math, Map, Set, Object, Array, Number,
   String, Boolean, Error, Infinity, NaN
 });
-vm.runInContext(source + '\n;globalThis.__test = { ChessPositionX88, ChessSearchEngineX88, nnueWeights, initializeNNUE };',
+vm.runInContext(source + '\n;globalThis.__test = { ChessPositionX88, ChessSearchEngineX88, nnueWeights, initializeNNUE, ensureNNUE };',
   context, { timeout: 15000, filename: 'v31-nnue.js' });
-const { ChessPositionX88: Position, ChessSearchEngineX88: Search, nnueWeights, initializeNNUE } = context.__test;
+const { ChessPositionX88: Position, ChessSearchEngineX88: Search, nnueWeights, initializeNNUE, ensureNNUE } = context.__test;
 const weights = nnueWeights();
 if (weights.length !== 98689) throw new Error('Unexpected NNUE weight count: ' + weights.length);
 
@@ -28,8 +28,8 @@ function same(a, b) {
 }
 function verifyPosition(fen, label, requiredMoves = []) {
   const p = new Position(fen);
-  const beforeW = p.nnueWhite.slice(), beforeB = p.nnueBlack.slice();
-  const beforeCount = p.nnuePieceCount;
+  const beforeFrame = ensureNNUE(p).slice();
+  const beforeCount = p.nnuePieceCounts[p.nnuePly];
   const moves = p.generateLegalMoves();
   const ucis = moves.map(m => Position.moveToUci(m));
   for (const needed of requiredMoves) assert(ucis.includes(needed), label + ' missing legal move ' + needed);
@@ -37,23 +37,21 @@ function verifyPosition(fen, label, requiredMoves = []) {
     const undo = p.makeMove(move);
     const expected = { squares: p.squares, turn: p.turn };
     initializeNNUE(expected);
-    assert(same(p.nnueWhite, expected.nnueWhite), label + ' white accumulator mismatch after ' + Position.moveToUci(move));
-    assert(same(p.nnueBlack, expected.nnueBlack), label + ' black accumulator mismatch after ' + Position.moveToUci(move));
-    assert(p.nnuePieceCount === expected.nnuePieceCount, label + ' piece count mismatch after move');
+    assert(same(ensureNNUE(p), expected.nnueFrames[0]), label + ' accumulator mismatch after ' + Position.moveToUci(move));
+    assert(p.nnuePieceCounts[p.nnuePly] === expected.nnuePieceCounts[0], label + ' piece count mismatch after move');
     p.unmakeMove(undo);
-    assert(same(p.nnueWhite, beforeW), label + ' white accumulator failed to restore');
-    assert(same(p.nnueBlack, beforeB), label + ' black accumulator failed to restore');
-    assert(p.nnuePieceCount === beforeCount, label + ' piece count failed to restore');
+    assert(same(ensureNNUE(p), beforeFrame), label + ' accumulator failed to restore');
+    assert(p.nnuePieceCounts[p.nnuePly] === beforeCount, label + ' piece count failed to restore');
   }
   return { label, legalMoves: moves.length };
 }
 
 const initial = new Position();
-const startW = initial.nnueWhite.slice(), startB = initial.nnueBlack.slice();
+const startFrame = ensureNNUE(initial).slice();
 const perft4 = initial.perft(4);
 assert(perft4 === 197281, 'Initial-position perft(4) expected 197281, got ' + perft4);
-assert(same(initial.nnueWhite, startW) && same(initial.nnueBlack, startB),
-  'NNUE accumulators changed after complete perft make/unmake recursion');
+assert(same(ensureNNUE(initial), startFrame),
+  'NNUE accumulator changed after perft make/unmake recursion');
 
 const engine = new Search(150, 5);
 const evalStart = engine.evaluate(initial);
