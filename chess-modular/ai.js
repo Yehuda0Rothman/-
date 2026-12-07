@@ -128,7 +128,7 @@ function passedPawnBonus(position, color, row, col) {
   const kingSupportBonus = (7 - kingDistanceToPawn) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
   const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
-  return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (color === "w" ? 1 : -1);
+  return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (isWhite ? 1 : -1);
 }
 
 // בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
