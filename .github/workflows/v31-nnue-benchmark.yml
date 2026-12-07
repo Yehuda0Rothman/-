@@ -32,9 +32,15 @@ jobs:
           curl -L --fail --retry 3 -o stockfish.tar.gz https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz
           mkdir stockfish-bin
           tar -xzf stockfish.tar.gz -C stockfish-bin
-          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} +
-          find stockfish-bin -type f -name 'stockfish-linux-x86-64-universal' -exec chmod +x {} +
-          test -n "$STOCKFISH_BIN"
+          echo "Extracted files:"
+          find stockfish-bin -type f -maxdepth 5 -print
+          STOCKFISH_BIN="$(find stockfish-bin -type f -name 'stockfish*' -print -quit || true)"
+          if [ -z "$STOCKFISH_BIN" ]; then
+            echo "No Stockfish executable found in the release archive" >&2
+            exit 1
+          fi
+          chmod +x "$STOCKFISH_BIN"
+          echo "Using Stockfish executable: $STOCKFISH_BIN"
           echo "STOCKFISH_BIN=$STOCKFISH_BIN" >> "$GITHUB_ENV"
       - name: Extract the candidate NNUE engine source
         run: |
