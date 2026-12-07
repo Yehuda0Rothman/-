@@ -107,7 +107,7 @@ function passedPawnBonus(position, color, row, col) {
     for (let scanCol = Math.max(0, col - 1); scanCol <= Math.min(7, col + 1); scanCol++) {
       const piece = position.board[scanRow][scanCol];
       if (!piece) continue;
-      if (typeOf(piece) === "P" && colorOf(piece) !== color) return 0;
+      if (piece === (color === "w" ? "p" : "P")) return 0;
       if (scanCol === col) pathIsClear = false;
     }
   }
@@ -126,7 +126,7 @@ function passedPawnBonus(position, color, row, col) {
 
   const rowsAdvanced = color === "w" ? 6 - row : row - 1;
   const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
-  const kingSupportBonus = (7 - Math.min(7, kingDistanceToPawn)) * 5;
+  const kingSupportBonus = (7 - kingDistanceToPawn) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
   const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
   return pathIsClear ? bonus : Math.floor(bonus / 2);
@@ -154,7 +154,7 @@ function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
   );
 
   const approachBonus = (7 - kingDistance) * 12;
-  const edgeBonus = (3 - Math.min(3, edgeDistance)) * 18;
+  const edgeBonus = (3 - edgeDistance) * 18;
   const bonus = approachBonus + edgeBonus;
   return winnerColor === "w" ? bonus : -bonus;
 }
@@ -177,11 +177,9 @@ function evaluate(position) {
       const type = typeOf(piece);
       whiteScore += pieceScore(piece, row, col);
 
-      if (type !== "K") {
-        const value = PIECE_VALUES[type];
-        if (color === "w") whiteMaterial += value;
-        else blackMaterial += value;
-      }
+      const value = PIECE_VALUES[type];
+      if (color === "w") whiteMaterial += value;
+      else blackMaterial += value;
 
       if (type === "P") {
         const bonus = passedPawnBonus(position, color, row, col);
