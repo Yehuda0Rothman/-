@@ -281,7 +281,8 @@ function firstPieceInDirection(board, row, col, rowStep, colStep) {
   let r = row + rowStep;
   let c = col + colStep;
   while (isOnBoard(r, c)) {
-    if (board[r][c]) return board[r][c];
+    const piece = board[r][c];
+    if (piece) return piece;
     r += rowStep;
     c += colStep;
   }
