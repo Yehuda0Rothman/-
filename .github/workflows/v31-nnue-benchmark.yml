@@ -47,9 +47,11 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const html = fs.readFileSync('chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html', 'utf8');
-          const match = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
-          if (!match) throw new Error('Missing NNUE engine-source script');
-          fs.writeFileSync('chess-v31/engine-benchmarks/nnue-candidate.js', match[1]);
+          const marker = '<script id="engine-source">';
+          const start = html.indexOf(marker);
+          const end = html.indexOf('</script>', start + marker.length);
+          if (start < 0 || end < 0) throw new Error('Missing NNUE engine-source script');
+          fs.writeFileSync('chess-v31/engine-benchmarks/nnue-candidate.js', html.slice(start + marker.length, end));
           NODE
       - name: Compare original V31 and V31 plus NNUE
         run: |
