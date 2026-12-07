@@ -32,3 +32,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Third-party notice — JavaScript NNUE inference implementation
+
+The JavaScript NNUE accumulator/inference implementation is adapted from Mitchell D Chess.
+Upstream repository: https://github.com/mitchell-d00/Mitchell-D-Chess-
+Copyright (c) 2026 Mitchell D. McPhetridge
+Licence: MIT License (same permission and warranty terms reproduced above).
