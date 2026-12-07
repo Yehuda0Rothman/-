@@ -381,6 +381,15 @@ function addMove(moves, fromRow, fromCol, toRow, toCol, promotion = null) {
 //
 //   הכאות: בודקים את שתי המשבצות האלכסוניות קדימה. מותר להכות אם
 //   יש שם כלי של היריב, או אם זו משבצת ההכאה דרך הילוכו.
+// Reaching the last row creates four moves, one per promotion piece.
+function addPawnMove(moves, fromRow, fromCol, toRow, toCol, lastRow) {
+  if (toRow === lastRow) {
+    for (const piece of PROMOTION_PIECES) addMove(moves, fromRow, fromCol, toRow, toCol, piece);
+  } else {
+    addMove(moves, fromRow, fromCol, toRow, toCol);
+  }
+}
+
 function addPawnMoves(position, row, col, moves) {
   const { board, turn, enPassant } = position;
   const isWhite = turn === "w";
@@ -388,19 +397,10 @@ function addPawnMoves(position, row, col, moves) {
   const startRow = isWhite ? 6 : 1;
   const lastRow = isWhite ? 0 : 7;
 
-  // Reaching the last row creates four moves, one per promotion piece.
-  const addPawnMove = (toRow, toCol) => {
-    if (toRow === lastRow) {
-      for (const piece of PROMOTION_PIECES) addMove(moves, row, col, toRow, toCol, piece);
-    } else {
-      addMove(moves, row, col, toRow, toCol);
-    }
-  };
-
   // Forward one square (must be empty), then two squares from the start row.
   const oneAhead = row + direction;
   if (isOnBoard(oneAhead, col) && !board[oneAhead][col]) {
-    addPawnMove(oneAhead, col);
+    addPawnMove(moves, row, col, oneAhead, col, lastRow);
     const twoAhead = row + 2 * direction;
     if (row === startRow && !board[twoAhead][col]) {
       addMove(moves, row, col, twoAhead, col);
@@ -413,7 +413,7 @@ function addPawnMoves(position, row, col, moves) {
     const target = board[oneAhead][toCol];
     if ((target && colorOf(target) !== turn) ||
         (enPassant?.row === oneAhead && enPassant.col === toCol)) {
-      addPawnMove(oneAhead, toCol);
+      addPawnMove(moves, row, col, oneAhead, toCol, lastRow);
     }
   }
 }
