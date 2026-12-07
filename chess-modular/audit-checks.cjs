@@ -49,11 +49,11 @@ assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { sco
 
 // setOnlineClock changes stored state; its caller refreshes immediately only when
 // no render follows (the move_accepted message with a matching local position).
-const onlineSource = fs.readFileSync("online.js", "utf8");
+const onlineClockChecksSource = fs.readFileSync("online.js", "utf8");
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
 assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
-const acceptedMoveBranch = onlineSource.match(/case "move_accepted":[\s\S]*?break;/);
+const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
 assert.ok(acceptedMoveBranch && acceptedMoveBranch[0].includes("else if (message.clock) updateClockDisplay();"),
   "Accepted moves must refresh the clock when no render follows");
 
