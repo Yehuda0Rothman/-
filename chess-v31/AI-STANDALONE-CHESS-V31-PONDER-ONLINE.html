@@ -284,7 +284,8 @@ class ChessPositionX88 {
     let key = this.hash ^ ZOBRIST.halfmove[Math.min(100, this.halfmoveClock)];
     // לפי חוקי השחמט, en-passant משנה את זהות העמדה רק אם אפשר לבצע אותו כחוק.
     if (this.epSquare >= 0 && !this.hasLegalEnPassantCapture()) {
-      key ^= ZOBRIST.enPassant[this.epSquare + 1];
+      // מסירים את סימון en-passant הקיים ומחליפים אותו בסימון "אין יעד".
+      key ^= ZOBRIST.enPassant[this.epSquare + 1] ^ ZOBRIST.enPassant[0];
     }
     return key >>> 0;
   }
