@@ -113,7 +113,7 @@ function passedPawnBonus(position, color, row, col) {
 
   const ownKing = position.kingSquares[color];
   const enemyKing = position.kingSquares[color === "w" ? "b" : "w"];
-  const movesToPromotion = color === "w" ? row : 7 - row;
+  const movesToPromotion = Math.abs(row - promotionRow);
   const kingDistanceToPawn = Math.max(
     Math.abs(ownKing.row - row),
     Math.abs(ownKing.col - col)
