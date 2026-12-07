@@ -1809,7 +1809,7 @@ function passedPawnBonus(position, color, row, col) {
   }
 
   const ownKing = position.kingSquares[color];
-  const enemyKing = position.kingSquares[color === "w" ? "b" : "w"];
+  const enemyKing = position.kingSquares[opponent(color)];
   const movesToPromotion = Math.abs(row - promotionRow);
   const kingDistanceToPawn = Math.max(
     Math.abs(ownKing.row - row),
@@ -1837,7 +1837,7 @@ function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
   if (!winnerColor) return 0;
 
   const winningKing = position.kingSquares[winnerColor];
-  const defendingKing = position.kingSquares[winnerColor === "w" ? "b" : "w"];
+  const defendingKing = position.kingSquares[opponent(winnerColor)];
   const kingDistance = Math.max(
     Math.abs(winningKing.row - defendingKing.row),
     Math.abs(winningKing.col - defendingKing.col)
