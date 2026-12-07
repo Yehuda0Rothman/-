@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // טוענים את ליבת V31 מתוך קובץ המשחק העצמאי, בדיוק כפי שהדפדפן טוען אותה.
 const htmlPath = fileURLToPath(new URL("../AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html", import.meta.url));
 const html = fs.readFileSync(htmlPath, "utf8");
-const engineMatch = html.match(/<script id="engine-source">([\\s\\S]*?)<\\/script>/);
+const engineMatch = html.match(/<script id="engine-source">([\s\S]*?)<\/script>/);
 assert.ok(engineMatch, "Missing V31 engine-source script");
 
 const context = vm.createContext({
@@ -16,7 +16,7 @@ const context = vm.createContext({
   Boolean, Error, Infinity, NaN
 });
 vm.runInContext(
-  engineMatch[1] + "\\nglobalThis.__perftTest = { ChessPositionX88 };",
+  engineMatch[1] + "\nglobalThis.__perftTest = { ChessPositionX88 };",
   context,
   { timeout: 10000, filename: "v31-engine-source.js" }
 );
