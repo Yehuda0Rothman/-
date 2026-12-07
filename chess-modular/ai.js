@@ -123,7 +123,7 @@ function passedPawnBonus(position, color, row, col) {
     Math.abs(enemyKing.col - col)
   );
 
-  const rowsAdvanced = color === "w" ? 6 - row : row - 1;
+  const rowsAdvanced = 6 - movesToPromotion;
   const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
   const kingSupportBonus = (7 - kingDistanceToPawn) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
