@@ -1173,7 +1173,7 @@ function toFEN(position) {
   });
 
   let castling = "";
-  for (const right of ["K", "Q", "k", "q"]) {
+  for (const right of "KQkq") {
     if (position.castling[right]) castling += right;
   }
 
