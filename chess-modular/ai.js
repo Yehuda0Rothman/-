@@ -71,8 +71,7 @@ function centrality(row, col) {
 // הפונקציה מחשבת את ערך הכלי ואת בונוס המיקום, ואז מחזירה
 // ציון חיובי לכלי לבן וציון שלילי לכלי שחור.
 // כך אין צורך להעביר בנפרד סוג וצבע או לחשב אותם ב-evaluate().
-function pieceScore(piece, row, col) {
-  const type = piece.toUpperCase();
+function pieceScore(piece, row, col, type = typeOf(piece)) {
   const isWhite = piece === type;
 
   let score = PIECE_VALUES[type];
@@ -175,7 +174,7 @@ function evaluate(position) {
 
       const type = typeOf(piece);
       const color = piece === type ? "w" : "b";
-      whiteScore += pieceScore(piece, row, col);
+      whiteScore += pieceScore(piece, row, col, type);
 
       const value = PIECE_VALUES[type];
       if (color === "w") whiteMaterial += value;
@@ -213,7 +212,7 @@ function moveOrderScore(position, move) {
   const { fromRow, fromCol, toRow, toCol, promotion } = move;
   const piece = board[fromRow][fromCol];
   const type = typeOf(piece);
-  let delta = -pieceScore(piece, fromRow, fromCol);
+  let delta = -pieceScore(piece, fromRow, fromCol, type);
 
   const captured = board[toRow][toCol];
   if (captured) {
@@ -227,7 +226,7 @@ function moveOrderScore(position, move) {
   const movedPiece = promotion
     ? (position.turn === "w" ? promotion : promotion.toLowerCase())
     : piece;
-  delta += pieceScore(movedPiece, toRow, toCol);
+  delta += pieceScore(movedPiece, toRow, toCol, promotion || type);
 
   if (type === "K" && Math.abs(toCol - fromCol) === 2) {
     const rookFromCol = toCol === 6 ? 7 : 0;
