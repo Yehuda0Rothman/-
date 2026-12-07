@@ -2200,10 +2200,9 @@ function findBestMove(position, maxDepth, history = []) {
   // עומק החיפוש כבר נבדק במסך ההגדרות לפני הקריאה לכאן.
   const startTime = Date.now();
   const search = createSearchState(position, history);
-  const rootKey = search.rootKey;
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
-  if (rootMoves.length === 0 || isSearchDraw(position, search, rootKey)) {
+  if (rootMoves.length === 0 || isSearchDraw(position, search, search.rootKey)) {
     return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
   }
 
