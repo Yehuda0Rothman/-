@@ -15,23 +15,55 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect public itch.io page for official file links
+      - name: Test official itch.io public download flow
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import requests, re
-          from html import unescape
-          url="https://toychicaentertainment.itch.io/fnaf-world-update-3-reimagined"
+          import requests, re, json
+          from urllib.parse import urljoin, urlparse
+          base="https://toychicaentertainment.itch.io/fnaf-world-update-3-reimagined"
+          upload_id="691416"
           s=requests.Session()
-          s.headers["User-Agent"]="Mozilla/5.0"
-          r=s.get(url,timeout=45)
-          print("STATUS",r.status_code,"FINAL_URL",r.url,"BYTES",len(r.content))
-          r.raise_for_status()
-          html=r.text
-          for term in ("0.8.9","0.8.8","upload_id","download"):
-              print("TERM",term,"COUNT",html.lower().count(term.lower()))
-          for m in re.finditer(r".{0,400}(?:0\.8\.9|0\.8\.8|upload_id|/download/).{0,500}",html,re.I|re.S):
-              snippet=re.sub(r"\\s+"," ",unescape(m.group(0)))
-              print("SNIPPET",snippet[:1200])
+          s.headers.update({"User-Agent":"Mozilla/5.0"})
+          page=s.get(base,timeout=45)
+          print("PAGE",page.status_code,"COOKIES",[c.name for c in s.cookies])
+          page.raise_for_status()
+          html=page.text
+          patterns=[
+              r'<meta[^>]+name=["\']csrf-token["\'][^>]+content=["\']([^"\']+)',
+              r'<meta[^>]+name=["\']csrf_token["\'][^>]+content=["\']([^"\']+)',
+              r'name=["\']csrf_token["\']\s+value=["\']([^"\']+)',
+              r'csrf_token["\']?\s*[:=]\s*["\']([^"\']+)',
+          ]
+          csrf=None
+          for pattern in patterns:
+              m=re.search(pattern,html,re.I)
+              if m:
+                  csrf=m.group(1); break
+          print("CSRF_FOUND",bool(csrf),"HTML_HAS_UPLOAD_ID",upload_id in html)
+          if not csrf:
+              for m in re.finditer("csrf",html,re.I):
+                  print("CSRF_CONTEXT",html[max(0,m.start()-100):m.start()+220].replace("\\n"," ")[:350])
+          candidates=[
+              (f"{base}/file/{upload_id}?source=view_game&as_props=1&after_download_lightbox=true",
+               {"csrf_token":csrf} if csrf else {}),
+              (f"{base}/download_url",
+               {"csrf_token":csrf} if csrf else {}),
+          ]
+          for url,data in candidates:
+              try:
+                  r=s.post(url,data=data,headers={"X-Requested-With":"XMLHttpRequest","Referer":base},timeout=45)
+                  print("POST",url.split("/")[-1].split("?")[0],"STATUS",r.status_code,
+                        "TYPE",r.headers.get("Content-Type"),"TEXT",r.text[:600].replace("\\n"," "))
+                  if r.ok:
+                      try:
+                          obj=r.json()
+                          print("JSON_KEYS",sorted(obj.keys()),"HAS_URL",bool(obj.get("url")))
+                          if obj.get("url"):
+                              print("URL_HOST",urlparse(obj["url"]).netloc,"URL_PATH",urlparse(obj["url"]).path[-120:])
+                      except Exception:
+                          pass
+              except Exception as e:
+                  print("POST_ERROR",type(e).__name__,str(e)[:200])
           PY
