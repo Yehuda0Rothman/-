@@ -123,7 +123,7 @@ const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 // קבועי סוגי הכלים וביטי זכויות ההצרחה. Object.freeze מונע שינוי שלהם.
 const X88 = Object.freeze({
-  EMPTY: 0, PAWN: 1, KNIGHT: 2, BISHOP: 3, ROOK: 4, QUEEN: 5, KING: 6,
+  PAWN: 1, KNIGHT: 2, BISHOP: 3, ROOK: 4, QUEEN: 5, KING: 6,
   CASTLE_WHITE_KING: 1, CASTLE_WHITE_QUEEN: 2,
   CASTLE_BLACK_KING: 4, CASTLE_BLACK_QUEEN: 8
 });
@@ -177,7 +177,8 @@ class ChessPositionX88 {
     this.squares = new Uint8Array(128);
     // מצב תור וזכויות: מי משחק, הצרחות, en-passant ושעוני המשחק.
     this.turn = 0;
-    this.castling = 15;
+    this.castling = X88.CASTLE_WHITE_KING | X88.CASTLE_WHITE_QUEEN
+      | X88.CASTLE_BLACK_KING | X88.CASTLE_BLACK_QUEEN;
     this.epSquare = -1;
     this.halfmoveClock = 0;
     this.fullmoveNumber = 1;
@@ -220,10 +221,10 @@ class ChessPositionX88 {
     if (this.turn < 0) throw new Error("Invalid FEN side to move");
     this.castling = 0;
     if (fields[2] !== "-") {
-      if (fields[2].includes("K")) this.castling |= 1;
-      if (fields[2].includes("Q")) this.castling |= 2;
-      if (fields[2].includes("k")) this.castling |= 4;
-      if (fields[2].includes("q")) this.castling |= 8;
+      if (fields[2].includes("K")) this.castling |= X88.CASTLE_WHITE_KING;
+      if (fields[2].includes("Q")) this.castling |= X88.CASTLE_WHITE_QUEEN;
+      if (fields[2].includes("k")) this.castling |= X88.CASTLE_BLACK_KING;
+      if (fields[2].includes("q")) this.castling |= X88.CASTLE_BLACK_QUEEN;
     }
     this.epSquare = -1;
     if (fields[3] !== "-") {
@@ -443,8 +444,8 @@ class ChessPositionX88 {
       }
 
       if (type === X88.KING && !capturesOnly && !this.isInCheck(side)) {
-        const shortRight = side === 0 ? 1 : 4;
-        const longRight = side === 0 ? 2 : 8;
+        const shortRight = side === 0 ? X88.CASTLE_WHITE_KING : X88.CASTLE_BLACK_KING;
+        const longRight = side === 0 ? X88.CASTLE_WHITE_QUEEN : X88.CASTLE_BLACK_QUEEN;
         const home = side === 0 ? 116 : 4;
         const enemySide = side ^ 1;
         if ((this.castling & shortRight) && board[home + 3] === (side === 0 ? 4 : 10)
@@ -522,7 +523,9 @@ class ChessPositionX88 {
     hash ^= ZOBRIST.pieces[to * 13 + placed];
     if (typeOf(moving) === X88.KING) {
       this.kingSquare[side] = to;
-      this.castling &= side === 0 ? 12 : 3;
+      this.castling &= side === 0
+        ? ~(X88.CASTLE_WHITE_KING | X88.CASTLE_WHITE_QUEEN)
+        : ~(X88.CASTLE_BLACK_KING | X88.CASTLE_BLACK_QUEEN);
     }
     if (from === 116 || to === 116) this.castling &= ~3;
     if (from === 4 || to === 4) this.castling &= ~12;
@@ -1333,7 +1336,6 @@ self.onmessage = event => {
     const prepared = ponderBranches.get(board.toFEN()) || null;
     ponderBranches.clear();
     const cached = prepared && (prepared.done || prepared.engine.completedDepth > 0) ? prepared : null;
-    const preparedDepth = cached && cached.engine ? cached.engine.completedDepth : 0;
     let result;
     if (cached && cached.done) {
       result = Object.assign({}, cached.result, { nodes: cached.nodes, timeMs: 0 });
@@ -1344,8 +1346,6 @@ self.onmessage = event => {
       if (cached) result.nodes += cached.nodes;
     }
     result.ponderUsed = Boolean(cached);
-    result.preparedDepth = preparedDepth;
-    result.preparedNodes = cached ? cached.nodes : 0;
     self.postMessage({ id: data.id, result });
   } catch (error) {
     self.postMessage({ id: data.id, error: String(error && error.stack || error) });
@@ -1647,10 +1647,9 @@ function sendOnlineMessage(payload) {
   const socket = window.onlineSocket;
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     statusEl.textContent = "החיבור נותק. רענן את הדף כדי להתחבר מחדש.";
-    return false;
+    return;
   }
   socket.send(JSON.stringify(payload));
-  return true;
 }
 window.sendOnlineMove = function (uci) {
   sendOnlineMessage({ type: "move", uci });
