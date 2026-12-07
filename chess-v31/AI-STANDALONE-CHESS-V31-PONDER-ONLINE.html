@@ -179,8 +179,8 @@ const ZOBRIST = (() => {
 })();
 
 // פונקציות קטנות לפענוח קידוד כלי/מהלך ולבדיקה אם תא הוא חלק מהלוח.
-function sideOf(piece) { return piece > 6 ? 1 : 0; }
-function typeOf(piece) { return piece ? ((piece - 1) % 6) + 1 : 0; }
+function sideOf(piece) { return piece > X88.KING ? 1 : 0; }
+function typeOf(piece) { return piece ? ((piece - 1) % X88.KING) + 1 : 0; }
 function isBoardSquare(square) { return (square & 0x88) === 0; }
 // מהלך נשמר כמספר אחד: 7 ביטים למקור, 7 ליעד ו-3 לקידום.
 function moveFrom(move) { return move & 0x7f; }
@@ -276,10 +276,10 @@ class ChessPositionX88 {
       ranks.push(line);
     }
     let rights = "";
-    if (this.castling & 1) rights += "K";
-    if (this.castling & 2) rights += "Q";
-    if (this.castling & 4) rights += "k";
-    if (this.castling & 8) rights += "q";
+    if (this.castling & X88.CASTLE_WHITE_KING) rights += "K";
+    if (this.castling & X88.CASTLE_WHITE_QUEEN) rights += "Q";
+    if (this.castling & X88.CASTLE_BLACK_KING) rights += "k";
+    if (this.castling & X88.CASTLE_BLACK_QUEEN) rights += "q";
     const ep = this.epSquare < 0 ? "-" : String.fromCharCode(97 + (this.epSquare & 7)) + (8 - (this.epSquare >> 4));
     return ranks.join("/") + " " + (this.turn ? "b" : "w") + " " + (rights || "-") + " " + ep + " " + this.halfmoveClock + " " + this.fullmoveNumber;
   }
@@ -346,23 +346,24 @@ class ChessPositionX88 {
   // ואז קרני תנועה של רצים/צריחים/מלכות עד הכלי הראשון בכל כיוון.
   isSquareAttacked(square, bySide) {
     const board = this.squares;
-    const pawn = bySide === 0 ? 1 : 7;
+    const pieceOffset = bySide * 6;
+    const pawn = X88.PAWN + pieceOffset;
     if (bySide === 0) {
       if (board[square + 15] === pawn || board[square + 17] === pawn) return true;
     } else if (board[square - 15] === pawn || board[square - 17] === pawn) return true;
-    const knight = bySide === 0 ? 2 : 8;
+    const knight = X88.KNIGHT + pieceOffset;
     for (const step of KNIGHT_STEPS) {
       const from = square + step;
       if (isBoardSquare(from) && board[from] === knight) return true;
     }
-    const king = bySide === 0 ? 6 : 12;
+    const king = X88.KING + pieceOffset;
     for (const step of KING_STEPS) {
       const from = square + step;
       if (isBoardSquare(from) && board[from] === king) return true;
     }
-    const bishop = bySide === 0 ? 3 : 9;
-    const rook = bySide === 0 ? 4 : 10;
-    const queen = bySide === 0 ? 5 : 11;
+    const bishop = X88.BISHOP + pieceOffset;
+    const rook = X88.ROOK + pieceOffset;
+    const queen = X88.QUEEN + pieceOffset;
     for (const step of BISHOP_STEPS) {
       for (let from = square + step; isBoardSquare(from); from += step) {
         const piece = board[from];
@@ -403,7 +404,7 @@ class ChessPositionX88 {
     // side הוא הצד הנוכחי; enemy הוא היריב; כיוון הרגלי תלוי בצבע.
     const side = this.turn;
     const enemy = side ^ 1;
-    const pawn = side === 0 ? 1 : 7;
+    const pawn = X88.PAWN + side * 6;
     const pawnDirection = side === 0 ? -16 : 16;
     const startRank = side === 0 ? 6 : 1;
     const promotionRank = side === 0 ? 0 : 7;
@@ -467,12 +468,12 @@ class ChessPositionX88 {
         const longRight = side === 0 ? X88.CASTLE_WHITE_QUEEN : X88.CASTLE_BLACK_QUEEN;
         const home = side === 0 ? 116 : 4;
         const enemySide = side ^ 1;
-        if ((this.castling & shortRight) && board[home + 3] === (side === 0 ? 4 : 10)
+        if ((this.castling & shortRight) && board[home + 3] === X88.ROOK + side * 6
           && !board[home + 1] && !board[home + 2]
           && !this.isSquareAttacked(home + 1, enemySide) && !this.isSquareAttacked(home + 2, enemySide)) {
           moves.push(encodeMove(home, home + 2));
         }
-        if ((this.castling & longRight) && board[home - 4] === (side === 0 ? 4 : 10)
+        if ((this.castling & longRight) && board[home - 4] === X88.ROOK + side * 6
           && !board[home - 1] && !board[home - 2] && !board[home - 3]
           && !this.isSquareAttacked(home - 1, enemySide) && !this.isSquareAttacked(home - 2, enemySide)) {
           moves.push(encodeMove(home, home - 2));
@@ -537,7 +538,7 @@ class ChessPositionX88 {
       this.squares[undo.rookTo] = undo.rook;
     }
     // אם הרגלי קודם, מציבים את הכלי החדש; אחרת מציבים את הכלי המקורי.
-    const placed = promotion ? (side === 0 ? PROMOTION_TYPE[promotion] : PROMOTION_TYPE[promotion] + 6) : moving;
+    const placed = promotion ? PROMOTION_TYPE[promotion] + side * 6 : moving;
     this.squares[to] = placed;
     hash ^= ZOBRIST.pieces[to * 13 + placed];
     if (typeOf(moving) === X88.KING) {
@@ -546,12 +547,16 @@ class ChessPositionX88 {
         ? ~(X88.CASTLE_WHITE_KING | X88.CASTLE_WHITE_QUEEN)
         : ~(X88.CASTLE_BLACK_KING | X88.CASTLE_BLACK_QUEEN);
     }
-    if (from === 116 || to === 116) this.castling &= ~3;
-    if (from === 4 || to === 4) this.castling &= ~12;
-    if (from === 112 || to === 112) this.castling &= ~2;
-    if (from === 119 || to === 119) this.castling &= ~1;
-    if (from === 0 || to === 0) this.castling &= ~8;
-    if (from === 7 || to === 7) this.castling &= ~4;
+    if (from === 116 || to === 116) {
+      this.castling &= ~(X88.CASTLE_WHITE_KING | X88.CASTLE_WHITE_QUEEN);
+    }
+    if (from === 4 || to === 4) {
+      this.castling &= ~(X88.CASTLE_BLACK_KING | X88.CASTLE_BLACK_QUEEN);
+    }
+    if (from === 112 || to === 112) this.castling &= ~X88.CASTLE_WHITE_QUEEN;
+    if (from === 119 || to === 119) this.castling &= ~X88.CASTLE_WHITE_KING;
+    if (from === 0 || to === 0) this.castling &= ~X88.CASTLE_BLACK_QUEEN;
+    if (from === 7 || to === 7) this.castling &= ~X88.CASTLE_BLACK_KING;
     this.epSquare = isPawn && Math.abs(to - from) === 32 ? from + direction : -1;
     this.halfmoveClock = isPawn || captured ? 0 : this.halfmoveClock + 1;
     if (side === 1) this.fullmoveNumber += 1;
@@ -752,8 +757,8 @@ class ChessSearchEngineX88 {
       if (square & 0x88) { square += 7; continue; }
       const piece = position.squares[square];
       if (!piece) continue;
-      const side = piece > 6 ? 1 : 0;
-      const type = ((piece - 1) % 6) + 1;
+      const side = sideOf(piece);
+      const type = typeOf(piece);
       const sign = side === 0 ? 1 : -1;
       const row = square >> 4;
       const file = square & 7;
@@ -785,8 +790,8 @@ class ChessSearchEngineX88 {
     const to = moveTo(move);
     if (position.squares[to]) return position.squares[to];
     const moving = position.squares[moveFrom(move)];
-    if (((moving - 1) % 6) + 1 === X88.PAWN && to === position.epSquare) {
-      return position.turn === 0 ? 7 : 1;
+    if (typeOf(moving) === X88.PAWN && to === position.epSquare) {
+      return X88.PAWN + (position.turn ^ 1) * 6;
     }
     return 0;
   }
@@ -799,8 +804,8 @@ class ChessSearchEngineX88 {
     const promotion = movePromotion(move);
     const victim = this.capturedPiece(position, move);
     if (victim) {
-      const victimValue = MATERIAL[((victim - 1) % 6) + 1];
-      const attackerValue = MATERIAL[((moving - 1) % 6) + 1];
+      const victimValue = MATERIAL[typeOf(victim)];
+      const attackerValue = MATERIAL[typeOf(moving)];
       return 50000 + victimValue * 10 - attackerValue
         + (promotion ? MATERIAL[PROMOTION_TYPE[promotion]] : 0);
     }
@@ -869,8 +874,8 @@ class ChessSearchEngineX88 {
     for (let square = 0; square < 128; square += 1) {
       if (square & 0x88) { square += 7; continue; }
       const piece = position.squares[square];
-      if (!piece || (piece > 6 ? 1 : 0) !== position.turn) continue;
-      const type = ((piece - 1) % 6) + 1;
+      if (!piece || sideOf(piece) !== position.turn) continue;
+      const type = typeOf(piece);
       if (type === X88.ROOK || type === X88.QUEEN) return true;
       if (type === X88.BISHOP || type === X88.KNIGHT) {
         count += 1;
@@ -937,7 +942,7 @@ class ChessSearchEngineX88 {
 
     for (const move of moves) {
       const victim = this.capturedPiece(position, move);
-      const gain = victim ? MATERIAL[((victim - 1) % 6) + 1] : 0;
+      const gain = victim ? MATERIAL[typeOf(victim)] : 0;
       const isPromotion = movePromotion(move) !== 0;
       const undo = position.makeMove(move);
       let childKey = 0, pathAdded = false, score;
@@ -1545,7 +1550,7 @@ function renderBoard() {
       if (targets.some(move => moveTo(move) === square)) cell.classList.add(piece ? "capture-target" : "legal-target");
       if (piece) {
         const glyph = document.createElement("span");
-        glyph.className = "piece " + (piece <= 6 ? "white-piece" : "black-piece");
+        glyph.className = "piece " + (sideOf(piece) === 0 ? "white-piece" : "black-piece");
         glyph.textContent = SYMBOLS[piece];
         cell.appendChild(glyph);
       }
@@ -1615,7 +1620,7 @@ function onBoardClick(event) {
       return;
     }
   }
-  if (piece && (window.onlineMode ? (piece <= 6 ? 0 : 1) === window.onlineColor : piece <= 6)) {
+  if (piece && (window.onlineMode ? sideOf(piece) === window.onlineColor : sideOf(piece) === 0)) {
     selected = square;
     targets = position.generateLegalMoves().filter(move => moveFrom(move) === square);
   } else clearSelection();
