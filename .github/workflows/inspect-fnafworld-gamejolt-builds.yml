@@ -1,0 +1,47 @@
+name: Inspect FNaF World Update 3 build metadata
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-fnafworld-gamejolt-builds.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read public Game Jolt build metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import requests
+
+          url = "https://gamejolt.com/site-api/web/discover/games/overview/488610?ignore"
+          response = requests.get(
+              url,
+              headers={"User-Agent": "Mozilla/5.0"},
+              timeout=30,
+          )
+          print("HTTP_STATUS:", response.status_code)
+          response.raise_for_status()
+          data = response.json()
+          payload = data.get("payload", {})
+          builds = payload.get("builds", [])
+          print("BUILD_COUNT:", len(builds))
+          for index, build in enumerate(builds, 1):
+              # Do not print download tokens or signed URLs.
+              safe = {
+                  key: build.get(key)
+                  for key in ("id", "title", "name", "version", "type", "platform", "created_on")
+                  if key in build
+              }
+              print(f"BUILD_{index}:", json.dumps(safe, ensure_ascii=False, sort_keys=True))
+          PY
