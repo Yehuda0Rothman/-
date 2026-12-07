@@ -509,9 +509,11 @@ function addCastlingMoves(position, row, col, moves) {
 // כל הפונקציות מוסיפות לאותה רשימה moves, ובסוף מחזירים אותה.
 function addPiecePseudoMoves(position, row, col, moves) {
   const piece = position.board[row][col];
-  if (!piece || colorOf(piece) !== position.turn) return;
+  if (!piece) return;
+  const type = typeOf(piece);
+  if ((piece === type ? "w" : "b") !== position.turn) return;
 
-  switch (typeOf(piece)) {
+  switch (type) {
     case "P": addPawnMoves(position, row, col, moves); break;
     case "N": addStepMoves(position, row, col, KNIGHT_JUMPS, moves); break;
     case "B": addSlidingMoves(position, row, col, BISHOP_DIRECTIONS, moves); break;
