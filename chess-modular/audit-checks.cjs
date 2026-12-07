@@ -298,7 +298,7 @@ assert.ok(fs.readFileSync("index.html", "utf8").includes('id="undo" class="actio
 assert.ok(gameSource.includes("function resetGamePosition(started)"));
 assert.equal(gameSource.split("resetGamePosition(").length - 1, 3);
 
-const resetPositionFunction = gameSource.match(/function resetGamePosition\\(started\\) \\{[\\s\\S]*?\\n\\}/);
+const resetPositionFunction = gameSource.match(/function resetGamePosition\(started\) \{[\s\S]*?\n\}/);
 assert.ok(resetPositionFunction, "Missing shared game reset function");
 const resetResults = run(`
 (() => {
