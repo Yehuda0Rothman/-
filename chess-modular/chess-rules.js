@@ -412,7 +412,7 @@ function addPawnMoves(position, row, col, moves) {
     if (!isOnBoard(oneAhead, toCol)) continue;
     const target = board[oneAhead][toCol];
     if ((target && colorOf(target) !== turn) ||
-        (enPassant && enPassant.row === oneAhead && enPassant.col === toCol)) {
+        (enPassant?.row === oneAhead && enPassant.col === toCol)) {
       addPawnMove(oneAhead, toCol);
     }
   }
