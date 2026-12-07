@@ -1635,11 +1635,10 @@ function makeMove(position, move) {
   const castling = { ...position.castling };
   if (piece === "K") castling.K = castling.Q = false;
   if (piece === "k") castling.k = castling.q = false;
-  const touches = (r, c) => (fromRow === r && fromCol === c) || (toRow === r && toCol === c);
-  if (touches(7, 7)) castling.K = false;
-  if (touches(7, 0)) castling.Q = false;
-  if (touches(0, 7)) castling.k = false;
-  if (touches(0, 0)) castling.q = false;
+  if ((fromRow === 7 && fromCol === 7) || (toRow === 7 && toCol === 7)) castling.K = false;
+  if ((fromRow === 7 && fromCol === 0) || (toRow === 7 && toCol === 0)) castling.Q = false;
+  if ((fromRow === 0 && fromCol === 7) || (toRow === 0 && toCol === 7)) castling.k = false;
+  if ((fromRow === 0 && fromCol === 0) || (toRow === 0 && toCol === 0)) castling.q = false;
 
   // After a two-square pawn move, the skipped square can be captured en passant.
   const enPassant = isPawn && Math.abs(toRow - fromRow) === 2
