@@ -26,6 +26,11 @@ function perft(position, depth) {
 const counts = Array.from(run("[1, 2, 3, 4].map(d => perft(parseFEN(START_FEN), d))"));
 assert.deepEqual(counts, [20, 400, 8902, 197281]);
 
+// hasLegalMove uses its own early-exit path and must agree on terminal positions.
+assert.equal(run('hasLegalMove(parseFEN(START_FEN))'), true);
+assert.equal(run('hasLegalMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"))'), false);
+assert.equal(run('hasLegalMove(parseFEN("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))'), false);
+
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
@@ -222,15 +227,24 @@ const passedPawnEvaluation = run(`
   const far = parseFEN("7k/P7/8/8/8/8/8/4K3 w - - 0 1");
   const near = parseFEN("7k/P7/1K6/8/8/8/8/8 w - - 0 1");
   const blocked = parseFEN("7k/p7/P7/8/8/8/8/4K3 w - - 0 1");
+  const clearPath = parseFEN("7k/8/P7/8/8/8/8/4K3 w - - 0 1");
+  const blockedByPiece = parseFEN("7k/N7/P7/8/8/8/8/4K3 w - - 0 1");
+  const adjacentEnemyPawn = parseFEN("7k/1p6/P7/8/8/8/8/4K3 w - - 0 1");
   return {
     far: evaluate(far),
     near: evaluate(near),
-    blockedBonus: passedPawnBonus(blocked, "w", 2, 0)
+    blockedBonus: passedPawnBonus(blocked, "w", 2, 0),
+    clearPathBonus: passedPawnBonus(clearPath, "w", 2, 0),
+    blockedPathBonus: passedPawnBonus(blockedByPiece, "w", 2, 0),
+    adjacentPawnBonus: passedPawnBonus(adjacentEnemyPawn, "w", 2, 0)
   };
 })()
 `);
 assert.ok(passedPawnEvaluation.near > passedPawnEvaluation.far, "A passed pawn should be valued more when its king supports it");
 assert.equal(passedPawnEvaluation.blockedBonus, 0, "An enemy pawn in front must prevent passed-pawn scoring");
+assert.equal(passedPawnEvaluation.blockedPathBonus, Math.floor(passedPawnEvaluation.clearPathBonus / 2),
+  "A piece blocking the promotion file must halve the passed-pawn bonus");
+assert.equal(passedPawnEvaluation.adjacentPawnBonus, 0, "An enemy pawn on an adjacent file must prevent passed-pawn scoring");
 
 // An ended position returns no move and exposes no obsolete score field.
 const emptySearch = run(`
