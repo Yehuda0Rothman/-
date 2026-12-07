@@ -59,7 +59,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const rows = fs.readFileSync('nnue-results.csv', 'utf8').trim().split(/\\r?\\n/).slice(1)
+          const rows = fs.readFileSync('nnue-results.csv', 'utf8').trim().split(String.fromCharCode(10)).slice(1)
             .map(line => line.split(',').map(value => value.replace(/^"|"$/g, '')));
           const summary = {};
           for (const row of rows) {
