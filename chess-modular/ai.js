@@ -101,15 +101,13 @@ function pieceScore(piece, row, col) {
 function passedPawnBonus(position, color, row, col) {
   const direction = color === "w" ? -1 : 1;
   const promotionRow = color === "w" ? 0 : 7;
+  const enemyPawn = color === "w" ? "p" : "P";
   let pathIsClear = true;
 
   for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
-    for (let scanCol = Math.max(0, col - 1); scanCol <= Math.min(7, col + 1); scanCol++) {
-      const piece = position.board[scanRow][scanCol];
-      if (!piece) continue;
-      if (piece === (color === "w" ? "p" : "P")) return 0;
-      if (scanCol === col) pathIsClear = false;
-    }
+    const scan = position.board[scanRow];
+    if (scan[col - 1] === enemyPawn || scan[col] === enemyPawn || scan[col + 1] === enemyPawn) return 0;
+    if (scan[col]) pathIsClear = false;
   }
 
   const ownKing = position.kingSquares[color];
@@ -272,7 +270,7 @@ function createSearchState(position, history = []) {
   const currentKey = repetitionKey(position);
   if (!positionCounts.has(currentKey)) positionCounts.set(currentKey, 1);
 
-  return { nodes: 0, positionCounts, maxPly: 0 };
+  return { nodes: 0, positionCounts, rootKey: currentKey, maxPly: 0 };
 }
 
 // מוסיף עמדה למסלול החיפוש ומחזיר את הספירה לקדמותה ביציאה מהענף.
@@ -478,7 +476,7 @@ function alphaBeta(position, alpha, beta, ply, search, positionKey) {
 // אם הציון הכי טוב עד עכשיו — זוכרים גם את הציון וגם את המהלך.
 // בשורש אין beta (אין "יריב" מעלינו שמגביל), ולכן beta הוא אינסוף.
 function searchRoot(position, rootMoves, search) {
-  const key = repetitionKey(position);
+  const key = search.rootKey;
   let alpha = canClaimSearchDraw(position, search, key) ? 0 : -Infinity;
   let bestMove = rootMoves[0];
 
@@ -521,10 +519,9 @@ function searchRoot(position, rootMoves, search) {
 // בסוף מחזירים את המהלך, העומק שהושלם, מספר העמדות שנבדקו ומשך החיפוש.
 function findBestMove(position, maxDepth, history = []) {
   // מתקנים את הקלט לטווח המותר ושומרים על עומק שלם.
-  const targetDepth = Math.max(1, Math.min(MAX_DEPTH, Math.floor(Number(maxDepth) || 5)));
   const startTime = Date.now();
   const search = createSearchState(position, history);
-  const rootKey = repetitionKey(position);
+  const rootKey = search.rootKey;
 
   let rootMoves = orderMoves(position, generateLegalMoves(position));
   if (rootMoves.length === 0 || isSearchDraw(position, search, rootKey)) {
@@ -536,7 +533,7 @@ function findBestMove(position, maxDepth, history = []) {
   let completedDepth = 0;
 
   // מעמיקים בהדרגה; maxPly מגדיר את מספר חצאי-המהלכים מהשורש.
-  for (let depth = 1; depth <= targetDepth; depth++) {
+  for (let depth = 1; depth <= maxDepth; depth++) {
     search.maxPly = depth;
     const result = searchRoot(position, rootMoves, search);
     bestMove = result.move;
