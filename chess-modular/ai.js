@@ -173,8 +173,8 @@ function evaluate(position) {
       const piece = position.board[row][col];
       if (!piece) continue;
 
-      const color = colorOf(piece);
       const type = typeOf(piece);
+      const color = piece === type ? "w" : "b";
       whiteScore += pieceScore(piece, row, col);
 
       const value = PIECE_VALUES[type];
