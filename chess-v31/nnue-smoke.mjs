@@ -53,6 +53,28 @@ assert(perft4 === 197281, 'Initial-position perft(4) expected 197281, got ' + pe
 assert(same(ensureNNUE(initial), startFrame),
   'NNUE accumulator changed after perft make/unmake recursion');
 
+// Null Move משנה את הצד שבתורו, אך אינו משנה את תרומת הכלים לרשת.
+const nullPosition = new Position();
+const nullFrame = ensureNNUE(nullPosition).slice();
+const nullUndo = nullPosition.makeNullMove();
+assert(same(ensureNNUE(nullPosition), nullFrame), 'Null Move changed NNUE piece accumulators');
+nullPosition.unmakeMove(nullUndo);
+assert(same(ensureNNUE(nullPosition), nullFrame), 'Null Move failed to restore NNUE stack');
+
+// רצף מהלכים בודק invalidation ושימוש חוזר במטמון של עומקים שכבר חושבו.
+const sequence = new Position();
+const sequenceUndos = [];
+for (const uci of ['e2e4', 'e7e5', 'g1f3', 'b8c6']) {
+  const move = sequence.generateLegalMoves().find(m => Position.moveToUci(m) === uci);
+  assert(move !== undefined, 'Missing sequence move ' + uci);
+  sequenceUndos.push(sequence.makeMove(move));
+  const rebuilt = { squares: sequence.squares, turn: sequence.turn };
+  initializeNNUE(rebuilt);
+  assert(same(ensureNNUE(sequence), rebuilt.nnueFrames[0]), 'Multi-ply accumulator mismatch after ' + uci);
+}
+while (sequenceUndos.length) sequence.unmakeMove(sequenceUndos.pop());
+assert(same(ensureNNUE(sequence), startFrame), 'Multi-ply unmake did not restore root accumulator');
+
 const engine = new Search(150, 5);
 const evalStart = engine.evaluate(initial);
 assert(Number.isFinite(evalStart), 'NNUE evaluation is not finite');
