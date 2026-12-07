@@ -128,7 +128,7 @@ function passedPawnBonus(position, color, row, col) {
   const kingSupportBonus = (7 - kingDistanceToPawn) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
   const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
-  return pathIsClear ? bonus : Math.floor(bonus / 2);
+  return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (color === "w" ? 1 : -1);
 }
 
 // בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
@@ -181,8 +181,7 @@ function evaluate(position) {
       else blackMaterial += value;
 
       if (type === "P") {
-        const bonus = passedPawnBonus(position, color, row, col);
-        whiteScore += color === "w" ? bonus : -bonus;
+        whiteScore += passedPawnBonus(position, color, row, col);
       }
     }
   }
