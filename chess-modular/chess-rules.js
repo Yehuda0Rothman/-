@@ -649,13 +649,13 @@ function makeMove(position, move) {
   const kingSquares = type === "K"
     ? { ...position.kingSquares, [color]: { row: toRow, col: toCol } }
     : position.kingSquares;
-  let captured = board[toRow][toCol] !== null;
+  const captured = board[toRow][toCol] !== null ||
+    (type === "P" && fromCol !== toCol);
 
   // En passant: a pawn moves diagonally onto an empty square and captures
   // the enemy pawn standing next to it (same row it started on).
   if (type === "P" && fromCol !== toCol && !board[toRow][toCol]) {
     board[fromRow][toCol] = null;
-    captured = true;
   }
 
   // Castling: the king moves two squares, so move the rook next to it.
