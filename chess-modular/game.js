@@ -324,10 +324,6 @@ function clearAnalysisBar() {
 
 // ציון החיפוש נמדד מנקודת המבט של הצד שביצע את המהלך.
 // הסרגל מציג תמיד את היתרון מנקודת המבט של הלבן.
-function scoreFromWhiteView(movingColor, score) {
-  return movingColor === "w" ? score : -score;
-}
-
 function updateAnalysisBar(whiteScore) {
   if (!game.started || game.mode !== "computer" || online.active ||
       !ui.analysisScore || !ui.analysisBlack || !ui.analysisWhite || !ui.analysisBar) return;
@@ -384,7 +380,6 @@ function clockNow() {
 function setOnlineClock(snapshot) {
   if (!snapshot) return;
   game.clock.onlineSnapshot = { ...snapshot, receivedAt: clockNow() };
-  updateClockDisplay();
 }
 
 function clockValue(color) {
@@ -432,7 +427,6 @@ function updateClockDisplay() {
 function finishOnTime(color) {
   const index = color === "w" ? 0 : 1;
   game.clock.remainingMs[index] = 0;
-  game.clock.startedAt = null;
 
   const loser = color === "w" ? "הלבן" : "השחור";
   const winner = color === "w" ? "השחור" : "הלבן";
@@ -645,7 +639,7 @@ function computerMove() {
       render();
       return;
     }
-    if (result.move) updateAnalysisBar(scoreFromWhiteView(computerColor, result.score));
+    if (result.move) updateAnalysisBar(computerColor === "w" ? result.score : -result.score);
     afterMove();
   }, 30);
 }
