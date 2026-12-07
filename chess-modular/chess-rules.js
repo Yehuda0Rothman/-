@@ -230,10 +230,11 @@ function hasLegalEnPassant(position) {
   const ep = position.enPassant;
   if (!ep) return false;
 
-  const direction = position.turn === "w" ? -1 : 1;
+  const isWhite = position.turn === "w";
+  const direction = isWhite ? -1 : 1;
   const fromRow = ep.row - direction;
-  const pawn = position.turn === "w" ? "P" : "p";
-  const capturedPawn = position.turn === "w" ? "p" : "P";
+  const pawn = isWhite ? "P" : "p";
+  const capturedPawn = isWhite ? "p" : "P";
 
   if (position.board[fromRow]?.[ep.col] !== capturedPawn) return false;
 
