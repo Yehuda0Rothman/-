@@ -381,9 +381,10 @@ function addMove(moves, fromRow, fromCol, toRow, toCol, promotion = null) {
 //   יש שם כלי של היריב, או אם זו משבצת ההכאה דרך הילוכו.
 function addPawnMoves(position, row, col, moves) {
   const { board, turn, enPassant } = position;
-  const direction = turn === "w" ? -1 : 1; // white moves up (toward row 0)
-  const startRow = turn === "w" ? 6 : 1;
-  const lastRow = turn === "w" ? 0 : 7;
+  const isWhite = turn === "w";
+  const direction = isWhite ? -1 : 1; // white moves up (toward row 0)
+  const startRow = isWhite ? 6 : 1;
+  const lastRow = isWhite ? 0 : 7;
 
   // Reaching the last row creates four moves, one per promotion piece.
   const addPawnMove = (toRow, toCol) => {
@@ -476,21 +477,22 @@ function addSlidingMoves(position, row, col, directions, moves) {
 // חייבת להיות ריקה, אבל לא חייבת להיות בטוחה — כי המלך לא עובר דרכה.
 function addCastlingMoves(position, row, col, moves) {
   const { board, turn, castling } = position;
-  const homeRow = turn === "w" ? 7 : 0;
+  const isWhite = turn === "w";
+  const homeRow = isWhite ? 7 : 0;
   if (row !== homeRow || col !== 4) return;
 
   const enemy = opponent(turn);
-  const rook = turn === "w" ? "R" : "r";
+  const rook = isWhite ? "R" : "r";
   const safe = c => !isSquareAttacked(board, homeRow, c, enemy);
   const empty = c => !board[homeRow][c];
   if (!safe(4)) return; // cannot castle out of check
 
-  const kingSide = turn === "w" ? castling.K : castling.k;
+  const kingSide = isWhite ? castling.K : castling.k;
   if (kingSide && board[homeRow][7] === rook && empty(5) && empty(6) && safe(5) && safe(6)) {
     addMove(moves, homeRow, 4, homeRow, 6);
   }
 
-  const queenSide = turn === "w" ? castling.Q : castling.q;
+  const queenSide = isWhite ? castling.Q : castling.q;
   if (queenSide && board[homeRow][0] === rook && empty(1) && empty(2) && empty(3) && safe(3) && safe(2)) {
     addMove(moves, homeRow, 4, homeRow, 2);
   }
