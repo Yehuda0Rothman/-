@@ -105,7 +105,7 @@ summary{color:var(--gold);cursor:pointer;font-weight:bold}
 <script id="engine-source">
 "use strict";
 // ================================================================
-// מנגנון הלוח של V30 – ייצוג 0x88
+// מנגנון הלוח של V31 – ייצוג 0x88
 // ================================================================
 // הלוח נשמר במערך בן 128 תאים. כל שורה תופסת 16 תאים, אבל רק 8 מהם
 // הם משבצות אמיתיות. בדיקה (square & 0x88) מזהה יציאה מגבולות הלוח.
@@ -628,9 +628,9 @@ class ChessPositionX88 {
 }
 
 // ================================================================
-// מנוע החיפוש של V30 (ניסוי LMP)
+// מנוע החיפוש של V31
 // ================================================================
-// הקובץ מקבל מצב לוח מ-v27-x88.js ומחפש עבורו את המהלך הטוב ביותר.
+// המנוע מקבל מצב לוח מסוג ChessPositionX88 ומחפש עבורו את המהלך הטוב ביותר.
 //
 // מילון מושגים:
 // • Negamax: גרסה מקוצרת של Minimax. מחפשים מנקודת המבט של מי שתורו,
@@ -656,6 +656,23 @@ const TT_LOWER = 2;
 const TT_UPPER = 3;
 const MAX_PLY = 128;
 const MATERIAL = [0, 100, 320, 335, 500, 900, 0];
+
+// בדיקת חומר לא מספיק למט. אותה פונקציה משמשת את החיפוש ואת ממשק המשחק.
+function isInsufficientMaterial(position) {
+  let minors = 0;
+  for (let square = 0; square < 128; square += 1) {
+    if (square & 0x88) { square += 7; continue; }
+    const piece = position.squares[square];
+    if (!piece) continue;
+    const type = typeOf(piece);
+    if (type === X88.PAWN || type === X88.ROOK || type === X88.QUEEN) return false;
+    if (type === X88.KNIGHT || type === X88.BISHOP) {
+      minors += 1;
+      if (minors > 1) return false;
+    }
+  }
+  return true;
+}
 
 // מחזיר זמן במילישניות; performance מדויק יותר בדפדפן ו-Date הוא גיבוי.
 function now() {
@@ -840,24 +857,6 @@ class ChessSearchEngineX88 {
     return count >= 2 && value >= 640;
   }
 
-  // מזהה תיקו פשוט של מלך מול מלך או מלך מול מלך וכלי קל יחיד.
-  // ברוב העמדות נעצרים מיד ברגלי/צריח/מלכה או בכלי הקל השני.
-  isInsufficientMaterial(position) {
-    let minors = 0;
-    for (let square = 0; square < 128; square += 1) {
-      if (square & 0x88) { square += 7; continue; }
-      const piece = position.squares[square];
-      if (!piece) continue;
-      const type = typeOf(piece);
-      if (type === X88.PAWN || type === X88.ROOK || type === X88.QUEEN) return false;
-      if (type === X88.KNIGHT || type === X88.BISHOP) {
-        minors += 1;
-        if (minors > 1) return false;
-      }
-    }
-    return true;
-  }
-
   // מוסיף מצב לנתיב החיפוש לצורך זיהוי חזרות.
   pushPath(key) {
     this.pathCounts.set(key, (this.pathCounts.get(key) || 0) + 1);
@@ -880,7 +879,7 @@ class ChessSearchEngineX88 {
       if (!inCheck) return 0;
       return position.generateLegalMoves().length ? 0 : -MATE + ply;
     }
-    if (this.isInsufficientMaterial(position)) {
+    if (isInsufficientMaterial(position)) {
       if (inCheck && !position.generateLegalMoves().length) return -MATE + ply;
       return 0;
     }
@@ -948,7 +947,7 @@ class ChessSearchEngineX88 {
       if (!inCheck) return 0;
       return position.generateLegalMoves().length ? 0 : -MATE + ply;
     }
-    if (this.isInsufficientMaterial(position)) {
+    if (isInsufficientMaterial(position)) {
       if (inCheck && !position.generateLegalMoves().length) return -MATE + ply;
       return 0;
     }
@@ -1142,7 +1141,7 @@ class ChessSearchEngineX88 {
 
     const rootMoves = preparedRootMoves || position.generateLegalMoves();
     const rootIsDraw = position.halfmoveClock >= 100
-      || this.isInsufficientMaterial(position)
+      || isInsufficientMaterial(position)
       || (this.pathCounts.get(rootKey) || 0) >= 3;
     if (!rootMoves.length || rootIsDraw) {
       const score = !rootMoves.length && position.isInCheck() ? -MATE : 0;
@@ -1396,28 +1395,6 @@ function clearSelection() {
   targets = [];
 }
 
-// מפתח חזרה: פריסת הכלים, הצד שבתור, זכויות הצרחה ו-en-passant.
-function repetitionKey(fen) {
-  const fields = String(fen).split(" ");
-  if (fields.length < 4 || fields[3] === "-") return fields.slice(0, 4).join(" ");
-  const board = new ChessPositionX88(fen);
-  if (!board.hasLegalEnPassantCapture()) board.epSquare = -1;
-  return board.toFEN().split(" ").slice(0, 4).join(" ");
-}
-
-function insufficientMaterial() {
-  let minors = 0;
-  for (let square = 0; square < 128; square += 1) {
-    if (square & 0x88) { square += 7; continue; }
-    const piece = position.squares[square];
-    if (!piece) continue;
-    const type = typeOf(piece);
-    if (type === X88.PAWN || type === X88.ROOK || type === X88.QUEEN) return false;
-    if (type === X88.KNIGHT || type === X88.BISHOP) minors += 1;
-  }
-  return minors <= 1;
-}
-
 // בדיקת סיום אחרי מהלך: מט, פט ושלושת מקרי התיקו הפשוטים.
 function checkGameEnd() {
   const legal = position.generateLegalMoves();
@@ -1433,13 +1410,13 @@ function checkGameEnd() {
     statusEl.textContent = "תיקו לפי כלל 50 המהלכים.";
     return;
   }
-  const key = repetitionKey(position.toFEN());
-  if (history.filter(fen => repetitionKey(fen) === key).length >= 3) {
+  const key = position.repetitionKey();
+  if (history.filter(fen => new ChessPositionX88(fen).repetitionKey() === key).length >= 3) {
     finished = true;
     statusEl.textContent = "תיקו בחזרה משולשת.";
     return;
   }
-  if (insufficientMaterial()) {
+  if (isInsufficientMaterial(position)) {
     finished = true;
     statusEl.textContent = "תיקו בגלל חומר לא מספיק למט.";
   }
@@ -1640,7 +1617,6 @@ window.onlineMode = false;
 window.onlineReady = false;
 window.onlineColor = null;
 window.onlineSocket = null;
-window.onlineRoomId = null;
 const onlineInfo = document.getElementById("onlineInfo");
 const onlineInfoText = document.getElementById("onlineInfoText");
 const inviteLinkInput = document.getElementById("inviteLink");
@@ -1661,8 +1637,7 @@ function applyOnlineState(message) {
   else if (message.fen) history = [message.fen];
   if (Array.isArray(message.moves)) moves = message.moves.slice();
   lastMove = -1;
-  selected = -1;
-  targets = [];
+  clearSelection();
   finished = Boolean(message.finished);
   thinking = false;
   render();
@@ -1690,8 +1665,7 @@ window.leaveOnlineGame = function () {
   window.onlineMode = false;
   window.onlineReady = false;
   window.onlineColor = null;
-  window.onlineRoomId = null;
-  onlineInfo.hidden = true;
+    onlineInfo.hidden = true;
   modeLabelEl.textContent = "אתה משחק בלבן · המחשב בשחור";
   const address = new URL(location.href);
   address.searchParams.delete("room");
@@ -1721,7 +1695,6 @@ function startOnlineGame(action, room) {
     let message;
     try { message = JSON.parse(event.data); } catch (_) { return; }
     if (message.type === "room_created" || message.type === "room_joined") {
-      window.onlineRoomId = message.room;
       window.onlineColor = message.color;
       sessionStorage.setItem("chess-room-token:" + message.room, message.token);
       roomCodeInput.value = message.room;
