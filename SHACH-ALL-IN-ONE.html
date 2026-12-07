@@ -1289,14 +1289,11 @@ function isSquareAttacked(board, row, col, byColor) {
     if (board[row + dr]?.[col + dc] === own("K")) return true;
   }
 
-  // Sliding pieces: look along each line for the first piece.
-  for (const [dr, dc] of BISHOP_DIRECTIONS) {
+  // A bishop uses diagonals, a rook uses straight lines, and a queen uses both.
+  for (const [dr, dc] of QUEEN_DIRECTIONS) {
     const piece = firstPieceInDirection(board, row, col, dr, dc);
-    if (piece === own("B") || piece === own("Q")) return true;
-  }
-  for (const [dr, dc] of ROOK_DIRECTIONS) {
-    const piece = firstPieceInDirection(board, row, col, dr, dc);
-    if (piece === own("R") || piece === own("Q")) return true;
+    const isDiagonal = dr !== 0 && dc !== 0;
+    if (piece === own("Q") || piece === own(isDiagonal ? "B" : "R")) return true;
   }
   return false;
 }
