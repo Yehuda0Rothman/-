@@ -526,13 +526,13 @@ function addPiecePseudoMoves(position, row, col, moves) {
 
 function generatePseudoMoves(position, fromSquare = null) {
   const moves = [];
-  const firstRow = fromSquare ? fromSquare.row : 0;
-  const lastRow = fromSquare ? firstRow + 1 : 8;
-  const firstCol = fromSquare ? fromSquare.col : 0;
-  const lastCol = fromSquare ? firstCol + 1 : 8;
+  if (fromSquare) {
+    addPiecePseudoMoves(position, fromSquare.row, fromSquare.col, moves);
+    return moves;
+  }
 
-  for (let row = firstRow; row < lastRow; row++) {
-    for (let col = firstCol; col < lastCol; col++) {
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
       addPiecePseudoMoves(position, row, col, moves);
     }
   }
