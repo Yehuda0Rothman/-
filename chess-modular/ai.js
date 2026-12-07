@@ -106,7 +106,8 @@ function passedPawnBonus(position, color, row, col) {
 
   for (let scanRow = row + direction; scanRow >= 0 && scanRow < 8; scanRow += direction) {
     const scan = position.board[scanRow];
-    if (scan[col - 1] === enemyPawn || scan[col] === enemyPawn || scan[col + 1] === enemyPawn) return 0;
+    if (scan[col - 1] === enemyPawn ||
+        scan[col] === enemyPawn || scan[col + 1] === enemyPawn) return 0;
     if (scan[col]) pathIsClear = false;
   }
 
@@ -518,7 +519,7 @@ function searchRoot(position, rootMoves, search) {
 //   • אם מצאנו מט כפוי — אין טעם לחפש עמוק יותר, עוצרים.
 // בסוף מחזירים את המהלך, העומק שהושלם, מספר העמדות שנבדקו ומשך החיפוש.
 function findBestMove(position, maxDepth, history = []) {
-  // מתקנים את הקלט לטווח המותר ושומרים על עומק שלם.
+  // עומק החיפוש כבר נבדק במסך ההגדרות לפני הקריאה לכאן.
   const startTime = Date.now();
   const search = createSearchState(position, history);
   const rootKey = search.rootKey;
