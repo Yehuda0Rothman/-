@@ -1418,9 +1418,8 @@ function addSlidingMoves(position, row, col, directions, moves) {
     let toCol = col + dc;
     while (isOnBoard(toRow, toCol)) {
       const target = position.board[toRow][toCol];
-      if (target && colorOf(target) === position.turn) break;
-      addMove(moves, row, col, toRow, toCol);
-      if (target) break; // an enemy piece can be captured, but blocks the ray
+      if (!target || colorOf(target) !== position.turn) addMove(moves, row, col, toRow, toCol);
+      if (target) break; // any piece blocks the ray
       toRow += dr;
       toCol += dc;
     }
