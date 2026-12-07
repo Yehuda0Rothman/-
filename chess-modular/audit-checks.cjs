@@ -61,7 +61,8 @@ assert.ok(/\.analysis-column\s*\{[^}]*pointer-events:\s*none/.test(styleSource),
 assert.ok(styleSource.includes("calc(100dvh - 16px)"));
 assert.ok(!styleSource.includes("--analysis-space"));
 assert.ok(styleSource.includes("width: var(--board-size);\n  height: var(--board-size);"));
-assert.ok(styleSource.includes("height: min(calc(100vw - 16px), calc(100dvh - 16px));"));
+assert.ok(styleSource.includes("--board-size: min(calc(100vw - 16px), calc(100dvh - 16px));"));
+assert.equal((styleSource.match(/\.board-frame\s*\{/g) || []).length, 1);
 
 // The online render branch must leave a valid draw-claim button visible.
 const renderStart = gameSource.indexOf("function render()");
@@ -423,5 +424,42 @@ for (let i = 0; i < standaloneScriptFiles.length; i++) {
 assert.ok(!/<script\s+src=/i.test(standaloneHtml), "Standalone LAN page must not load external JavaScript");
 assert.ok(!/<link\s+rel="stylesheet"/i.test(standaloneHtml), "Standalone LAN page must not load external CSS");
 assert.ok(standaloneHtml.includes('id="claimDraw"'), "Standalone LAN page must include the draw-claim control");
+
+
+const returnToSetupStart = gameSource.indexOf("function returnToSetup()");
+const newGameStart = gameSource.indexOf("function newGame()", returnToSetupStart);
+assert.ok(returnToSetupStart >= 0 && newGameStart > returnToSetupStart);
+const returnToSetupSource = gameSource.slice(returnToSetupStart, newGameStart);
+assert.ok(!returnToSetupSource.includes("clearSelection();"));
+assert.ok(!returnToSetupSource.includes("clearStats();"));
+
+const playMoveStart = gameSource.indexOf("function playMove(move)");
+const afterMoveStart = gameSource.indexOf("function afterMove()", playMoveStart);
+assert.ok(playMoveStart >= 0 && afterMoveStart > playMoveStart);
+assert.ok(!gameSource.slice(playMoveStart, afterMoveStart).includes("updateClockDisplay();"));
+
+const renderSource = gameSource.slice(renderStart, gameSource.indexOf("\n}\n", renderStart) + 3);
+assert.ok(!renderSource.includes("ui.claimDraw.hidden = true;"));
+assert.ok(renderSource.includes("ui.claimDraw.disabled = !canClaimDraw || game.thinking;"));
+
+const onlineSource = fs.readFileSync("online.js", "utf8");
+const roomStatusStart = onlineSource.indexOf('    case "room_status":');
+const opponentCaseStart = onlineSource.indexOf('    case "opponent_move":', roomStatusStart);
+assert.ok(roomStatusStart >= 0 && opponentCaseStart > roomStatusStart);
+assert.ok(!onlineSource.slice(roomStatusStart, opponentCaseStart).includes("setStatus("));
+
+const opponentMoveStart = onlineSource.indexOf("function onOpponentMove(message)");
+const onServerMessageStart = onlineSource.indexOf("function onServerMessage(event)", opponentMoveStart);
+assert.ok(opponentMoveStart >= 0 && onServerMessageStart > opponentMoveStart);
+const opponentMoveSource = onlineSource.slice(opponentMoveStart, onServerMessageStart);
+assert.equal((opponentMoveSource.match(/setOnlineClock\(message\.clock\)/g) || []).length, 1);
+assert.ok(opponentMoveSource.indexOf("if (!move)") < opponentMoveSource.indexOf("setOnlineClock(message.clock)"));
+
+const mediumStart = styleSource.indexOf("@media (max-width: 1200px)");
+const phoneStart = styleSource.indexOf("@media (max-width: 800px)", mediumStart);
+assert.ok(mediumStart >= 0 && phoneStart > mediumStart);
+const mediumStyles = styleSource.slice(mediumStart, phoneStart);
+assert.ok(!mediumStyles.includes("grid-template-columns:"));
+assert.ok(!mediumStyles.includes("grid-template-areas:"));
 
 console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");

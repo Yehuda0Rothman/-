@@ -570,9 +570,6 @@ input:focus-visible {
   }
 
   .game-layout {
-    grid-template-columns: minmax(0, 1fr) var(--board-size) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "actions play moves";
     gap: 8px;
   }
 
@@ -677,12 +674,6 @@ input:focus-visible {
   .analysis-ends {
     flex: 0 0 32px;
     align-items: center;
-  }
-
-  .board-frame {
-    flex: 0 0 auto;
-    width: min(calc(100vw - 16px), calc(100dvh - 16px));
-    height: min(calc(100vw - 16px), calc(100dvh - 16px));
   }
 
   .actions-sidebar {
