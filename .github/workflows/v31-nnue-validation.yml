@@ -1,0 +1,23 @@
+name: V31 NNUE experiment checks
+on:
+  push:
+    branches:
+      - experiment/v31-nnue-20261207
+    paths:
+      - chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
+      - chess-v31/nnue-smoke.mjs
+      - .github/workflows/v31-nnue-validation.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate syntax and NNUE make/unmake behaviour
+        run: |
+          node --check chess-v31/nnue-smoke.mjs
+          node chess-v31/nnue-smoke.mjs chess-v31/AI-STANDALONE-CHESS-V31-PONDER-ONLINE.html
