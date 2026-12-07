@@ -204,18 +204,42 @@ function nnueWeights() {
   return weights;
 }
 
-// מוסיף או מסיר כלי מתוך מצבר ספציפי: לבן ומשתקף לשחור.
-function nnueAddFeature(frame, piece, square, sign) {
+// Adds one piece to one of the two king-relative perspective accumulators.
+function nnueAddPerspectiveFeature(frame, piece, square, sign, perspective, mirrored) {
   if (!piece) return;
   const type = (piece - 1) % 6;
-  const color = piece > 6 ? 1 : 0;
-  const sq = (square >> 4) * 8 + (square & 7);
-  const whiteBase = (color * 384 + type * 64 + sq) * NNUE_HIDDEN;
-  const blackBase = ((1 - color) * 384 + type * 64 + (sq ^ 56)) * NNUE_HIDDEN;
+  const pieceColor = piece > 6 ? 1 : 0;
+  const boardSquare = (square >> 4) * 8 + (square & 7);
+  // White mirrors files only; Black mirrors ranks and, when needed, files.
+  const featureSquare = perspective === 0
+    ? boardSquare ^ (mirrored ? 7 : 0)
+    : boardSquare ^ (mirrored ? 63 : 56);
+  const featureColor = perspective === 0 ? pieceColor : 1 - pieceColor;
+  const base = (featureColor * 384 + type * 64 + featureSquare) * NNUE_HIDDEN;
+  const offset = perspective * NNUE_HIDDEN;
   const weights = NNUE_WEIGHTS_CACHE;
   for (let i = 0; i < NNUE_HIDDEN; i += 1) {
-    frame[i] += sign * weights[whiteBase + i];
-    frame[NNUE_HIDDEN + i] += sign * weights[blackBase + i];
+    frame[offset + i] += sign * weights[base + i];
+  }
+}
+
+// Update both perspectives for an ordinary feature change.
+function nnueAddFeature(frame, piece, square, sign, whiteMirror, blackMirror) {
+  nnueAddPerspectiveFeature(frame, piece, square, sign, 0, whiteMirror);
+  nnueAddPerspectiveFeature(frame, piece, square, sign, 1, blackMirror);
+}
+
+// Rebuild one perspective when its own king crosses the file-mirroring boundary.
+function rebuildNNUEPerspective(position, frame, perspective, mirrored) {
+  const start = perspective * NNUE_HIDDEN;
+  const bias = 768 * NNUE_HIDDEN;
+  for (let i = 0; i < NNUE_HIDDEN; i += 1) {
+    frame[start + i] = NNUE_WEIGHTS_CACHE[bias + i];
+  }
+  for (let square = 0; square < 128; square += 1) {
+    if (square & 0x88) { square += 7; continue; }
+    const piece = position.squares[square];
+    if (piece) nnueAddPerspectiveFeature(frame, piece, square, 1, perspective, mirrored);
   }
 }
 
@@ -242,11 +266,22 @@ function initializeNNUE(position) {
   position.nnueRookTo = new Int16Array(129);
   position.nnueRook = new Uint8Array(129);
   position.nnuePieceCounts = new Uint8Array(129);
+  position.nnueWhiteMirrors = new Uint8Array(129);
+  position.nnueBlackMirrors = new Uint8Array(129);
+  position.nnueRebuildWhite = new Uint8Array(129);
+  position.nnueRebuildBlack = new Uint8Array(129);
+
+  // Leorik mirrors each perspective around that side's own king file.
+  const whiteMirror = (position.kingSquare[0] & 7) >= 4 ? 1 : 0;
+  const blackMirror = (position.kingSquare[1] & 7) >= 4 ? 1 : 0;
+  position.nnueWhiteMirrors[0] = whiteMirror;
+  position.nnueBlackMirrors[0] = blackMirror;
+
   for (let square = 0; square < 128; square += 1) {
     if (square & 0x88) { square += 7; continue; }
     const piece = position.squares[square];
     if (!piece) continue;
-    nnueAddFeature(root, piece, square, 1);
+    nnueAddFeature(root, piece, square, 1, whiteMirror, blackMirror);
     position.nnuePieceCounts[0] += 1;
   }
 }
@@ -255,9 +290,18 @@ function initializeNNUE(position) {
 function pushNNUEFrame(position, undo) {
   const ply = ++position.nnuePly;
   if (ply >= position.nnueFrames.length) throw new Error("NNUE accumulator stack overflow");
+  const previous = ply - 1;
   position.nnueValid[ply] = 0;
   position.nnueNull[ply] = undo.isNull ? 1 : 0;
-  position.nnuePieceCounts[ply] = position.nnuePieceCounts[ply - 1];
+  position.nnuePieceCounts[ply] = position.nnuePieceCounts[previous];
+
+  const whiteMirror = (position.kingSquare[0] & 7) >= 4 ? 1 : 0;
+  const blackMirror = (position.kingSquare[1] & 7) >= 4 ? 1 : 0;
+  position.nnueWhiteMirrors[ply] = whiteMirror;
+  position.nnueBlackMirrors[ply] = blackMirror;
+  position.nnueRebuildWhite[ply] = whiteMirror !== position.nnueWhiteMirrors[previous] ? 1 : 0;
+  position.nnueRebuildBlack[ply] = blackMirror !== position.nnueBlackMirrors[previous] ? 1 : 0;
+
   if (undo.isNull) return;
   position.nnueFrom[ply] = undo.from;
   position.nnueTo[ply] = undo.to;
@@ -280,15 +324,44 @@ function ensureNNUE(position) {
     let frame = position.nnueFrames[depth];
     if (!frame) frame = position.nnueFrames[depth] = new Int16Array(NNUE_HIDDEN * 2);
     frame.set(position.nnueFrames[depth - 1]);
-    if (!position.nnueNull[depth]) {
-      nnueAddFeature(frame, position.nnueMoving[depth], position.nnueFrom[depth], -1);
-      if (position.nnueCaptured[depth]) {
-        nnueAddFeature(frame, position.nnueCaptured[depth], position.nnueCaptureSquare[depth], -1);
+
+    const whiteMirror = position.nnueWhiteMirrors[depth];
+    const blackMirror = position.nnueBlackMirrors[depth];
+    const move = position.nnueNull[depth] ? null : {
+      from: position.nnueFrom[depth],
+      to: position.nnueTo[depth],
+      moving: position.nnueMoving[depth],
+      placed: position.nnuePlaced[depth],
+      captured: position.nnueCaptured[depth],
+      capturedSquare: position.nnueCaptureSquare[depth],
+      rookFrom: position.nnueRookFrom[depth],
+      rookTo: position.nnueRookTo[depth],
+      rook: position.nnueRook[depth]
+    };
+
+    // If a king crossed the middle files, its perspective changes orientation.
+    // Rebuild that half from the current board; update the other half incrementally.
+    if (position.nnueRebuildWhite[depth]) {
+      rebuildNNUEPerspective(position, frame, 0, whiteMirror);
+    } else if (move) {
+      nnueAddPerspectiveFeature(frame, move.moving, move.from, -1, 0, whiteMirror);
+      if (move.captured) nnueAddPerspectiveFeature(frame, move.captured, move.capturedSquare, -1, 0, whiteMirror);
+      nnueAddPerspectiveFeature(frame, move.placed, move.to, 1, 0, whiteMirror);
+      if (move.rookFrom >= 0) {
+        nnueAddPerspectiveFeature(frame, move.rook, move.rookFrom, -1, 0, whiteMirror);
+        nnueAddPerspectiveFeature(frame, move.rook, move.rookTo, 1, 0, whiteMirror);
       }
-      nnueAddFeature(frame, position.nnuePlaced[depth], position.nnueTo[depth], 1);
-      if (position.nnueRookFrom[depth] >= 0) {
-        nnueAddFeature(frame, position.nnueRook[depth], position.nnueRookFrom[depth], -1);
-        nnueAddFeature(frame, position.nnueRook[depth], position.nnueRookTo[depth], 1);
+    }
+
+    if (position.nnueRebuildBlack[depth]) {
+      rebuildNNUEPerspective(position, frame, 1, blackMirror);
+    } else if (move) {
+      nnueAddPerspectiveFeature(frame, move.moving, move.from, -1, 1, blackMirror);
+      if (move.captured) nnueAddPerspectiveFeature(frame, move.captured, move.capturedSquare, -1, 1, blackMirror);
+      nnueAddPerspectiveFeature(frame, move.placed, move.to, 1, 1, blackMirror);
+      if (move.rookFrom >= 0) {
+        nnueAddPerspectiveFeature(frame, move.rook, move.rookFrom, -1, 1, blackMirror);
+        nnueAddPerspectiveFeature(frame, move.rook, move.rookTo, 1, 1, blackMirror);
       }
     }
     position.nnueValid[depth] = 1;
@@ -296,6 +369,7 @@ function ensureNNUE(position) {
   return position.nnueFrames[ply];
 }
 
+// הערכה מנקודת המבט של הצד שבתורו לשחק.
 // הערכה מנקודת המבט של הצד שבתורו לשחק.
 function evaluateNNUE(position) {
   const weights = nnueWeights();
