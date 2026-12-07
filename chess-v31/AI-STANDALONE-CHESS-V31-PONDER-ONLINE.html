@@ -179,8 +179,8 @@ const ZOBRIST = (() => {
 })();
 
 // פונקציות קטנות לפענוח קידוד כלי/מהלך ולבדיקה אם תא הוא חלק מהלוח.
-function sideOf(piece) { return piece > 6 ? 1 : 0; }
-function typeOf(piece) { return piece ? ((piece - 1) % 6) + 1 : 0; }
+function sideOf(piece) { return piece > X88.KING ? 1 : 0; }
+function typeOf(piece) { return piece ? ((piece - 1) % X88.KING) + 1 : 0; }
 function isBoardSquare(square) { return (square & 0x88) === 0; }
 // מהלך נשמר כמספר אחד: 7 ביטים למקור, 7 ליעד ו-3 לקידום.
 function moveFrom(move) { return move & 0x7f; }
@@ -757,8 +757,8 @@ class ChessSearchEngineX88 {
       if (square & 0x88) { square += 7; continue; }
       const piece = position.squares[square];
       if (!piece) continue;
-      const side = piece > 6 ? 1 : 0;
-      const type = ((piece - 1) % 6) + 1;
+      const side = sideOf(piece);
+      const type = typeOf(piece);
       const sign = side === 0 ? 1 : -1;
       const row = square >> 4;
       const file = square & 7;
@@ -790,8 +790,8 @@ class ChessSearchEngineX88 {
     const to = moveTo(move);
     if (position.squares[to]) return position.squares[to];
     const moving = position.squares[moveFrom(move)];
-    if (((moving - 1) % 6) + 1 === X88.PAWN && to === position.epSquare) {
-      return position.turn === 0 ? 7 : 1;
+    if (typeOf(moving) === X88.PAWN && to === position.epSquare) {
+      return X88.PAWN + (position.turn ^ 1) * 6;
     }
     return 0;
   }
@@ -804,8 +804,8 @@ class ChessSearchEngineX88 {
     const promotion = movePromotion(move);
     const victim = this.capturedPiece(position, move);
     if (victim) {
-      const victimValue = MATERIAL[((victim - 1) % 6) + 1];
-      const attackerValue = MATERIAL[((moving - 1) % 6) + 1];
+      const victimValue = MATERIAL[typeOf(victim)];
+      const attackerValue = MATERIAL[typeOf(moving)];
       return 50000 + victimValue * 10 - attackerValue
         + (promotion ? MATERIAL[PROMOTION_TYPE[promotion]] : 0);
     }
@@ -874,8 +874,8 @@ class ChessSearchEngineX88 {
     for (let square = 0; square < 128; square += 1) {
       if (square & 0x88) { square += 7; continue; }
       const piece = position.squares[square];
-      if (!piece || (piece > 6 ? 1 : 0) !== position.turn) continue;
-      const type = ((piece - 1) % 6) + 1;
+      if (!piece || sideOf(piece) !== position.turn) continue;
+      const type = typeOf(piece);
       if (type === X88.ROOK || type === X88.QUEEN) return true;
       if (type === X88.BISHOP || type === X88.KNIGHT) {
         count += 1;
@@ -942,7 +942,7 @@ class ChessSearchEngineX88 {
 
     for (const move of moves) {
       const victim = this.capturedPiece(position, move);
-      const gain = victim ? MATERIAL[((victim - 1) % 6) + 1] : 0;
+      const gain = victim ? MATERIAL[typeOf(victim)] : 0;
       const isPromotion = movePromotion(move) !== 0;
       const undo = position.makeMove(move);
       let childKey = 0, pathAdded = false, score;
@@ -1550,7 +1550,7 @@ function renderBoard() {
       if (targets.some(move => moveTo(move) === square)) cell.classList.add(piece ? "capture-target" : "legal-target");
       if (piece) {
         const glyph = document.createElement("span");
-        glyph.className = "piece " + (piece <= 6 ? "white-piece" : "black-piece");
+        glyph.className = "piece " + (sideOf(piece) === 0 ? "white-piece" : "black-piece");
         glyph.textContent = SYMBOLS[piece];
         cell.appendChild(glyph);
       }
@@ -1620,7 +1620,7 @@ function onBoardClick(event) {
       return;
     }
   }
-  if (piece && (window.onlineMode ? (piece <= 6 ? 0 : 1) === window.onlineColor : piece <= 6)) {
+  if (piece && (window.onlineMode ? sideOf(piece) === window.onlineColor : sideOf(piece) === 0)) {
     selected = square;
     targets = position.generateLegalMoves().filter(move => moveFrom(move) === square);
   } else clearSelection();
