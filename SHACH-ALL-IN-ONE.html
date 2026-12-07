@@ -3015,7 +3015,7 @@ function checkGameEnd() {
 // כפתורים — מה קורה כשלוחצים על כל אחד מהכפתורים בדף.
 // ---------------------------------------------------------------------
 
-// הסבר: מאפסת את מצב המשחק אחרי שבוחרים את ההגדרות ולוחצים "התחל משחק".
+// איפוס משותף של הלוח, ההיסטוריה, הבחירה ומצב החשיבה.
 function resetGamePosition(started) {
   game.position = parseFEN(START_FEN);
   game.history = [toFEN(game.position)];
@@ -3029,6 +3029,7 @@ function resetGamePosition(started) {
   clearStats();
 }
 
+// מאפסת את השעון ומתחילה משחק חדש לאחר בחירת ההגדרות.
 function resetGameState() {
   resetGamePosition(true);
   game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];

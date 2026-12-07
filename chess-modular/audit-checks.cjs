@@ -298,6 +298,57 @@ assert.ok(fs.readFileSync("index.html", "utf8").includes('id="undo" class="actio
 assert.ok(gameSource.includes("function resetGamePosition(started)"));
 assert.equal(gameSource.split("resetGamePosition(").length - 1, 3);
 
+const resetPositionFunction = gameSource.match(/function resetGamePosition\\(started\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(resetPositionFunction, "Missing shared game reset function");
+const resetResults = run(`
+(() => {
+  const START_FEN = "test-start";
+  const game = {
+    position: { old: true },
+    history: ["old"],
+    moveList: ["e2e4"],
+    thinking: true,
+    finished: true,
+    started: false,
+    clock: { startedAt: 123, onlineSnapshot: { old: true } }
+  };
+  const parseFEN = fen => ({ fen });
+  const toFEN = position => position.fen;
+  let clearCalls = 0;
+  function clearSelection() { clearCalls++; }
+  function clearStats() { clearCalls++; }
+  ${resetPositionFunction[0]}
+
+  resetGamePosition(true);
+  const started = {
+    fen: game.position.fen,
+    history: game.history[0],
+    moves: game.moveList.length,
+    thinking: game.thinking,
+    finished: game.finished,
+    started: game.started,
+    startedAt: game.clock.startedAt,
+    onlineSnapshot: game.clock.onlineSnapshot
+  };
+  resetGamePosition(false);
+  return {
+    started,
+    setupStarted: game.started,
+    clearCalls
+  };
+})()
+`);
+assert.equal(resetResults.started.fen, "test-start");
+assert.equal(resetResults.started.history, "test-start");
+assert.equal(resetResults.started.moves, 0);
+assert.equal(resetResults.started.thinking, false);
+assert.equal(resetResults.started.finished, false);
+assert.equal(resetResults.started.started, true);
+assert.equal(resetResults.started.startedAt, null);
+assert.equal(resetResults.started.onlineSnapshot, null);
+assert.equal(resetResults.setupStarted, false);
+assert.equal(resetResults.clearCalls, 4);
+
 // Guards already guaranteed by handleMove() must not be repeated later.
 const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");
 const messageHandlerStart = serverSource.indexOf("function handleMessage(ws, raw)", moveHandlerStart);
