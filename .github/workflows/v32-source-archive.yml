@@ -63,6 +63,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$archive" "$source" "$readme" "$report"
-          git add -u "$patch_file"
+          # The patch is optional; stage its removal only when it was tracked.
+          if git ls-files --error-unmatch "$patch_file" >/dev/null 2>&1; then
+            git add -u -- "$patch_file"
+          fi
           git commit -m "Refresh tested V32 native engine source package"
           git push origin HEAD:main

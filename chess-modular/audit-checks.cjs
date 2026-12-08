@@ -573,6 +573,10 @@ const playerIndexes = run(`(() => {
 })()`);
 assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
+// The V32 source archive has an optional patch file; do not stage a nonexistent path.
+const v32ArchiveWorkflow = fs.readFileSync("../.github/workflows/v32-source-archive.yml", "utf8");
+assert.ok(v32ArchiveWorkflow.includes('if git ls-files --error-unmatch "$patch_file" >/dev/null 2>&1; then'));
+assert.ok(v32ArchiveWorkflow.includes('git add -u -- "$patch_file"'));
 // Opaque origins must not connect to the room server. The game is served
 // from the official domain or a local HTTP address, not from file:// pages.
 const allowedOriginsDeclaration = serverSource.match(/const ALLOWED_ORIGINS = new Set\(\[[\s\S]*?\]\);/);
