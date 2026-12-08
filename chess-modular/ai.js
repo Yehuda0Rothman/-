@@ -277,20 +277,16 @@ function withSearchPosition(position, search, searchFunction) {
   }
 }
 
-function searchRepetitionCount(search, key) {
-  return search.positionCounts.get(key) || 0;
-}
-
 // חמש הופעות הן תיקו אוטומטי; שלוש הופעות מאפשרות לדרוש תיקו.
 function isSearchDraw(position, search, key) {
   return position.halfmoveClock >= 150 ||
     insufficientMaterial(position.board) ||
-    searchRepetitionCount(search, key) >= 5;
+    (search.positionCounts.get(key) || 0) >= 5;
 }
 
 function canClaimSearchDraw(position, search, key) {
   return position.halfmoveClock >= 100 ||
-    searchRepetitionCount(search, key) >= 3;
+    (search.positionCounts.get(key) || 0) >= 3;
 }
 
 // ---------------------------------------------------------------------
