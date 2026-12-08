@@ -396,6 +396,9 @@ function handleMove(ws, room, message) {
 }
 
 function handleMessage(ws, raw) {
+  // מתעלמים מהודעות שכבר היו בדרך לאחר שהחיבור נסגר או הוחלף.
+  if (ws.readyState !== WebSocket.OPEN) return;
+
   let message;
   try {
     message = JSON.parse(raw.toString());
