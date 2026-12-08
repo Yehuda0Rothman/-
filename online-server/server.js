@@ -248,9 +248,6 @@ function notifyRoomPlayerLeft(room, color) {
 
 function leaveRoom(ws, room) {
   const color = ws.color;
-  const player = room.players[color];
-  if (player?.ws !== ws) return;
-
   pauseRoomClock(room);
   room.players[color] = null;
   ws.roomId = null;
