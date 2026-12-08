@@ -4,7 +4,6 @@
 #include <bit>
 #include <charconv>
 #include <cmath>
-#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -681,118 +680,6 @@ Engine::Engine(std::size_t hashMegabytes)
     setHashSize(hashMegabytes);
 }
 
-std::uint16_t Engine::encodeMove(const Move& move) {
-    // 6 bits מקור + 6 bits יעד + 3 bits קידום; דגלים נגזרים מהעמדה ולכן אינם נשמרים.
-    return static_cast<std::uint16_t>(move.from | (move.to << 6) | (move.promotion << 12));
-}
-
-bool Engine::loadExperienceFile(const std::string& path, std::string* error) {
-    auto fail = [&](const char* message) {
-        if (error) *error = message;
-        return false;
-    };
-    std::ifstream input(path, std::ios::binary);
-    if (!input) return fail("cannot open experience file");
-
-    // פורמט V32EXP01: כותרת 20 בתים, ואז רשומות little-endian בגודל 16 בתים.
-    std::array<char, 8> magic{};
-    input.read(magic.data(), static_cast<std::streamsize>(magic.size()));
-    constexpr std::array<char, 8> expected{'V','3','2','E','X','P','0','1'};
-    if (!input || magic != expected) return fail("invalid experience file signature");
-
-    auto readU16 = [&](std::uint16_t& value) {
-        std::array<unsigned char, 2> bytes{};
-        input.read(reinterpret_cast<char*>(bytes.data()), 2);
-        if (!input) return false;
-        value = static_cast<std::uint16_t>(bytes[0] | (static_cast<std::uint16_t>(bytes[1]) << 8));
-        return true;
-    };
-    auto readU32 = [&](std::uint32_t& value) {
-        std::array<unsigned char, 4> bytes{};
-        input.read(reinterpret_cast<char*>(bytes.data()), 4);
-        if (!input) return false;
-        value = static_cast<std::uint32_t>(bytes[0])
-              | (static_cast<std::uint32_t>(bytes[1]) << 8)
-              | (static_cast<std::uint32_t>(bytes[2]) << 16)
-              | (static_cast<std::uint32_t>(bytes[3]) << 24);
-        return true;
-    };
-    auto readU64 = [&](std::uint64_t& value) {
-        std::array<unsigned char, 8> bytes{};
-        input.read(reinterpret_cast<char*>(bytes.data()), 8);
-        if (!input) return false;
-        value = 0;
-        for (int i = 0; i < 8; ++i) value |= static_cast<std::uint64_t>(bytes[i]) << (8 * i);
-        return true;
-    };
-
-    std::uint32_t version = 0, count = 0, reserved = 0;
-    if (!readU32(version) || !readU32(count) || !readU32(reserved))
-        return fail("truncated experience file header");
-    if (version != 1 || reserved != 0) return fail("unsupported experience file version");
-    if (count > 20'000'000U) return fail("experience file contains too many entries");
-
-    std::vector<ExperienceEntry> loaded;
-    loaded.reserve(count);
-    ExperienceEntry previous{};
-    bool havePrevious = false;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        ExperienceEntry entry{};
-        std::uint16_t priorityBits = 0;
-        std::uint32_t samples = 0;
-        if (!readU64(entry.key) || !readU16(entry.moveCode) || !readU16(priorityBits)
-            || !readU32(samples))
-            return fail("truncated experience entries");
-        entry.priority = static_cast<std::int16_t>(priorityBits);
-        const int from = entry.moveCode & 63;
-        const int to = (entry.moveCode >> 6) & 63;
-        const int promotion = (entry.moveCode >> 12) & 7;
-        if (from == to || promotion > 5 || entry.priority < 0 || entry.priority > 16000 || samples == 0)
-            return fail("invalid experience entry");
-        if (havePrevious && (entry.key < previous.key
-            || (entry.key == previous.key && entry.moveCode <= previous.moveCode)))
-            return fail("experience entries are not strictly sorted");
-        loaded.push_back(entry);
-        previous = entry;
-        havePrevious = true;
-    }
-    if (input.peek() != std::char_traits<char>::eof())
-        return fail("unexpected trailing bytes in experience file");
-
-    experience_ = std::move(loaded);
-    if (error) error->clear();
-    return true;
-}
-
-int Engine::experienceBonus(const Position& position, const Move& move) const {
-    if (experience_.empty()) return 0;
-    const std::uint16_t code = encodeMove(move);
-    const auto it = std::lower_bound(experience_.begin(), experience_.end(),
-        std::pair<std::uint64_t, std::uint16_t>{position.hash_, code},
-        [](const ExperienceEntry& entry, const auto& key) {
-            return entry.key < key.first || (entry.key == key.first && entry.moveCode < key.second);
-        });
-    return it != experience_.end() && it->key == position.hash_ && it->moveCode == code
-        ? it->priority : 0;
-}
-
-int Engine::experienceBonusInRange(const Move& move, std::size_t begin, std::size_t end) const {
-    if (begin >= end || end > experience_.size()) return 0;
-    const std::uint16_t code = encodeMove(move);
-    const auto first = experience_.begin() + static_cast<std::ptrdiff_t>(begin);
-    const auto last = experience_.begin() + static_cast<std::ptrdiff_t>(end);
-    const auto it = std::lower_bound(first, last, code,
-        [](const ExperienceEntry& entry, std::uint16_t wanted) {
-            return entry.moveCode < wanted;
-        });
-    if (it == last || it->moveCode != code) return 0;
-    return it->priority;
-}
-
-int Engine::experiencePriority(const Position& position, const Move& move) const {
-    return experienceBonus(position, move);
-}
-
 void Engine::setHashSize(std::size_t hashMegabytes) {
     const std::size_t bytes = std::max<std::size_t>(1, hashMegabytes) * 1024 * 1024;
     const std::size_t requested = std::max<std::size_t>(1024, bytes / sizeof(TTEntry));
@@ -992,18 +879,15 @@ void Engine::updateCaptureHistory(const Position& position, const Move& move, in
 }
 
 int Engine::moveScore(const Position& position, const Move& move, const Move& ttMove,
-                      const SearchHistoryContext& previous, int ply,
-                      std::size_t experienceBegin, std::size_t experienceEnd) const {
+                      const SearchHistoryContext& previous, int ply) const {
     if (move == ttMove && !ttMove.isNull()) return 2'000'000;
 
-    const int experience = experienceBonusInRange(move, experienceBegin, experienceEnd);
-    if (experience > 0) ++experienceHits_;
     const int movingPiece = position.board_[move.from];
     const int victimCode = (move.flags & FLAG_EN_PASSANT)
         ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
     if (move.promotion) {
         const int promotionScore = 1'500'000 + VALUE[move.promotion - 1] * 10;
-        return promotionScore + (victimCode ? staticExchangeEvaluation(position, move) * 8 : 0) + experience;
+        return promotionScore + (victimCode ? staticExchangeEvaluation(position, move) * 8 : 0);
     }
     if (victimCode) {
         const int see = staticExchangeEvaluation(position, move);
@@ -1011,8 +895,8 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
         const int captureHistory = movingPiece > 0 && movingPiece <= 12
             ? captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)] : 0;
         // The learned move prior cannot promote a losing capture above quiet moves.
-        return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory + experience
-                        : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory + experience / 8;
+        return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
+                        : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory / 8;
     }
     if (ply < MAX_PLY) {
         if (killers_[ply][0] == move) return 900'000;
@@ -1022,7 +906,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     if (!last.move.isNull() && last.pieceCode > 0 && last.pieceCode <= 12
         && counterMoves_[last.pieceCode - 1][last.move.to] == move)
         return 750'000;
-    if (movingPiece <= 0 || movingPiece > 12) return experience;
+    if (movingPiece <= 0 || movingPiece > 12) return 0;
 
     int score = history_[position.side_][move.from][move.to];
     score += pieceHistory_[movingPiece - 1][move.to];
@@ -1046,36 +930,24 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
         else
             score += continuation4History_[index];
     }
-    return score + experience;
+    return score;
 }
 
 void Engine::orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove,
                         const SearchHistoryContext& previous, int ply) {
     preparePawnHistory(position);
     struct ScoredMove { int score; std::size_t order; Move move; };
-    // Locate this position's compact book range once per node, not once per candidate move.
-    // The global book may contain millions of records, but a position normally has only a few.
-    std::size_t experienceBegin = 0;
-    std::size_t experienceEnd = 0;
-    if (!experience_.empty()) {
-        const auto first = std::lower_bound(experience_.begin(), experience_.end(), position.hash_,
-            [](const ExperienceEntry& entry, std::uint64_t key) { return entry.key < key; });
-        const auto last = std::upper_bound(first, experience_.end(), position.hash_,
-            [](std::uint64_t key, const ExperienceEntry& entry) { return key < entry.key; });
-        experienceBegin = static_cast<std::size_t>(first - experience_.begin());
-        experienceEnd = static_cast<std::size_t>(last - experience_.begin());
-    }
     // A stack buffer avoids one heap allocation in each search node.
     std::array<ScoredMove, 256> scored{};
     if (moves.size() > scored.size()) {
         std::stable_sort(moves.begin(), moves.end(), [&](const Move& a, const Move& b) {
-            return moveScore(position, a, ttMove, previous, ply, experienceBegin, experienceEnd)
-                 > moveScore(position, b, ttMove, previous, ply, experienceBegin, experienceEnd);
+            return moveScore(position, a, ttMove, previous, ply)
+                 > moveScore(position, b, ttMove, previous, ply);
         });
         return;
     }
     for (std::size_t i = 0; i < moves.size(); ++i)
-        scored[i] = {moveScore(position, moves[i], ttMove, previous, ply, experienceBegin, experienceEnd), i, moves[i]};
+        scored[i] = {moveScore(position, moves[i], ttMove, previous, ply), i, moves[i]};
     std::sort(scored.begin(), scored.begin() + static_cast<std::ptrdiff_t>(moves.size()),
         [](const ScoredMove& a, const ScoredMove& b) {
             return a.score != b.score ? a.score > b.score : a.order < b.order;
@@ -1342,7 +1214,6 @@ int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, 
 
 SearchResult Engine::search(Position position, const SearchLimits& limits) {
     nodes_ = 0;
-    experienceHits_ = 0;
     nodeLimit_ = limits.nodeLimit;
     startTime_ = std::chrono::steady_clock::now();
     deadline_ = limits.moveTimeMs > 0 ? startTime_ + std::chrono::milliseconds(limits.moveTimeMs) : std::chrono::steady_clock::time_point::max();
@@ -1394,7 +1265,6 @@ SearchResult Engine::search(Position position, const SearchLimits& limits) {
         // A stop/time/node limit keeps the last fully completed iteration.
     }
     result.nodes = nodes_;
-    result.experienceHits = experienceHits_;
     result.timeMs = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - startTime_).count());
     return result;
 }
