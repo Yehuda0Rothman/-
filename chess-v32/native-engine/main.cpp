@@ -63,7 +63,6 @@ int main() {
         if (command == "uci") {
             std::cout << "id name V32 Native C++\nid author V32 project\n"
                       << "option name Hash type spin default 64 min 1 max 2048\n"
-                      << "option name ExperienceFile type string default <empty>\n"
                       << "uciok\n" << std::flush;
         } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
@@ -88,12 +87,6 @@ int main() {
             const std::string value = valuePos == std::string::npos ? "" : setting.substr(valuePos + 7);
             if (name == "Hash") {
                 engine.setHashSize(static_cast<std::size_t>(std::clamp(asInt(value, 64), 1, 2048)));
-            } else if (name == "ExperienceFile") {
-                std::string error;
-                if (engine.loadExperienceFile(value, &error))
-                    std::cout << "info string experience entries loaded " << engine.experienceEntries() << "\n" << std::flush;
-                else
-                    std::cout << "info string experience load failed: " << error << "\n" << std::flush;
             }
         } else if (command == "position") {
             stopAndJoin();
@@ -147,7 +140,6 @@ int main() {
                 std::cout << "info depth " << result.depth << " nodes " << result.nodes << " time " << result.timeMs << ' ';
                 printUciScore(result.score);
                 if (result.hasMove) std::cout << " pv " << Position::moveToUci(result.bestMove);
-                if (result.experienceHits) std::cout << "\ninfo string experience hits " << result.experienceHits;
                 std::cout << "\nbestmove " << (result.hasMove ? Position::moveToUci(result.bestMove) : "0000") << "\n" << std::flush;
             });
         } else if (command == "d") {
