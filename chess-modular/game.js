@@ -728,7 +728,7 @@ function checkGameEnd() {
 // איפוס משותף של הלוח, ההיסטוריה, הבחירה ומצב החשיבה.
 function resetGamePosition(started) {
   game.position = parseFEN(START_FEN);
-  game.history = [toFEN(game.position)];
+  game.history = [START_FEN];
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
