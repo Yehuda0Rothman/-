@@ -320,12 +320,13 @@ assert.equal(roomSnapshotResult.clock.activeColor, "w");
 assert.ok(!("serverNow" in roomSnapshotResult.clock));
 
 // The timestamp is the source of truth for whether a server clock is running.
+const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
 const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
-assert.ok(pauseRoomClockFunction, "Missing pauseRoomClock function");
+assert.ok(clockSnapshotForLifecycle && pauseRoomClockFunction, "Missing server clock helpers");
 const clockLifecycleResult = run(`
 (() => {
   const Date = { now: () => 1500 };
-  ${clockSnapshotFunction[0]}
+  ${clockSnapshotForLifecycle[0]}
   ${pauseRoomClockFunction[0]}
   const active = {
     game: { turn: () => "w" },
