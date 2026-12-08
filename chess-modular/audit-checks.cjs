@@ -808,6 +808,61 @@ assert.equal(localClockSideResults.whiteTurn.black, 7000);
 assert.equal(localClockSideResults.blackTurn.white, 5000);
 assert.equal(localClockSideResults.blackTurn.black, 6500);
 
+// A bare king cannot win by checkmate: flagfall and resignation must be draws.
+const localBareKingHelper = gameSource.match(/function hasNonKingPiece\(board, color\) \{[\s\S]*?\n\}/);
+const localFlagfallFunction = gameSource.match(/function finishOnTime\(color\) \{[\s\S]*?\n\}/);
+const localResignFunction = gameSource.match(/function resign\(\) \{[\s\S]*?\n\}/);
+assert.ok(localBareKingHelper && localFlagfallFunction && localResignFunction);
+const localBareKingResults = run(`
+(() => {
+  const game = {
+    position: { turn: "w", board: [["K", "k"]] },
+    clock: { remainingMs: [5000, 5000] },
+    thinking: false, finished: false, mode: "local", playerColor: "w"
+  };
+  const online = { active: false };
+  function clockIndex(color) { return color === "w" ? 0 : 1; }
+  function colorOf(piece) { return piece === piece.toUpperCase() ? "w" : "b"; }
+  function typeOf(piece) { return piece.toUpperCase(); }
+  function insufficientMaterial() { return false; }
+  let finalMessage = "";
+  function endGameAndRender(message) { finalMessage = message; }
+  function resignOnlineGame() {}
+  ${localBareKingHelper[0]}
+  ${localFlagfallFunction[0]}
+  finishOnTime("w");
+  const flagfall = finalMessage;
+  finalMessage = "";
+  ${localResignFunction[0]}
+  resign();
+  return { flagfall, resignation: finalMessage };
+})()
+`);
+assert.match(localBareKingResults.flagfall, /תיקו/);
+assert.match(localBareKingResults.resignation, /תיקו/);
+
+const localMatePossibleResult = run(`
+(() => {
+  const game = {
+    position: { turn: "w", board: [["K", "k", "r"]] },
+    clock: { remainingMs: [5000, 5000] },
+    thinking: false, finished: false, mode: "local", playerColor: "w"
+  };
+  function clockIndex(color) { return color === "w" ? 0 : 1; }
+  function colorOf(piece) { return piece === piece.toUpperCase() ? "w" : "b"; }
+  function typeOf(piece) { return piece.toUpperCase(); }
+  function insufficientMaterial() { return false; }
+  let finalMessage = "";
+  function endGameAndRender(message) { finalMessage = message; }
+  ${localBareKingHelper[0]}
+  ${localFlagfallFunction[0]}
+  finishOnTime("w");
+  return finalMessage;
+})()
+`);
+assert.match(localMatePossibleResult, /השחור ניצח/);
+
+
 // Undo is allowed only when it is the human's turn, and it must not erase elapsed clock time.
 const undoTurnFunction = gameSource.match(/function undoTurn\(\) \{[\s\S]*?\n\}/);
 assert.ok(undoTurnFunction, "Missing undoTurn function");
@@ -1463,6 +1518,38 @@ const expireClockFunction = serverSource.match(/function expireClock\(room, side
 assert.ok(expireClockFunction, "Missing clock expiration function");
 assert.ok(!expireClockFunction[0].includes("if (room.finished) return;"),
   "Callers already reject finished games before expiring the clock");
+
+
+// Online flagfall uses the opponent's material, not merely total material on the board.
+const serverBareKingHelper = serverSource.match(/function hasNonKingPiece\(game, color\) \{[\s\S]*?\n\}/);
+assert.ok(serverBareKingHelper, "Missing server bare-king helper");
+const serverFlagfallResults = run(`
+(() => {
+  function finishGame(room, message) { room.result = message; }
+  ${serverBareKingHelper[0]}
+  ${expireClockFunction[0]}
+  function makeRoom(board) {
+    return {
+      clock: { remainingMs: [1000, 2000] },
+      game: {
+        board: () => board,
+        isInsufficientMaterial: () => false
+      }
+    };
+  }
+  const bareKing = makeRoom([[{type:"k",color:"w"},{type:"k",color:"b"}]]);
+  const rookAgainstKing = makeRoom([[{type:"k",color:"w"},{type:"k",color:"b"},{type:"r",color:"b"}]]);
+  expireClock(bareKing, 0);
+  expireClock(rookAgainstKing, 0);
+  return { bareKing: bareKing.result, rookAgainstKing: rookAgainstKing.result };
+})()
+`);
+assert.match(serverFlagfallResults.bareKing, /תיקו/);
+assert.match(serverFlagfallResults.rookAgainstKing, /השחור ניצח/);
+const serverResignHandler = serverSource.match(/} else if \(message.type === "resign"\) \{[\s\S]*?\n  \}/);
+assert.ok(serverResignHandler && serverResignHandler[0].includes("hasNonKingPiece"),
+  "Online resignation must apply the same bare-king draw rule");
+
 
 // Error messages only need the message text; neither client applies their snapshots.
 const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, message\) \{[\s\S]*?\n\}/);
