@@ -100,10 +100,10 @@ int main() {
         || moveValidation.isLegalMove(outOfRangeSquare)
         || moveValidation.fen() != moveValidationFen
         || moveValidation.hash() != moveValidationHash) {
-        std::cerr << "FAIL isLegalMove did not validate and preserve an input move\\n";
+        std::cerr << "FAIL isLegalMove did not validate and preserve an input move\n";
         return 1;
     }
-    std::cout << "PASS isLegalMove validates input moves safely\\n";
+    std::cout << "PASS isLegalMove validates input moves safely\n";
 
     return 0;
 }
