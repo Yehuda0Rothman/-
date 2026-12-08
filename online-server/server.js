@@ -421,9 +421,8 @@ function handleMessage(ws, raw) {
   let message;
   try {
     message = JSON.parse(raw.toString());
-  } catch (_) {
-    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
-    return;
+  } catch {
+    message = null;
   }
 
   if (!message || typeof message !== "object") {
