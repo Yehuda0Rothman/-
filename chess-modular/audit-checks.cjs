@@ -228,7 +228,7 @@ const opponentResyncCases = run(`
   onOpponentMove({ uci: "e2e4", fen: "server-match", history: ["start", "server-match"] });
   return {
     missingMove,
-    mismatch: { applied: applied.slice(), statuses: statuses.slice(), played: played.length },
+    mismatch,
     accepted: { applied, statuses, played: played.length, history: game.history, afterMoves: afterMoves.length }
   };
 })()
