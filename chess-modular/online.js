@@ -78,12 +78,11 @@ function setAddress(url) {
 //   • finished — האם המשחק נגמר.
 // בסוף מבטלים בחירה ומציירים מחדש.
 function applyServerState(message) {
-  if (message.fen) game.position = parseFEN(message.fen);
-  if (Array.isArray(message.history) && message.history.length) game.history = message.history;
-  else if (message.fen) game.history = [message.fen];
-  if (Array.isArray(message.moves)) game.moveList = message.moves;
-  if (message.clock) setOnlineClock(message.clock);
-  game.finished = Boolean(message.finished);
+  game.position = parseFEN(message.fen);
+  game.history = message.history;
+  game.moveList = message.moves;
+  setOnlineClock(message.clock);
+  game.finished = message.finished;
   game.thinking = false;
   clearSelection();
   render();
@@ -191,10 +190,8 @@ function onRoomEntered(message) {
   onlineUi.roomCode.value = message.room;
 
   // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
-  if (message.clock) {
-    game.clock.initialMs = Number(message.clock.initialMs) || 0;
-    game.clock.incrementMs = Number(message.clock.incrementMs) || 0;
-  }
+  game.clock.initialMs = Number(message.clock.initialMs) || 0;
+  game.clock.incrementMs = Number(message.clock.incrementMs) || 0;
 
   const shareLink = location.protocol === "file:"
     ? new URL("https://shach.onrender.com/")
@@ -234,13 +231,13 @@ function onOpponentMove(message) {
     return;
   }
   // Check the predicted position before changing the local game.
-  if (message.fen && toFEN(move.nextPosition) !== message.fen) {
+  if (toFEN(move.nextPosition) !== message.fen) {
     applyServerState(message);
     return;
   }
-  if (message.clock) setOnlineClock(message.clock);
+  setOnlineClock(message.clock);
   playMove(move);
-  if (Array.isArray(message.history)) game.history = message.history;
+  game.history = message.history;
   afterMove();
 }
 
@@ -270,21 +267,21 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
-      if (message.clock) setOnlineClock(message.clock);
+      setOnlineClock(message.clock);
       render();
       break;
     case "opponent_move":
       onOpponentMove(message);
       break;
     case "move_accepted":
-      if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
-      else if (message.clock) {
+      if (toFEN(game.position) !== message.fen) applyServerState(message);
+      else {
         setOnlineClock(message.clock);
         updateClockDisplay();
       }
       break;
     case "game_over":
-      if (message.clock) setOnlineClock(message.clock);
+      setOnlineClock(message.clock);
       game.thinking = false;
       endGame(message.message || "המשחק הסתיים.");
       render();
