@@ -229,6 +229,8 @@ function pauseRoomClock(room) {
 }
 
 function notifyRoomPlayerLeft(room, color, seatFreed = false) {
+  // בכל יציאה מהחדר עוצרים את השעון לפני עדכון מצב החיבור.
+  pauseRoomClock(room);
   const opponent = room.players[1 - color];
   send(opponent?.ws, { type: "peer_disconnected", seatFreed });
   const count = sendRoomStatus(room);
@@ -239,7 +241,6 @@ function notifyRoomPlayerLeft(room, color, seatFreed = false) {
 
 function leaveRoom(ws, room) {
   const color = ws.color;
-  pauseRoomClock(room);
   room.players[color] = null;
   ws.roomId = null;
   ws.color = null;
@@ -464,7 +465,6 @@ function attachOnline(server) {
       const player = room.players[color];
       if (player?.ws === ws) {
         // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
-        pauseRoomClock(room);
         player.ws = null;
         notifyRoomPlayerLeft(room, color);
       }
