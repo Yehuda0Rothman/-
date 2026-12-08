@@ -63,10 +63,15 @@ function connectedPlayers(room) {
   ).length;
 }
 
+// ממיר את צבע התור למיקום שלו במערך השחקנים.
+function playerIndex(color) {
+  return color === "w" ? 0 : 1;
+}
+
 function clockSnapshot(room) {
   const remaining = room.clock.remainingMs.slice();
   const activeColor = room.game.turn();
-  const activeSide = activeColor === "w" ? 0 : 1;
+  const activeSide = playerIndex(activeColor);
   const running = room.clock.startedAt !== null;
 
   if (running) {
@@ -152,7 +157,7 @@ function automaticEndMessage(room) {
 function handleDrawClaim(ws, room) {
   if (room.finished) return;
 
-  const sideToMove = room.game.turn() === "w" ? 0 : 1;
+  const sideToMove = playerIndex(room.game.turn());
   if (ws.color !== sideToMove) {
     sendRoomError(ws, "אפשר לדרוש תיקו רק בתור שלך.");
     return;
@@ -330,7 +335,7 @@ function handleMove(ws, room, message) {
     return;
   }
 
-  const side = room.game.turn() === "w" ? 0 : 1;
+  const side = playerIndex(room.game.turn());
   if (ws.color !== side) {
     sendRoomError(ws, "זה לא התור שלך.");
     return;
@@ -485,7 +490,7 @@ function attachOnline(server) {
     for (const room of rooms.values()) {
       if (room.clock.startedAt === null) continue;
 
-      const side = room.game.turn() === "w" ? 0 : 1;
+      const side = playerIndex(room.game.turn());
       if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
         expireClock(room, side);
       }

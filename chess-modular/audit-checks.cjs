@@ -376,6 +376,14 @@ assert.ok(Number.isFinite(qScore));
 
 // Check the exact draw helpers used by the online server.
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
+const playerIndexFunction = serverSource.match(/function playerIndex\(color\) \{[\s\S]*?\n\}/);
+assert.ok(playerIndexFunction, "Missing room player-index helper");
+const playerIndexes = run(`(() => {
+  ${playerIndexFunction[0]}
+  return [playerIndex("w"), playerIndex("b")];
+})()`);
+assert.deepEqual(Array.from(playerIndexes), [0, 1]);
+
 assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
 // Local clock side-to-move is already part of the position; only online clocks need a separate server color.
@@ -418,7 +426,7 @@ assert.ok(clockSnapshotStart >= 0 && clockSnapshotEnd > clockSnapshotStart);
 assert.ok(roomSnapshotStart > clockSnapshotStart && roomSnapshotEnd > roomSnapshotStart);
 const clockSnapshotSource = serverSource.slice(clockSnapshotStart, clockSnapshotEnd);
 assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 1);
-run(clockSnapshotSource);
+run(playerIndexFunction[0] + "\n" + clockSnapshotSource);
 run(serverSource.slice(roomSnapshotStart, roomSnapshotEnd));
 const roomSnapshotResult = run(`
 (() => {
@@ -453,6 +461,7 @@ assert.ok(clockSnapshotForLifecycle && pauseRoomClockFunction, "Missing server c
 const clockLifecycleResult = run(`
 (() => {
   const Date = { now: () => 1500 };
+  ${playerIndexFunction[0]}
   ${clockSnapshotForLifecycle[0]}
   ${pauseRoomClockFunction[0]}
   const active = {
