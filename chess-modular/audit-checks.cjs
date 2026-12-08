@@ -972,7 +972,7 @@ assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
 
 // Room joining shares one invalid-seat guard while preserving reconnect and full-room errors.
-const joinGameRoomFunction = serverSource.match(/function joinGameRoom\\(ws, message\\) \\{[\\s\\S]*?\\n\\}/);
+const joinGameRoomFunction = serverSource.match(/function joinGameRoom\(ws, message\) \{[\s\S]*?\n\}/);
 assert.ok(joinGameRoomFunction, "Missing joinGameRoom function");
 const roomJoinResults = run(`
 (() => {
