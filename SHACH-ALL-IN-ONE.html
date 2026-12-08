@@ -2313,6 +2313,11 @@ const ui = {
   analysisWhite: document.getElementById("analysisWhite")
 };
 
+// The evaluation bar is optional, but its elements never change after page load.
+const hasAnalysisBar = Boolean(
+  ui.analysisScore && ui.analysisBlack && ui.analysisWhite && ui.analysisBar
+);
+
 // Everything about the current game.
 // הסבר: "מצב המשחק" — כל מה שצריך לדעת על המשחק הנוכחי.
 // שימו לב שיש כאן גם דברים שהם לא חלק מחוקי השחמט, אלא רק מהממשק:
@@ -2541,7 +2546,7 @@ function setTurnStatus(message, reason) {
 // שימו לב לטריק: השמה משורשרת a = b = c = "—" מציבה את אותו ערך בשלושתם.
 function clearAnalysisBar() {
   // סרגל ההערכה הוא רכיב תצוגה בלבד; היעדרו לא יעצור מהלך או שעון.
-  if (!ui.analysisScore || !ui.analysisBlack || !ui.analysisWhite || !ui.analysisBar) return;
+  if (!hasAnalysisBar) return;
   ui.analysisScore.textContent = "—";
   ui.analysisBlack.style.height = "50%";
   ui.analysisWhite.style.height = "50%";
@@ -2554,7 +2559,7 @@ function clearAnalysisBar() {
 // הסרגל מציג תמיד את היתרון מנקודת המבט של הלבן.
 function updateAnalysisBar(whiteScore) {
   if (!game.started || game.mode !== "computer" || online.active ||
-      !ui.analysisScore || !ui.analysisBlack || !ui.analysisWhite || !ui.analysisBar) return;
+      !hasAnalysisBar) return;
 
   // מגבילים את רוחב ההצגה ליתרון של עד 10 רגלים לכל צד.
   const boundedScore = Math.max(-1000, Math.min(1000, whiteScore));
