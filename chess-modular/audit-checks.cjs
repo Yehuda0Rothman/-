@@ -1983,21 +1983,107 @@ assert.ok(!Array.from(finishedDepartureNotice).includes("peer_disconnected"),
   "A disconnect notice must not replace an already confirmed result");
 
 
-// Error messages only need the message text; neither client applies their snapshots.
-const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, message\) \{[\s\S]*?\n\}/);
+// Room-less errors remain small; active-game errors carry the authoritative snapshot.
+const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, message, room = null\) \{[\s\S]*?\n\}/);
 assert.ok(sendRoomErrorFunction);
-const roomErrorPayload = run(`
+const roomErrorPayloads = run(`
 (() => {
   const sent = [];
   function send(ws, message) { sent.push(message); }
+  function clockSnapshot() { return { running: false, remaining: [4000, 5000] }; }
+  ${roomSnapshotFunction[0]}
   ${sendRoomErrorFunction[0]}
-  sendRoomError({}, "bad move");
-  return sent[0];
+  const room = {
+    history: ["initial-fen", "official-fen"],
+    moves: ["e2e4"],
+    finished: false,
+    endMessage: null
+  };
+  sendRoomError({}, "bad room code");
+  sendRoomError({}, "move rejected", room);
+  return sent;
 })()
 `);
-assert.deepEqual(Object.keys(roomErrorPayload), ["type", "message"]);
-assert.equal(roomErrorPayload.type, "room_error");
-assert.equal(roomErrorPayload.message, "bad move");
+assert.deepEqual(Object.keys(roomErrorPayloads[0]), ["type", "message"]);
+assert.equal(roomErrorPayloads[0].message, "bad room code");
+assert.deepEqual(Object.keys(roomErrorPayloads[1]).sort(),
+  ["clock", "endMessage", "fen", "finished", "history", "message", "moves", "type"]);
+assert.equal(roomErrorPayloads[1].type, "room_error");
+assert.equal(roomErrorPayloads[1].message, "move rejected");
+assert.equal(roomErrorPayloads[1].fen, "official-fen");
+assert.deepEqual(Array.from(roomErrorPayloads[1].history), ["initial-fen", "official-fen"]);
+assert.deepEqual(Array.from(roomErrorPayloads[1].moves), ["e2e4"]);
+assert.equal(roomErrorPayloads[1].finished, false);
+for (const line of moveHandler.split("\\n").filter(line => line.includes("sendRoomError("))) {
+  assert.ok(line.includes(", room);"), "Move errors must restore the active room snapshot");
+}
+for (const line of drawClaimFunction[0].split("\\n").filter(line => line.includes("sendRoomError("))) {
+  assert.ok(line.includes(", room);"), "Draw-claim errors must restore the active room snapshot");
+}
+const roomErrorBranch = onlineClockChecksSource.match(/case "room_error":[\\s\\S]*?break;/);
+assert.ok(roomErrorBranch && roomErrorBranch[0].includes("applyServerState(message)") &&
+  roomErrorBranch[0].includes("message.finished && message.endMessage"),
+  "Room errors with snapshots resync the board and preserve finished results");
+
+const roomErrorRuntimeResults = run(`
+(() => {
+  const game = { position: { fen: "optimistic-move" }, history: ["start", "optimistic-move"],
+    moveList: ["e2e4"], finished: false, thinking: false };
+  const online = { active: true, ready: true, opponentDisconnected: false, color: "w" };
+  const statuses = [], infos = [];
+  let renders = 0, endings = 0;
+  function parseFEN(fen) { return { fen }; }
+  function clearSelection() {}
+  function render() { renders++; }
+  function endGame(message) { game.finished = true; statuses.push(message); endings++; }
+  function endGameAndRender(message) { endGame(message); render(); }
+  function setStatus(message) { statuses.push(message); }
+  function showOnlineInfo(message) { infos.push(message); }
+  ${applyServerState[0]}
+  switch ("room_error") {
+    ${roomErrorBranch[0]}
+  }
+  const rejectedMove = {
+    fen: game.position.fen, moves: game.moveList.slice(), finished: game.finished,
+    status: statuses.slice(), infos: infos.slice(), renders, endings
+  };
+
+  game.position = { fen: "optimistic-after-finished" };
+  game.history = ["wrong"];
+  game.moveList = ["wrong"];
+  game.finished = false;
+  statuses.length = 0;
+  infos.length = 0;
+  renders = 0;
+  endings = 0;
+  const finishedMessage = {
+    message: "move rejected", fen: "final-server-fen",
+    history: ["final-server-fen"], moves: [], finished: true,
+    endMessage: "תיקו — המשחק הסתיים."
+  };
+  switch ("room_error") {
+    ${roomErrorBranch[0]}
+  }
+  return {
+    rejectedMove,
+    final: {
+      fen: game.position.fen, moves: game.moveList.slice(), finished: game.finished,
+      status: statuses.slice(), infos: infos.slice(), renders, endings
+    }
+  };
+})()
+`);
+assert.equal(roomErrorRuntimeResults.rejectedMove.fen, "official-server-fen");
+assert.deepEqual(Array.from(roomErrorRuntimeResults.rejectedMove.moves), ["d2d4"]);
+assert.equal(roomErrorRuntimeResults.rejectedMove.finished, false);
+assert.deepEqual(Array.from(roomErrorRuntimeResults.rejectedMove.status), ["move rejected"]);
+assert.deepEqual(Array.from(roomErrorRuntimeResults.rejectedMove.infos), ["move rejected"]);
+assert.equal(roomErrorRuntimeResults.final.fen, "final-server-fen");
+assert.deepEqual(Array.from(roomErrorRuntimeResults.final.moves), []);
+assert.equal(roomErrorRuntimeResults.final.finished, true);
+assert.deepEqual(Array.from(roomErrorRuntimeResults.final.status), ["תיקו — המשחק הסתיים."]);
+assert.deepEqual(Array.from(roomErrorRuntimeResults.final.infos), []);
+assert.equal(roomErrorRuntimeResults.final.endings, 1);
 
 // The opponent-move colour is redundant: the position turn and UCI already identify it.
 const opponentMoveSend = moveHandler.match(/send\(opponent\.ws, \{ type: "opponent_move"[\s\S]*?\}\);/);
