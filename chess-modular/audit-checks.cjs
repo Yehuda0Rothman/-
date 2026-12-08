@@ -1546,7 +1546,7 @@ const serverFlagfallResults = run(`
 `);
 assert.match(serverFlagfallResults.bareKing, /תיקו/);
 assert.match(serverFlagfallResults.rookAgainstKing, /השחור ניצח/);
-const serverResignHandler = serverSource.match(/} else if \\(message\\.type === "resign"\\) \\{[\\s\\S]*?\\n  \\}/);
+const serverResignHandler = serverSource.match(/} else if \(message\.type === "resign"\) \{[\s\S]*?\n  \}/);
 assert.ok(serverResignHandler && serverResignHandler[0].includes("hasNonKingPiece"),
   "Online resignation must apply the same bare-king draw rule");
 
