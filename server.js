@@ -27,8 +27,12 @@ const contentTypes = {
 };
 
 function sendResponse(request, response, statusCode, headers, body = "") {
-  response.writeHead(statusCode, headers);
-  // HEAD מחזיר את אותם headers של GET, אך לעולם אינו שולח גוף תגובה.
+  // GET ו-HEAD מחזירים אותו אורך גוף; HEAD פשוט משמיט את הגוף עצמו.
+  const responseHeaders = {
+    "content-length": Buffer.byteLength(body),
+    ...headers
+  };
+  response.writeHead(statusCode, responseHeaders);
   response.end(request.method === "HEAD" ? undefined : body);
 }
 
