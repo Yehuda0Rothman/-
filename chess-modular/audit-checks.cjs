@@ -696,6 +696,7 @@ const clockLifecycleResult = run(`
 (() => {
   const Date = { now: () => 1500 };
   ${playerIndexFunction[0]}
+  ${roomClockRemainingFunction[0]}
   ${clockSnapshotForLifecycle[0]}
   ${pauseRoomClockFunction[0]}
   const active = {
