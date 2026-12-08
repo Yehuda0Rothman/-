@@ -91,13 +91,13 @@ int main() {
     const char* knightCycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
     for (const char* uci : knightCycle) {
         if (!playForHistory(repetition, uci, actualLine)) {
-            std::cerr << "FAIL repetition setup: illegal move " << uci << '\\n';
+            std::cerr << "FAIL repetition setup: illegal move " << uci << '\n';
             return 1;
         }
     }
     if (repetition.repetitionCount() != 2) {
         std::cerr << "FAIL repetition setup: first return should be occurrence 2, got "
-                  << repetition.repetitionCount() << '\\n';
+                  << repetition.repetitionCount() << '\n';
         return 1;
     }
     // Null-move pruning is synthetic: it must not advance the 50-move clock
@@ -125,13 +125,13 @@ int main() {
 
     for (const char* uci : knightCycle) {
         if (!playForHistory(repetition, uci, speculativeLine)) {
-            std::cerr << "FAIL speculative repetition line: illegal move " << uci << '\\n';
+            std::cerr << "FAIL speculative repetition line: illegal move " << uci << '\n';
             return 1;
         }
     }
     if (repetition.repetitionCount() != 3) {
         std::cerr << "FAIL speculative line should reach third occurrence, got "
-                  << repetition.repetitionCount() << '\\n';
+                  << repetition.repetitionCount() << '\n';
         return 1;
     }
     for (auto it = speculativeLine.rbegin(); it != speculativeLine.rend(); ++it)
