@@ -228,9 +228,9 @@ function pauseRoomClock(room) {
   room.clock.startedAt = null;
 }
 
-function notifyRoomPlayerLeft(room, color) {
+function notifyRoomPlayerLeft(room, color, seatFreed = false) {
   const opponent = room.players[1 - color];
-  send(opponent?.ws, { type: "peer_disconnected" });
+  send(opponent?.ws, { type: "peer_disconnected", seatFreed });
   const count = sendRoomStatus(room);
 
   // כשאף שחקן לא מחובר, החדר נמחק מיד וקודו פנוי לשימוש חוזר.
@@ -243,7 +243,7 @@ function leaveRoom(ws, room) {
   room.players[color] = null;
   ws.roomId = null;
   ws.color = null;
-  notifyRoomPlayerLeft(room, color);
+  notifyRoomPlayerLeft(room, color, true);
 }
 
 function attachPlayer(room, color, ws, token) {
