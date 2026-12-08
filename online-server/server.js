@@ -8,8 +8,7 @@ const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
 const ALLOWED_ROOM_TIMES = [0, 60000, 180000, 300000, 600000, 900000, 1800000];
 const ALLOWED_ROOM_INCREMENTS = [0, 1000, 2000, 3000, 5000, 10000];
 const ALLOWED_ORIGINS = new Set([
-  "https://shach.onrender.com",
-  "null"
+  "https://shach.onrender.com"
 ]);
 
 function isPrivateIpv4(hostname) {
