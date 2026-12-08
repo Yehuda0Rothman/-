@@ -92,6 +92,7 @@ const game = {
   flipped: false,  // draw the board from black's side?
   thinking: false, // is the computer searching right now?
   finished: false,
+  undoDisabledAfterFlagfall: false,
   started: false,
   mode: "computer",
   playerColor: "w", // הצבע שבו האדם משחק נגד המחשב
@@ -432,6 +433,25 @@ function finishOnTime(color) {
   const winnerColor = isWhite ? "b" : "w";
   const cannotMate = insufficientMaterial(game.position.board) ||
     !hasNonKingPiece(game.position.board, winnerColor);
+
+  // אם הזמן של האדם נגמר נגד המחשב, אפשר לבחור להמשיך עם חמש דקות נוספות.
+  // ההצעה ניתנת רק אם למחשב יש אפשרות לנצח; אחרת התוצאה היא תיקו לפי הכללים.
+  const humanFlaggedInComputerGame = game.mode === "computer" &&
+    !online.active && color === game.playerColor;
+  if (humanFlaggedInComputerGame) {
+    // לאחר סיום בגלל זמן לא ניתן לבטל את המהלך; רק אישור ההארכה מחדש את המשחק.
+    game.undoDisabledAfterFlagfall = true;
+    if (!cannotMate && confirm("נגמר לך הזמן. להוסיף לך 5 דקות ולהמשיך את המשחק?")) {
+      game.clock.remainingMs[index] = 5 * 60 * 1000;
+      game.clock.startedAt = clockNow();
+      game.finished = false;
+      game.undoDisabledAfterFlagfall = false;
+      render();
+      setStatus("נוספו לך חמש דקות. המשחק נמשך.");
+      return;
+    }
+  }
+
   const message = cannotMate
     ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
     : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
@@ -737,6 +757,7 @@ function resetGamePosition(started) {
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
+  game.undoDisabledAfterFlagfall = false;
   game.started = started;
   game.clock.onlineSnapshot = null;
   clearSelection();
@@ -786,7 +807,7 @@ function newGame() {
 
 function canUndoTurn() {
   const minimumUndoMoves = game.playerColor === "b" ? 2 : 1;
-  return !online.active && game.mode === "computer" && !game.thinking &&
+  return !game.undoDisabledAfterFlagfall && !online.active && game.mode === "computer" && !game.thinking &&
     game.position.turn === game.playerColor &&
     game.moveList.length >= minimumUndoMoves;
 }
