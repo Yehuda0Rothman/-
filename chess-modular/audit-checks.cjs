@@ -1248,15 +1248,15 @@ assert.deepEqual(JSON.parse(JSON.stringify(expiredResignationResult)),
 const canUndoTurnFunction = gameSource.match(/function canUndoTurn\(\) \{[\s\S]*?\n\}/);
 const undoTurnFunction = gameSource.match(/function undoTurn\(\) \{[\s\S]*?\n\}/);
 assert.ok(canUndoTurnFunction && undoTurnFunction, "Missing undo availability or action function");
-assert.ok(canUndoTurnFunction[0].includes("!game.finished || game.winner !== game.playerColor"),
-  "Undo is disabled after a human win, but may remain available after a computer win");
-assert.ok(canUndoTurnFunction[0].includes("game.finished || game.position.turn === game.playerColor"),
-  "Undo stays disabled during the computer turn while a game is active");
+assert.ok(canUndoTurnFunction[0].includes("game.position.turn === game.playerColor"),
+  "The side to move determines whether the computer or the human has lost");
+assert.ok(gameSource.includes("ui.undo.disabled = !canUndoTurn()"),
+  "The undo button and undo action must use the same availability check");
 const undoClockResults = run(`
 (() => {
-  function makeCase({ turn = "w", finished = false, winner = null, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
+  function makeCase({ turn = "w", finished = false, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
     const game = {
-      mode: "computer", playerColor, thinking: false, finished, winner,
+      mode: "computer", playerColor, thinking: false, finished,
       position: { turn }, moveList: moves.slice(), history: history.slice(),
       clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
     };
@@ -1307,12 +1307,12 @@ const undoClockResults = run(`
       history: ["start", "one", "two", "three", "four"]
     }),
     finishedAfterComputerReply: makeCase({
-      turn: "w", finished: true, winner: "b", startedAt: null,
+      turn: "w", finished: true, startedAt: null,
       moves: ["e2e4", "e7e5", "d2d4", "d7d5"],
       history: ["start", "one", "two", "three", "four"]
     }),
     finishedHumanWin: makeCase({
-      turn: "b", finished: true, winner: "w", startedAt: null,
+      turn: "b", finished: true, startedAt: null,
       moves: ["e2e4", "e7e5", "d2d4"], history: ["start", "one", "two", "three"]
     })
   };
