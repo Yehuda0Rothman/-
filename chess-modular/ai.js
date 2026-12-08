@@ -95,8 +95,7 @@ function pieceScore(piece, row, col, type = typeOf(piece)) {
 // שהציון יהיה תמיד מנקודת המבט של מי שתורו.
 // מעניק לרגלי חופשי ציון לפי ההתקדמות שלו, תמיכת המלך וסיכויי ההכתרה.
 // בסריקה אחת בודקים גם רגלי יריב בטורים הסמוכים וגם חסימה במסלול ההכתרה.
-function passedPawnBonus(position, color, row, col) {
-  const isWhite = color === "w";
+function passedPawnBonus(position, isWhite, row, col) {
   const direction = isWhite ? -1 : 1;
   const promotionRow = isWhite ? 0 : 7;
   const enemyPawn = isWhite ? "p" : "P";
@@ -109,8 +108,8 @@ function passedPawnBonus(position, color, row, col) {
     if (scan[col]) pathIsClear = false;
   }
 
-  const ownKing = position.kingSquares[color];
-  const enemyKing = position.kingSquares[opponent(color)];
+  const ownKing = position.kingSquares[isWhite ? "w" : "b"];
+  const enemyKing = position.kingSquares[isWhite ? "b" : "w"];
   const movesToPromotion = Math.abs(row - promotionRow);
   const kingDistanceToPawn = Math.max(
     Math.abs(ownKing.row - row),
@@ -126,7 +125,7 @@ function passedPawnBonus(position, color, row, col) {
   const kingSupportBonus = (7 - kingDistanceToPawn) * 5;
   const promotionRaceBonus = enemyDistanceToPromotion > movesToPromotion ? 30 : 0;
   const bonus = advancementBonus + kingSupportBonus + promotionRaceBonus;
-  return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (color === "w" ? 1 : -1);
+  return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (isWhite ? 1 : -1);
 }
 
 // בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
@@ -171,15 +170,15 @@ function evaluate(position) {
       if (!piece) continue;
 
       const type = typeOf(piece);
-      const color = piece === type ? "w" : "b";
+      const isWhite = piece === type;
       whiteScore += pieceScore(piece, row, col, type);
 
       const value = PIECE_VALUES[type];
-      if (color === "w") whiteMaterial += value;
+      if (isWhite) whiteMaterial += value;
       else blackMaterial += value;
 
       if (type === "P") {
-        whiteScore += passedPawnBonus(position, color, row, col);
+        whiteScore += passedPawnBonus(position, isWhite, row, col);
       }
     }
   }
