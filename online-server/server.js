@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { performance } = require("node:perf_hooks");
 const { WebSocketServer, WebSocket } = require("ws");
 const { Chess } = require("chess.js");
 
@@ -68,7 +69,7 @@ function playerIndex(color) {
 }
 
 // מחזירה את הזמן שנותר לצד מסוים, לפי חותמת הזמן המשותפת של השעון.
-function roomClockRemaining(room, side, now = Date.now()) {
+function roomClockRemaining(room, side, now = performance.now()) {
   return room.clock.remainingMs[side] - (now - room.clock.startedAt);
 }
 
@@ -207,7 +208,7 @@ function sendRoomStatus(room) {
     room.clock.startedAt === null &&
     !room.finished
   ) {
-    room.clock.startedAt = Date.now();
+    room.clock.startedAt = performance.now();
   }
 
   const status = {
@@ -349,7 +350,7 @@ function handleMove(ws, room, message) {
   let timeAfterMove;
 
   if (hasClock) {
-    const now = Date.now();
+    const now = performance.now();
     timeAfterMove = roomClockRemaining(room, side, now);
 
     if (timeAfterMove <= 0) {
@@ -382,7 +383,7 @@ function handleMove(ws, room, message) {
   // Mate and stalemate are checked before automatic draw conditions.
   const endMessage = automaticEndMessage(room);
 
-  if (hasClock) room.clock.startedAt = endMessage ? null : Date.now();
+  if (hasClock) room.clock.startedAt = endMessage ? null : performance.now();
 
   const state = roomSnapshot(room, Boolean(endMessage));
 
@@ -494,7 +495,7 @@ function attachOnline(server) {
 
   // השעון נבדק גם ללא מהלך נוסף, כדי להכריע נפילת זמן.
   const clockMonitor = setInterval(() => {
-    const now = Date.now();
+    const now = performance.now();
 
     for (const room of rooms.values()) {
       if (room.clock.startedAt === null) continue;
