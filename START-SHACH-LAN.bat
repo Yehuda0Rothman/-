@@ -8,6 +8,12 @@ if not exist "node_modules\ws\package.json" (
   exit /b 1
 )
 
+if not exist "node_modules\chess.js\package.json" (
+  echo Missing server dependencies. Please extract the complete ZIP again.
+  pause
+  exit /b 1
+)
+
 where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js was not found in PATH.
