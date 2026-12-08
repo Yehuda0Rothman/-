@@ -290,7 +290,6 @@ function createGameRoom(ws, message) {
   rooms.set(id, room);
 
   sendRoomState(ws, room, 0, token, "room_created");
-  sendRoomStatus(room);
 }
 
 function joinGameRoom(ws, message) {
