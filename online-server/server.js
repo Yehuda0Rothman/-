@@ -132,8 +132,12 @@ function countPositionOccurrences(history) {
   return count;
 }
 
+function roomHalfmoveClock(room) {
+  return Number(room.history[room.history.length - 1].split(" ")[4]) || 0;
+}
+
 function drawClaimReason(room) {
-  const halfmoveClock = Number(room.game.fen().split(" ")[4]) || 0;
+  const halfmoveClock = roomHalfmoveClock(room);
   if (halfmoveClock >= 100) return "כלל 50 המהלכים";
   if (countPositionOccurrences(room.history) >= 3) return "חזרה משולשת";
   return null;
@@ -145,7 +149,7 @@ function automaticEndMessage(room) {
   }
   if (room.game.isStalemate()) return "תיקו — פט.";
 
-  const halfmoveClock = Number(room.game.fen().split(" ")[4]) || 0;
+  const halfmoveClock = roomHalfmoveClock(room);
   if (halfmoveClock >= 150) return "תיקו אוטומטי לפי כלל 75 המהלכים.";
   if (countPositionOccurrences(room.history) >= 5) return "תיקו אוטומטי בחזרה חמש פעמים.";
   if (room.game.isInsufficientMaterial()) return "תיקו — אין מספיק חומר למט.";
