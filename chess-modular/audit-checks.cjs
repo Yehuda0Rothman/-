@@ -1200,8 +1200,8 @@ const monitorStartForClockHelper = serverSource.indexOf("const clockMonitor = se
 const monitorEndForClockHelper = serverSource.indexOf("\n  }, 250);", monitorStartForClockHelper);
 const monitorClockSection = serverSource.slice(monitorStartForClockHelper, monitorEndForClockHelper);
 assert.ok(monitorClockSection.includes("roomClockRemaining(room, side, now)"));
-assert.equal((serverSource.match(/roomClockRemaining\(room,/g) || []).length, 4,
-  "All three clock paths use the same helper");
+assert.equal((serverSource.match(/roomClockRemaining\(room,/g) || []).length, 5,
+  "Clock snapshots, moves, monitoring, and action guards share one remaining-time helper");
 
 const clockLifecycleResult = run(`
 (() => {
