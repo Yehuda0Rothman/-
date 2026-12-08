@@ -2664,6 +2664,12 @@ function playMove(move) {
   return true;
 }
 
+// True only when the computer is the side that must move in an active game.
+function isComputerTurn() {
+  return game.started && !game.finished && !online.active &&
+    game.mode === "computer" && game.position.turn !== game.playerColor;
+}
+
 /** Called after every move: check for game end, redraw, maybe let the AI play. */
 // הסבר: מה קורה אחרי כל מהלך? שלושה דברים, לפי הסדר:
 //   1. בודקים אם המשחק נגמר.
@@ -2674,7 +2680,7 @@ function playMove(move) {
 function afterMove() {
   const repetitions = checkGameEnd();
   render(repetitions);
-  if (!game.finished && !online.active && game.mode === "computer" && game.position.turn !== game.playerColor) {
+  if (isComputerTurn()) {
     setTimeout(computerMove, 50);
   }
 }
@@ -2758,8 +2764,7 @@ function getSearchDepth() {
 //   5. מריצים את findBestMove, מציגים סטטיסטיקות (עומק, עמדות, זמן),
 //      משחקים את המהלך, וקוראים ל-afterMove.
 function computerMove() {
-  if (!game.started || game.finished || online.active || game.mode !== "computer" ||
-      game.position.turn === game.playerColor) return;
+  if (!isComputerTurn()) return;
   game.thinking = true;
   setStatus("המחשב חושב…");
   render();
@@ -2768,8 +2773,7 @@ function computerMove() {
   // setTimeout gives the browser a moment to show "thinking" first.
   setTimeout(() => {
     // The player may have started a new game in the meantime.
-    if (!game.started || game.finished || !game.thinking || online.active ||
-        game.mode !== "computer" || game.position.turn === game.playerColor) return;
+    if (!game.thinking || !isComputerTurn()) return;
 
     let result;
     try {
@@ -3012,7 +3016,7 @@ function startConfiguredGame() {
   render();
 
   // אם בחרת לשחק בשחור, המחשב מתחיל במהלך הפתיחה בלבן.
-  if (game.mode === "computer" && game.position.turn !== game.playerColor) {
+  if (isComputerTurn()) {
     setTimeout(computerMove, 50);
   }
 }
