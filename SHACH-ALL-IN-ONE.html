@@ -2667,19 +2667,18 @@ function isComputerTurn() {
     game.mode === "computer" && game.position.turn !== game.playerColor;
 }
 
+// מרכז את תנאי התור ואת ההשהיה הקבועה לפני שהמחשב מתחיל לחשוב.
+function scheduleComputerMoveIfNeeded() {
+  if (isComputerTurn()) setTimeout(computerMove, 50);
+}
+
 /** Called after every move: check for game end, redraw, maybe let the AI play. */
-// הסבר: מה קורה אחרי כל מהלך? שלושה דברים, לפי הסדר:
-//   1. בודקים אם המשחק נגמר.
-//   2. מציירים את המסך מחדש.
-//   3. אם המשחק לא נגמר, אנחנו לא במשחק מקוון, ותור השחור — מבקשים
-//      מהמחשב לשחק. setTimeout עם 50 מילישניות נותן לדפדפן רגע לצייר
-//      את המהלך שלנו לפני שהמחשב מתחיל לחשוב.
+// הסבר: מה קורה אחרי כל מהלך? בודקים סיום, מציירים, ואז מתזמנים
+// את המחשב רק אם הגיע תורו. ההשהיה מאפשרת לדפדפן לצייר קודם.
 function afterMove() {
   const repetitions = checkGameEnd();
   render(repetitions);
-  if (isComputerTurn()) {
-    setTimeout(computerMove, 50);
-  }
+  scheduleComputerMoveIfNeeded();
 }
 
 // הסבר: באיזה צבע אני משחק? במשחק מקוון — הצבע שהשרת נתן לי.
@@ -3013,9 +3012,7 @@ function startConfiguredGame() {
   render();
 
   // אם בחרת לשחק בשחור, המחשב מתחיל במהלך הפתיחה בלבן.
-  if (isComputerTurn()) {
-    setTimeout(computerMove, 50);
-  }
+  scheduleComputerMoveIfNeeded();
 }
 
 ui.startGame.addEventListener("click", startConfiguredGame);
