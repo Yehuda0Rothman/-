@@ -704,6 +704,7 @@ const httpResponseCases = run(`
     healthGet: dispatch("GET", "/health"),
     healthHead: dispatch("HEAD", "/health"),
     healthPost: dispatch("POST", "/health"),
+    malformedUrl: dispatch("GET", "http://[bad/"),
     missingHead: dispatch("HEAD", "/missing"),
     missingGet: dispatch("GET", "/missing"),
     fileHead: dispatch("HEAD", "/style.css"),
@@ -722,6 +723,10 @@ assert.equal(httpResponseCases.healthGet.headers["content-length"], Buffer.byteL
 assert.equal(httpResponseCases.healthPost.status, 405);
 assert.equal(httpResponseCases.healthPost.headers.allow, "GET, HEAD");
 assert.equal(httpResponseCases.healthPost.body, "");
+assert.equal(httpResponseCases.malformedUrl.status, 400);
+assert.equal(httpResponseCases.malformedUrl.headers["content-type"], "text/plain; charset=utf-8");
+assert.equal(httpResponseCases.malformedUrl.body, "Bad request");
+assert.equal(httpResponseCases.malformedUrl.headers["content-length"], Buffer.byteLength("Bad request"));
 assert.equal(httpResponseCases.missingHead.status, 404);
 assert.equal(httpResponseCases.missingHead.body, null);
 assert.equal(httpResponseCases.missingGet.body, "Not found");
