@@ -358,12 +358,12 @@ const clockLifecycleResult = run(`
 })()
 `);
 assert.equal(clockLifecycleResult.beforeRunning, true);
-assert.deepEqual(clockLifecycleResult.beforeRemaining, [4500, 5000]);
-assert.deepEqual(clockLifecycleResult.paused.remainingMs, [4500, 5000]);
+assert.deepEqual(Array.from(clockLifecycleResult.beforeRemaining), [4500, 5000]);
+assert.deepEqual(Array.from(clockLifecycleResult.paused.remainingMs), [4500, 5000]);
 assert.equal(clockLifecycleResult.paused.startedAt, null);
-assert.deepEqual(clockLifecycleResult.noClock.remainingMs, [0, 0]);
+assert.deepEqual(Array.from(clockLifecycleResult.noClock.remainingMs), [0, 0]);
 assert.equal(clockLifecycleResult.noClock.startedAt, null);
-assert.deepEqual(clockLifecycleResult.finished.remainingMs, [1200, 5000]);
+assert.deepEqual(Array.from(clockLifecycleResult.finished.remainingMs), [1200, 5000]);
 assert.equal(clockLifecycleResult.finished.startedAt, null);
 const finishGameFunction = serverSource.match(/function finishGame\(room, message\) \{[\s\S]*?\n\}/);
 assert.ok(finishGameFunction);
