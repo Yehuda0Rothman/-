@@ -168,11 +168,19 @@ const clockDispatchResult = run(`
   };
 })()
 `);
-assert.deepEqual(clockDispatchResult.roomStatus, { sameClock: true, clockUpdates: 1, ready: true, renders: 1 });
-assert.deepEqual(clockDispatchResult.noClock, { clockUpdates: 1, clockUnchanged: true, renders: 2 });
-assert.deepEqual(clockDispatchResult.gameOver, {
-  sameClock: true, updatedBeforeEnd: true, clockUpdates: 2, thinking: false, finished: true, renders: 3
-});
+assert.equal(clockDispatchResult.roomStatus.sameClock, true);
+assert.equal(clockDispatchResult.roomStatus.clockUpdates, 1);
+assert.equal(clockDispatchResult.roomStatus.ready, true);
+assert.equal(clockDispatchResult.roomStatus.renders, 1);
+assert.equal(clockDispatchResult.noClock.clockUpdates, 1);
+assert.equal(clockDispatchResult.noClock.clockUnchanged, true);
+assert.equal(clockDispatchResult.noClock.renders, 2);
+assert.equal(clockDispatchResult.gameOver.sameClock, true);
+assert.equal(clockDispatchResult.gameOver.updatedBeforeEnd, true);
+assert.equal(clockDispatchResult.gameOver.clockUpdates, 2);
+assert.equal(clockDispatchResult.gameOver.thinking, false);
+assert.equal(clockDispatchResult.gameOver.finished, true);
+assert.equal(clockDispatchResult.gameOver.renders, 3);
 
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
 assert.ok(acceptedMoveBranch &&
