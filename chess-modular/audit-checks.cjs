@@ -632,6 +632,7 @@ const handleRequestFunction = handleRequestStart >= 0 && handleRequestEnd > 1
   : null;
 assert.ok(sendResponseFunction && handleRequestFunction, "Missing testable HTTP request handlers");
 context.URL = URL;
+context.Buffer = Buffer;
 const httpResponseCases = run(`
 (() => {
   let failRead = false;
@@ -681,18 +682,25 @@ assert.equal(httpResponseCases.healthGet.body, "ok");
 assert.equal(httpResponseCases.healthHead.status, 200);
 assert.equal(httpResponseCases.healthHead.body, null);
 assert.equal(httpResponseCases.healthHead.headers["content-type"], "text/plain; charset=utf-8");
+assert.equal(httpResponseCases.healthHead.headers["content-length"], Buffer.byteLength("ok"));
+assert.equal(httpResponseCases.healthGet.headers["content-length"], Buffer.byteLength("ok"));
 assert.equal(httpResponseCases.healthPost.status, 405);
 assert.equal(httpResponseCases.healthPost.headers.allow, "GET, HEAD");
 assert.equal(httpResponseCases.healthPost.body, "");
 assert.equal(httpResponseCases.missingHead.status, 404);
 assert.equal(httpResponseCases.missingHead.body, null);
 assert.equal(httpResponseCases.missingGet.body, "Not found");
+assert.equal(httpResponseCases.missingHead.headers["content-length"], Buffer.byteLength("Not found"));
+assert.equal(httpResponseCases.missingGet.headers["content-length"], Buffer.byteLength("Not found"));
 assert.equal(httpResponseCases.fileHead.status, 200);
 assert.equal(httpResponseCases.fileHead.body, null);
 assert.equal(httpResponseCases.fileHead.headers["content-type"], "text/css; charset=utf-8");
 assert.equal(httpResponseCases.fileGet.body, "file content");
+assert.equal(httpResponseCases.fileHead.headers["content-length"], Buffer.byteLength("file content"));
+assert.equal(httpResponseCases.fileGet.headers["content-length"], Buffer.byteLength("file content"));
 assert.equal(httpResponseCases.failedHead.status, 500);
 assert.equal(httpResponseCases.failedHead.body, null);
+assert.equal(httpResponseCases.failedHead.headers["content-length"], Buffer.byteLength("Could not load the game file"));
 
 // The Windows launcher must validate every direct server dependency before startup.
 const serverPackage = JSON.parse(fs.readFileSync("../package.json", "utf8"));
