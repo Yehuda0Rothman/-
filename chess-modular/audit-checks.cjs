@@ -2543,4 +2543,45 @@ const mediumStyles = styleSource.slice(mediumStart, phoneStart);
 assert.ok(!mediumStyles.includes("grid-template-columns:"));
 assert.ok(!mediumStyles.includes("grid-template-areas:"));
 
+// Temporary benchmark: compare current move ordering with full child-position evaluation.
+run(`
+var benchmarkOriginalOrderMoves = orderMoves;
+var benchmarkFullOrderMoves = function(position, moves) {
+  return moves
+    .map(move => ({ move, score: evaluate(move.nextPosition) }))
+    .sort((a, b) => a.score - b.score)
+    .map(item => item.move);
+};
+`);
+const orderingBenchmarks = [
+  { name: "starting-position", fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", depth: 4 },
+  { name: "passed-pawn", fen: "7k/P7/8/8/8/8/8/4K3 w - - 0 1", depth: 4 },
+  { name: "rook-vs-king", fen: "2k5/8/8/8/8/8/8/R3K3 w - - 0 1", depth: 4 }
+];
+for (const benchmark of orderingBenchmarks) {
+  const expression = `(() => { const p = parseFEN(${JSON.stringify(benchmark.fen)}); return findBestMove(p, ${benchmark.depth}, [toFEN(p)]); })()`;
+  run("orderMoves = benchmarkOriginalOrderMoves;");
+  const baselineStart = process.hrtime.bigint();
+  const baselineResult = run(expression);
+  const baselineMs = Number(process.hrtime.bigint() - baselineStart) / 1e6;
+
+  run("orderMoves = benchmarkFullOrderMoves;");
+  const fullStart = process.hrtime.bigint();
+  const fullResult = run(expression);
+  const fullMs = Number(process.hrtime.bigint() - fullStart) / 1e6;
+
+  assert.equal(fullResult.depth, baselineResult.depth);
+  assert.equal(fullResult.score, baselineResult.score,
+    "Changing only move order must not change the completed search score: " + benchmark.name);
+  console.log("[move-order benchmark]", JSON.stringify({
+    name: benchmark.name,
+    depth: benchmark.depth,
+    baseline: { nodes: baselineResult.nodes, elapsedMs: Number(baselineMs.toFixed(1)), move: fullResult.move ? moveToUci(fullResult.move) : null },
+    fullEvaluation: { nodes: fullResult.nodes, elapsedMs: Number(fullMs.toFixed(1)), move: fullResult.move ? moveToUci(fullResult.move) : null },
+    nodeChangePercent: Number(((fullResult.nodes / baselineResult.nodes - 1) * 100).toFixed(1)),
+    timeChangePercent: Number(((fullMs / baselineMs - 1) * 100).toFixed(1))
+  }));
+}
+run("orderMoves = benchmarkOriginalOrderMoves;");
+
 console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
