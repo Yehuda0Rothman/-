@@ -26,33 +26,35 @@ const contentTypes = {
   ".svg": "image/svg+xml"
 };
 
-const server = http.createServer((request, response) => {
+function sendResponse(request, response, statusCode, headers, body = "") {
+  response.writeHead(statusCode, headers);
+  // HEAD מחזיר את אותם headers של GET, אך לעולם אינו שולח גוף תגובה.
+  response.end(request.method === "HEAD" ? undefined : body);
+}
+
+function handleRequest(request, response) {
   const pathname = new URL(request.url || "/", "http://localhost").pathname;
 
-  if (pathname === "/health") {
-    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-    response.end("ok");
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    sendResponse(request, response, 405, { allow: "GET, HEAD" });
     return;
   }
 
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.writeHead(405, { allow: "GET, HEAD" });
-    response.end();
+  if (pathname === "/health") {
+    sendResponse(request, response, 200, { "content-type": "text/plain; charset=utf-8" }, "ok");
     return;
   }
 
   const fileName = publicFiles.get(pathname);
   if (!fileName) {
-    response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    response.end("Not found");
+    sendResponse(request, response, 404, { "content-type": "text/plain; charset=utf-8" }, "Not found");
     return;
   }
 
   const filePath = path.join(siteDirectory, fileName);
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
-      response.end("Could not load the game file");
+      sendResponse(request, response, 500, { "content-type": "text/plain; charset=utf-8" }, "Could not load the game file");
       return;
     }
 
@@ -61,10 +63,11 @@ const server = http.createServer((request, response) => {
       "cache-control": "no-cache",
       "x-content-type-options": "nosniff"
     };
-    response.writeHead(200, headers);
-    response.end(request.method === "HEAD" ? undefined : content);
+    sendResponse(request, response, 200, headers, content);
   });
-});
+}
+
+const server = http.createServer(handleRequest);
 
 // שרת המשחק המקוון מחובר ישירות לאותו שרת HTTP של SHACH.
 const closeOnline = attachOnline(server);

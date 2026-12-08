@@ -617,6 +617,83 @@ const playerIndexes = run(`(() => {
 })()`);
 assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
+// Exercise the actual HTTP handler: method checks happen before /health,
+// and HEAD responses never include bodies for success or error statuses.
+const httpHostSource = fs.readFileSync("../server.js", "utf8");
+const sendResponseStart = httpHostSource.indexOf("function sendResponse(");
+const sendResponseEnd = httpHostSource.indexOf("\n}", sendResponseStart) + 2;
+const handleRequestStart = httpHostSource.indexOf("function handleRequest(");
+const handleRequestEnd = httpHostSource.indexOf("\n}", handleRequestStart) + 2;
+const sendResponseFunction = sendResponseStart >= 0 && sendResponseEnd > 1
+  ? httpHostSource.slice(sendResponseStart, sendResponseEnd)
+  : null;
+const handleRequestFunction = handleRequestStart >= 0 && handleRequestEnd > 1
+  ? httpHostSource.slice(handleRequestStart, handleRequestEnd)
+  : null;
+assert.ok(sendResponseFunction && handleRequestFunction, "Missing testable HTTP request handlers");
+context.URL = URL;
+const httpResponseCases = run(`
+(() => {
+  let failRead = false;
+  const fs = {
+    readFile(filePath, callback) {
+      callback(failRead ? new Error("missing file") : null, "file content");
+    }
+  };
+  const path = {
+    join: (...parts) => parts.join("/"),
+    extname: fileName => fileName.slice(fileName.lastIndexOf("."))
+  };
+  const siteDirectory = "/site";
+  const publicFiles = new Map([["/", "index.html"], ["/style.css", "style.css"]]);
+  const contentTypes = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8"
+  };
+  ${sendResponseFunction}
+  ${handleRequestFunction}
+  function dispatch(method, url, shouldFail = false) {
+    failRead = shouldFail;
+    const response = {
+      status: null,
+      headers: null,
+      body: "not-ended",
+      writeHead(status, headers) { this.status = status; this.headers = headers; },
+      end(body) { this.body = body === undefined ? null : body; }
+    };
+    handleRequest({ method, url }, response);
+    return { status: response.status, headers: response.headers, body: response.body };
+  }
+  return {
+    healthGet: dispatch("GET", "/health"),
+    healthHead: dispatch("HEAD", "/health"),
+    healthPost: dispatch("POST", "/health"),
+    missingHead: dispatch("HEAD", "/missing"),
+    missingGet: dispatch("GET", "/missing"),
+    fileHead: dispatch("HEAD", "/style.css"),
+    fileGet: dispatch("GET", "/style.css"),
+    failedHead: dispatch("HEAD", "/style.css", true)
+  };
+})()
+`);
+assert.equal(httpResponseCases.healthGet.status, 200);
+assert.equal(httpResponseCases.healthGet.body, "ok");
+assert.equal(httpResponseCases.healthHead.status, 200);
+assert.equal(httpResponseCases.healthHead.body, null);
+assert.equal(httpResponseCases.healthHead.headers["content-type"], "text/plain; charset=utf-8");
+assert.equal(httpResponseCases.healthPost.status, 405);
+assert.equal(httpResponseCases.healthPost.headers.allow, "GET, HEAD");
+assert.equal(httpResponseCases.healthPost.body, "");
+assert.equal(httpResponseCases.missingHead.status, 404);
+assert.equal(httpResponseCases.missingHead.body, null);
+assert.equal(httpResponseCases.missingGet.body, "Not found");
+assert.equal(httpResponseCases.fileHead.status, 200);
+assert.equal(httpResponseCases.fileHead.body, null);
+assert.equal(httpResponseCases.fileHead.headers["content-type"], "text/css; charset=utf-8");
+assert.equal(httpResponseCases.fileGet.body, "file content");
+assert.equal(httpResponseCases.failedHead.status, 500);
+assert.equal(httpResponseCases.failedHead.body, null);
+
 // The Windows launcher must validate every direct server dependency before startup.
 const serverPackage = JSON.parse(fs.readFileSync("../package.json", "utf8"));
 const lanLauncher = fs.readFileSync("../START-SHACH-LAN.bat", "utf8");
