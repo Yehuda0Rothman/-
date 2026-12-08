@@ -387,14 +387,14 @@ function clockValue(color) {
     const snapshot = game.clock.onlineSnapshot;
     if (!snapshot || snapshot.initialMs <= 0) return null;
     const elapsed = snapshot.running && snapshot.activeColor === color
-      ? Math.max(0, clockNow() - snapshot.receivedAt)
+      ? clockNow() - snapshot.receivedAt
       : 0;
     return Math.max(0, snapshot.remaining[index] - elapsed);
   }
 
   if (!game.clock.enabled) return null;
   const elapsed = game.clock.startedAt !== null && game.clock.activeColor === color
-    ? Math.max(0, clockNow() - game.clock.startedAt)
+    ? clockNow() - game.clock.startedAt
     : 0;
   return Math.max(0, game.clock.remainingMs[index] - elapsed);
 }
