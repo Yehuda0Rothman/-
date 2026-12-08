@@ -1661,7 +1661,8 @@ function uciToMove(uci) {
   };
 }
 </script>
-<script>// ===== מנוע המחשב =====
+<script>
+// ===== מנוע המחשב =====
 "use strict";
 // =====================================================================
 // ai.js — THE COMPUTER PLAYER
@@ -2157,7 +2158,7 @@ function searchRoot(position, rootMoves, search) {
 //   • אם אין מהלכים חוקיים בכלל — מחזירים move: null.
 //   • אם מצאנו מט כפוי — אין טעם לחפש עמוק יותר, עוצרים.
 // בסוף מחזירים את המהלך, העומק שהושלם, מספר העמדות שנבדקו ומשך החיפוש.
-function findBestMove(position, maxDepth, history = []) {
+function findBestMove(position, maxDepth, history) {
   // עומק החיפוש כבר נבדק במסך ההגדרות לפני הקריאה לכאן.
   const startTime = Date.now();
   const search = createSearchState(position, history);
@@ -2191,6 +2192,7 @@ function findBestMove(position, maxDepth, history = []) {
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
   return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
+
 </script>
 <script>// ===== ניהול המשחק =====
 "use strict";
