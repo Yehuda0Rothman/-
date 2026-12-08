@@ -180,6 +180,7 @@ const clockDispatchResult = run(`
   function render() { renderCount++; }
   function setStatus() {}
   function endGame() { game.finished = true; endClock = clock; }
+  ${onlineDisconnectHandler[0]}
   ${serverMessageHandler[0]}
   const roomClock = { running: true };
   onServerMessage({ data: JSON.stringify({ type: "room_status", ready: true, clock: roomClock }) });
