@@ -621,9 +621,9 @@ assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 // and HEAD responses never include bodies for success or error statuses.
 const httpHostSource = fs.readFileSync("../server.js", "utf8");
 const sendResponseStart = httpHostSource.indexOf("function sendResponse(");
-const sendResponseEnd = httpHostSource.indexOf("\\n}", sendResponseStart) + 2;
+const sendResponseEnd = httpHostSource.indexOf("\n}", sendResponseStart) + 2;
 const handleRequestStart = httpHostSource.indexOf("function handleRequest(");
-const handleRequestEnd = httpHostSource.indexOf("\\n}", handleRequestStart) + 2;
+const handleRequestEnd = httpHostSource.indexOf("\n}", handleRequestStart) + 2;
 const sendResponseFunction = sendResponseStart >= 0 && sendResponseEnd > 1
   ? httpHostSource.slice(sendResponseStart, sendResponseEnd)
   : null;
