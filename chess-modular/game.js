@@ -764,13 +764,10 @@ function resign() {
     resignOnlineGame();
     return;
   }
-  if (game.mode === "local") {
-    endGame(game.position.turn === "w"
-      ? "הלבן נכנע — השחור ניצח."
-      : "השחור נכנע — הלבן ניצח.");
-  } else {
-    endGame("נכנעת — המחשב ניצח.");
-  }
+  const message = game.mode === "local"
+    ? (game.position.turn === "w" ? "הלבן נכנע — השחור ניצח." : "השחור נכנע — הלבן ניצח.")
+    : "נכנעת — המחשב ניצח.";
+  endGame(message);
   render();
 }
 
