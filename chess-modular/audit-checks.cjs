@@ -729,6 +729,7 @@ const invalidMessages = run(`
 (() => {
   const sent = [];
   const send = (ws, message) => sent.push(message);
+   const sendRoomError = (ws, message) => send(ws, { type: "room_error", message });
   ${messageHandler[0]}
   for (const raw of ["{", "null", "false", "0", "\\"text\\""]) {
     handleMessage({}, { toString: () => raw });
