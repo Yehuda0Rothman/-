@@ -70,7 +70,7 @@ function clockSnapshot(room) {
   const remaining = room.clock.remainingMs.slice();
   const activeColor = room.game.turn();
   const activeSide = activeColor === "w" ? 0 : 1;
-  const running = room.clock.startedAt !== null && !room.finished;
+  const running = room.clock.startedAt !== null;
 
   if (running) {
     remaining[activeSide] = Math.max(
@@ -227,8 +227,7 @@ function sendRoomStatus(room) {
 }
 
 function pauseRoomClock(room) {
-  if (room.finished) return;
-  if (room.clock.initialMs > 0 && room.clock.startedAt !== null) {
+  if (room.clock.startedAt !== null) {
     room.clock.remainingMs = clockSnapshot(room).remaining;
   }
   room.clock.startedAt = null;
@@ -507,9 +506,7 @@ function attachOnline(server) {
     const now = Date.now();
 
     for (const room of rooms.values()) {
-      if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) {
-        continue;
-      }
+      if (room.clock.startedAt === null) continue;
 
       const side = room.game.turn() === "w" ? 0 : 1;
       if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
