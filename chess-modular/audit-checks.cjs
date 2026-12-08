@@ -396,23 +396,25 @@ const repeated = [startFen, otherFen, sameBoardDifferentCounters, startFen, star
 assert.equal(run("countPositionOccurrences(__history)".replace("__history", JSON.stringify(repeated))), 4);
 
 const fiftyMoveFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 51";
-const claimReason = run('drawClaimReason({game:{fen:()=>"' + fiftyMoveFen + '"},history:[' + JSON.stringify(startFen) + ']})');
+const claimReason = run('drawClaimReason({game:{fen:()=>"' + fiftyMoveFen + '"},history:[' + JSON.stringify(fiftyMoveFen) + ']})');
 assert.equal(claimReason, "כלל 50 המהלכים");
 
 const threefoldReason = run('drawClaimReason({game:{fen:()=>"' + startFen + '"},history:' + JSON.stringify([startFen, otherFen, sameBoardDifferentCounters, startFen]) + '})');
 assert.equal(threefoldReason, "חזרה משולשת");
 
-const end75 = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"'+ "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 76" +'",isInsufficientMaterial:()=>false},history:['+JSON.stringify(startFen)+']})');
+const end75Fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 76";
+const end75 = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + end75Fen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify([end75Fen]) + '})');
 assert.equal(end75, "תיקו אוטומטי לפי כלל 75 המהלכים.");
 
-const fivefoldHistory = [startFen, otherFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters];
+const fivefoldHistory = [startFen, otherFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, sameBoardDifferentCounters, startFen, startFen];
 const endFivefold = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + startFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify(fivefoldHistory) + '})');
 assert.equal(endFivefold, "תיקו אוטומטי בחזרה חמש פעמים.");
 
-const noAutomaticThreefold = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + startFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify([startFen, otherFen, startFen, sameBoardDifferentCounters]) + '})');
+const noAutomaticThreefold = run('automaticEndMessage({game:{isCheckmate:()=>false,isStalemate:()=>false,fen:()=>"' + startFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify([startFen, otherFen, startFen, startFen]) + '})');
 assert.equal(noAutomaticThreefold, null);
 
-const matePrecedence = run('automaticEndMessage({game:{isCheckmate:()=>true,isStalemate:()=>false,turn:()=>"b",fen:()=>"'+ "7k/6Q1/6K1/8/8/8/8/8 b - - 150 76" +'",isInsufficientMaterial:()=>false},history:[]})');
+const mateFen = "7k/6Q1/6K1/8/8/8/8/8 b - - 150 76";
+const matePrecedence = run('automaticEndMessage({game:{isCheckmate:()=>true,isStalemate:()=>false,turn:()=>"b",fen:()=>"' + mateFen + '",isInsufficientMaterial:()=>false},history:' + JSON.stringify([mateFen]) + '})');
 assert.equal(matePrecedence, "מט! הלבן ניצח.");
 
 
