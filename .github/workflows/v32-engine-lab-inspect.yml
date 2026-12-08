@@ -1,11 +1,11 @@
 name: V32 engine lab package inspection
 on:
+  push:
+    branches:
+      - bench/v32-mixed-engine-lab
   pull_request:
     branches:
       - main
-    paths:
-      - ".github/workflows/v32-engine-lab-inspect.yml"
-      - "chess-v32/native-engine/v32_engine.cpp"
 permissions:
   contents: read
 jobs:
