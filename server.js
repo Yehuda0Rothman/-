@@ -37,10 +37,16 @@ function sendResponse(request, response, statusCode, headers, body = "") {
 }
 
 function handleRequest(request, response) {
-  const pathname = new URL(request.url || "/", "http://localhost").pathname;
-
   if (request.method !== "GET" && request.method !== "HEAD") {
     sendResponse(request, response, 405, { allow: "GET, HEAD" });
+    return;
+  }
+
+  let pathname;
+  try {
+    pathname = new URL(request.url || "/", "http://localhost").pathname;
+  } catch {
+    sendResponse(request, response, 400, { "content-type": "text/plain; charset=utf-8" }, "Bad request");
     return;
   }
 
