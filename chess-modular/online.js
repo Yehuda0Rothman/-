@@ -79,9 +79,9 @@ function setAddress(url) {
 // בסוף מבטלים בחירה ומציירים מחדש.
 function applyServerState(message) {
   if (message.fen) game.position = parseFEN(message.fen);
-  if (Array.isArray(message.history) && message.history.length) game.history = message.history.slice();
+  if (Array.isArray(message.history) && message.history.length) game.history = message.history;
   else if (message.fen) game.history = [message.fen];
-  if (Array.isArray(message.moves)) game.moveList = message.moves.slice();
+  if (Array.isArray(message.moves)) game.moveList = message.moves;
   if (message.clock) setOnlineClock(message.clock);
   game.finished = Boolean(message.finished);
   game.thinking = false;
@@ -240,7 +240,7 @@ function onOpponentMove(message) {
   }
   if (message.clock) setOnlineClock(message.clock);
   playMove(move);
-  if (Array.isArray(message.history)) game.history = message.history.slice();
+  if (Array.isArray(message.history)) game.history = message.history;
   afterMove();
 }
 
