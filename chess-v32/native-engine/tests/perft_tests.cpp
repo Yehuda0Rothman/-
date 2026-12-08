@@ -1,0 +1,101 @@
+#include "v32_engine.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace v32;
+
+void expectPerft(const std::string& name, const std::string& fen, int depth, std::uint64_t expected) {
+    Position position(fen);
+    Engine engine(1);
+    const std::string beforeFen = position.fen();
+    const std::uint64_t beforeHash = position.hash();
+    const std::uint64_t beforePawnHash = position.pawnHash();
+    const std::uint64_t actual = engine.perft(position, depth);
+    if (actual != expected) {
+        std::cerr << "FAIL " << name << " depth " << depth << ": expected " << expected << ", got " << actual << '\n';
+        std::exit(1);
+    }
+    if (position.fen() != beforeFen || position.hash() != beforeHash
+        || position.pawnHash() != beforePawnHash) {
+        std::cerr << "FAIL " << name << ": make/unmake did not restore the position\n";
+        std::exit(1);
+    }
+    std::cout << "PASS " << name << " depth " << depth << " = " << actual << '\n';
+}
+
+int main() {
+    const std::string start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const std::string kiwipete = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+    const std::string position3 = "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1";
+    const std::string position4 = "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1";
+    const std::string position5 = "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
+    const std::string position6 = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
+
+    expectPerft("start position", start, 1, 20);
+    expectPerft("start position", start, 2, 400);
+    expectPerft("start position", start, 3, 8902);
+    expectPerft("start position", start, 4, 197281);
+    expectPerft("start position", start, 5, 4865609);
+    expectPerft("Kiwipete", kiwipete, 1, 48);
+    expectPerft("Kiwipete", kiwipete, 2, 2039);
+    expectPerft("Kiwipete", kiwipete, 3, 97862);
+    expectPerft("Kiwipete", kiwipete, 4, 4085603);
+    expectPerft("position 3", position3, 4, 43238);
+    expectPerft("position 4", position4, 3, 9467);
+    expectPerft("position 5", position5, 3, 62379);
+    expectPerft("position 6", position6, 3, 89890);
+
+    Position position(start);
+    const auto startHash = position.hash();
+    bool parsed = false;
+    const Move e2e4 = Position::parseUciMove("e2e4", position, &parsed);
+    if (!parsed || !position.isLegalMove(e2e4)) {
+        std::cerr << "FAIL UCI move parsing/legal test\n";
+        return 1;
+    }
+    const auto pawnHashBefore = position.pawnHash();
+    const auto undo = position.makeMove(e2e4);
+    if (position.fen() != "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1") {
+        std::cerr << "FAIL FEN after e2e4: " << position.fen() << '\n';
+        return 1;
+    }
+    position.unmakeMove(e2e4, undo);
+    if (position.hash() != startHash || position.pawnHash() != pawnHashBefore) {
+        std::cerr << "FAIL hash restoration\n";
+        return 1;
+    }
+    std::cout << "PASS move/hash restoration\n";
+
+    Position walk(start);
+    struct PlayedMove { Move move; Position::Undo undo; };
+    std::vector<PlayedMove> played;
+    std::uint64_t randomState = 0x4d595df4d0f33173ULL;
+    for (int ply = 0; ply < 120; ++ply) {
+        auto legal = walk.legalMoves();
+        if (legal.empty()) break;
+        randomState ^= randomState << 13;
+        randomState ^= randomState >> 7;
+        randomState ^= randomState << 17;
+        const Move move = legal[randomState % legal.size()];
+        const auto undoMove = walk.makeMove(move);
+        played.push_back({move, undoMove});
+        Position rebuilt(walk.fen());
+        if (walk.hash() != rebuilt.hash() || walk.pawnHash() != rebuilt.pawnHash()) {
+            std::cerr << "FAIL incremental Zobrist key mismatch after " << ply + 1 << " plies\n";
+            return 1;
+        }
+    }
+    for (auto it = played.rbegin(); it != played.rend(); ++it) {
+        walk.unmakeMove(it->move, it->undo);
+        Position rebuilt(walk.fen());
+        if (walk.hash() != rebuilt.hash() || walk.pawnHash() != rebuilt.pawnHash()) {
+            std::cerr << "FAIL incremental Zobrist restoration mismatch while unmaking\n";
+            return 1;
+        }
+    }
+    std::cout << "PASS incremental full/pawn Zobrist keys across deterministic play and undo\n";
+    return 0;
+}
