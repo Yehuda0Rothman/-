@@ -132,7 +132,7 @@ function claimOnlineDraw() {
 //   2. מאפסים את מצב ה-online.
 //   3. מסתירים את תיבת המידע ומחזירים את התווית "אתה בלבן · המחשב בשחור".
 //   4. מוחקים את ?room=... מהכתובת, כדי שרענון לא יחזיר אותנו לחדר.
-//   5. מציירים מחדש.
+// המסך הקורא לפונקציה מצייר או מחליף מסך מיד לאחר היציאה.
 function leaveOnlineGame() {
   const oldSocket = socket;
   const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
@@ -164,7 +164,6 @@ function leaveOnlineGame() {
   const address = new URL(location.href);
   address.searchParams.delete("room");
   setAddress(address);
-  render();
 }
 
 // ---------------------------------------------------------------------
