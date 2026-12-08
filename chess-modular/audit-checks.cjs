@@ -472,6 +472,57 @@ const moveOrderSource = aiSource.match(/function moveOrderScore\(position, move\
 assert.ok(makeMoveSource?.[0].includes("CASTLING_ROOK_COLUMNS[toCol]"));
 assert.ok(moveOrderSource?.[0].includes("CASTLING_ROOK_COLUMNS[toCol]"));
 
+// Move ordering's incremental score must match a full piece-square rescore.
+const moveOrderingParity = run(`
+(() => {
+  const cases = [
+    { name: "opening-white", fen: START_FEN },
+    { name: "castling-white", fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" },
+    { name: "castling-black", fen: "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1" },
+    { name: "en-passant", fen: "k7/8/8/3pP3/8/8/8/4K3 w - d6 0 1" },
+    { name: "promotion-white", fen: "7k/P7/8/8/8/8/8/4K3 w - - 0 1" },
+    { name: "promotion-black", fen: "4k3/8/8/8/8/8/p7/7K b - - 0 1" }
+  ];
+
+  function pieceSquareTotal(position) {
+    let total = 0;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const piece = position.board[row][col];
+        if (piece) total += pieceScore(piece, row, col);
+      }
+    }
+    return total;
+  }
+
+  return cases.map(({ name, fen }) => {
+    const position = parseFEN(fen);
+    const moves = generateLegalMoves(position);
+    const before = pieceSquareTotal(position);
+    const perspective = position.turn === "w" ? 1 : -1;
+    const mismatches = [];
+    for (const move of moves) {
+      const expected = perspective * (pieceSquareTotal(move.nextPosition) - before);
+      const actual = moveOrderScore(position, move);
+      if (actual !== expected) {
+        mismatches.push({ uci: moveToUci(move), expected, actual });
+      }
+    }
+
+    const orderedScores = orderMoves(position, moves)
+      .map(move => moveOrderScore(position, move));
+    const sortedDescending = orderedScores.every((score, index) =>
+      index === 0 || orderedScores[index - 1] >= score
+    );
+    return { name, moveCount: moves.length, mismatches, sortedDescending };
+  });
+})()
+`);
+assert.ok(moveOrderingParity.every(result => result.mismatches.length === 0),
+  "Incremental ordering scores must match a full piece-square rescore, including castling, en-passant, and promotions");
+assert.ok(moveOrderingParity.every(result => result.sortedDescending),
+  "orderMoves must sort from the strongest static score for the side to move to the weakest");
+
 // The 50-move rule remains a claim option, not an automatic draw.
 const fiftyMoveSearchScore = run(`
 (() => {
