@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - bench/v32-vs-stockfish19-dec2026
 
 permissions:
   contents: read
@@ -47,7 +44,7 @@ jobs:
           echo "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f  $FILE" | sha256sum -c -
           mkdir -p /tmp/stockfish-19
           tar -xzf "$FILE" -C /tmp/stockfish-19
-          SF_BIN="$(find /tmp/stockfish-19 -type f -name stockfish -perm /111 -print -quit)"
+          SF_BIN="$(find /tmp/stockfish-19 -type f -name 'stockfish*' ! -name '*.nnue' -print -quit)"
           test -n "$SF_BIN"
           chmod +x "$SF_BIN"
           echo "SF_BIN=$SF_BIN" >> "$GITHUB_ENV"
