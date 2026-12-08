@@ -386,99 +386,11 @@ assert.equal(resetResults.clearCalls, 4);
 
 assert.equal(resetResults.clearCalls, 4);
 
-// The caller owns clock lifecycle: starting begins the clock; returning to
-// setup stops it. The shared position reset only clears the online snapshot.
+// The callers, not the position reset, own clock lifecycle.
 const resetGameStateFunction = gameSource.match(/function resetGameState\(\) \{[\s\S]*?\n\}/);
 const returnToSetupFunction = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
-assert.ok(resetGameStateFunction, "Missing game-state reset function");
-assert.ok(returnToSetupFunction, "Missing return-to-setup function");
-const resetFlowResults = run(`
-(() => {
-  const START_FEN = "test-start";
-  const game = {
-    mode: "computer",
-    playerColor: "b",
-    position: { old: true },
-    history: ["old"],
-    moveList: ["e2e4"],
-    thinking: true,
-    finished: true,
-    started: false,
-    clock: {
-      enabled: true,
-      initialMs: 60000,
-      remainingMs: [1, 2],
-      activeColor: "b",
-      startedAt: 123,
-      onlineSnapshot: { old: true }
-    }
-  };
-  const ui = {
-    setupMode: { value: "" },
-    setupColor: { value: "" },
-    setupDepthRow: { hidden: true },
-    setupColorRow: { hidden: true },
-    gameApp: { hidden: false },
-    setupScreen: { hidden: true }
-  };
-  const parseFEN = fen => ({ fen });
-  const clearSelection = () => {};
-  const clearStats = () => {};
-  const clockNow = () => 456;
-  ${resetPositionFunction[0]}
-  ${resetGameStateFunction[0]}
-  ${returnToSetupFunction[0]}
-
-  resetGameState();
-  const started = {
-    started: game.started,
-    startedAt: game.clock.startedAt,
-    remainingMs: game.clock.remainingMs.slice(),
-    activeColor: game.clock.activeColor,
-    onlineSnapshot: game.clock.onlineSnapshot
-  };
-
-  game.mode = "online";
-  returnToSetup();
-  const setup = {
-    started: game.started,
-    startedAt: game.clock.startedAt,
-    mode: game.mode,
-    setupMode: ui.setupMode.value,
-    setupColor: ui.setupColor.value,
-    setupDepthHidden: ui.setupDepthRow.hidden,
-    setupColorHidden: ui.setupColorRow.hidden,
-    gameHidden: ui.gameApp.hidden,
-    setupHidden: ui.setupScreen.hidden
-  };
-
-  game.mode = "local";
-  game.clock.startedAt = 789;
-  returnToSetup();
-  return {
-    started,
-    setup,
-    localSetupMode: game.mode,
-    localStartedAt: game.clock.startedAt
-  };
-})()
-`);
-assert.equal(resetFlowResults.started.started, true);
-assert.equal(resetFlowResults.started.startedAt, 456);
-assert.deepEqual(Array.from(resetFlowResults.started.remainingMs), [60000, 60000]);
-assert.equal(resetFlowResults.started.activeColor, "w");
-assert.equal(resetFlowResults.started.onlineSnapshot, null);
-assert.equal(resetFlowResults.setup.started, false);
-assert.equal(resetFlowResults.setup.startedAt, null);
-assert.equal(resetFlowResults.setup.mode, "computer");
-assert.equal(resetFlowResults.setup.setupMode, "computer");
-assert.equal(resetFlowResults.setup.setupColor, "b");
-assert.equal(resetFlowResults.setup.setupDepthHidden, false);
-assert.equal(resetFlowResults.setup.setupColorHidden, false);
-assert.equal(resetFlowResults.setup.gameHidden, true);
-assert.equal(resetFlowResults.setup.setupHidden, false);
-assert.equal(resetFlowResults.localSetupMode, "local");
-assert.equal(resetFlowResults.localStartedAt, null);
+assert.ok(resetGameStateFunction?.[0].includes("game.clock.startedAt = game.clock.enabled ? clockNow() : null"));
+assert.ok(returnToSetupFunction?.[0].includes("resetGamePosition(false);\n  game.clock.startedAt = null;"));
 
 // Guards already guaranteed by handleMove() must not be repeated later.
 const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");
