@@ -184,7 +184,7 @@ function finishGame(room, message) {
   const finalState = roomSnapshot(room);
 
   for (const player of room.players) {
-    if (player) send(player.ws, { type: "game_over", message, ...finalState });
+    send(player?.ws, { type: "game_over", message, ...finalState });
   }
 }
 
@@ -223,7 +223,7 @@ function sendRoomStatus(room) {
   };
 
   for (const player of room.players) {
-    if (player) send(player.ws, status);
+    send(player?.ws, status);
   }
 }
 
