@@ -100,6 +100,29 @@ int main() {
                   << repetition.repetitionCount() << '\\n';
         return 1;
     }
+    // Null-move pruning is synthetic: it must not advance the 50-move clock
+    // or allow repetitions from an illegal "pass" branch to score as real draws.
+    const int halfmoveBeforeNull = repetition.halfmoveClock();
+    Position::Undo nullUndo;
+    repetition.makeNullMove(nullUndo);
+    if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 0) {
+        std::cerr << "FAIL null move changed real-game draw state\\n";
+        return 1;
+    }
+    std::vector<HistoryMove> nullBranch;
+    if (!playForHistory(repetition, "e7e5", nullBranch) || repetition.repetitionCount() != 0) {
+        std::cerr << "FAIL repetition was counted inside a null-move search branch\\n";
+        return 1;
+    }
+    for (auto it = nullBranch.rbegin(); it != nullBranch.rend(); ++it)
+        repetition.unmakeMove(it->move, it->undo);
+    repetition.unmakeNullMove(nullUndo);
+    if (repetition.halfmoveClock() != halfmoveBeforeNull || repetition.repetitionCount() != 2) {
+        std::cerr << "FAIL null-move rollback did not restore real-game draw state\\n";
+        return 1;
+    }
+    std::cout << "PASS synthetic null moves do not affect repetition or 50-move history\\n";
+
     for (const char* uci : knightCycle) {
         if (!playForHistory(repetition, uci, speculativeLine)) {
             std::cerr << "FAIL speculative repetition line: illegal move " << uci << '\\n';
