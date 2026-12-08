@@ -36,8 +36,13 @@ jobs:
           echo "980d703e87b9c7f1c9b58fabdcd3cee271618cf8ecd9b296987b27aaa6ceb557  $RUNNER_TEMP/v32.patch.gz" | sha256sum -c -
           gzip -dc "$RUNNER_TEMP/v32.patch.gz" > "$RUNNER_TEMP/v32.patch"
           echo "500b7d92d1e4782abb354fd38173fcc430c1fe0031a856f3a7d60c4a9c8c4a66  $RUNNER_TEMP/v32.patch" | sha256sum -c -
-          git apply --check "$RUNNER_TEMP/v32.patch"
-          git apply "$RUNNER_TEMP/v32.patch"
+          mkdir -p "$RUNNER_TEMP/v32-base"
+          unzip -q chess-v32/native-engine/V32-Native-Engine-Overlay.zip -d "$RUNNER_TEMP/v32-base"
+          OVERLAY="$RUNNER_TEMP/v32-base/V32-Native-Engine-Overlay"
+          test -d "$OVERLAY/chess-v32/native-engine"
+          git -C "$OVERLAY" apply --check "$RUNNER_TEMP/v32.patch"
+          git -C "$OVERLAY" apply "$RUNNER_TEMP/v32.patch"
+          cp -a "$OVERLAY/chess-v32/native-engine/." chess-v32/native-engine/
           rm -rf tmp/v32patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
