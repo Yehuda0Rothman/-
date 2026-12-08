@@ -1194,6 +1194,51 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         if (score >= beta) return beta;
     }
 
+    // ProbCut: at suitable non-PV nodes, test forcing captures at reduced depth.
+    // Only keep a cutoff when a non-losing capture clears a margin above beta.
+    constexpr int PROBCUT_MARGIN = 180;
+    constexpr int PROBCUT_STATIC_MARGIN = 260;
+    const int probcutBeta = beta + PROBCUT_MARGIN;
+    const bool ttAlreadyProvesProbCut = tt && tt->depth >= depth - 3
+        && tt->bound == LOWER && scoreFromTT(tt->score, ply) >= probcutBeta;
+    if (!check && !pvNode && depth >= 5
+        && beta < MATE_SCORE - MAX_PLY - PROBCUT_MARGIN
+        && staticEval >= probcutBeta - PROBCUT_STATIC_MARGIN
+        && !ttAlreadyProvesProbCut) {
+        auto tacticalMoves = position.pseudoMoves(true);
+        orderMoves(position, tacticalMoves, ttMove, previous, ply);
+        for (const Move& move : tacticalMoves) {
+            if (staticExchangeEvaluation(position, move) < 0) continue;
+            const auto undo = position.makeMove(move);
+            if (position.inCheck(position.side_ ^ 1)) {
+                position.unmakeMove(move, undo);
+                continue;
+            }
+
+            const int movingPiece = position.board_[move.to];
+            SearchHistoryContext childHistory = previous;
+            for (std::size_t i = childHistory.size() - 1; i > 0; --i)
+                childHistory[i] = previous[i - 1];
+            childHistory[0] = {move, static_cast<std::uint8_t>(movingPiece), check, true};
+
+            int score;
+            try {
+                score = -negamax(position, std::max(1, depth - 4),
+                                 -probcutBeta, -probcutBeta + 1, ply + 1,
+                                 false, childExtensionBudget, childHistory);
+            } catch (...) {
+                position.unmakeMove(move, undo);
+                throw;
+            }
+            position.unmakeMove(move, undo);
+
+            if (score >= probcutBeta) {
+                storeTT(key, depth - 3, score, LOWER, move, ply);
+                return score;
+            }
+        }
+    }
+
     auto moves = position.pseudoMoves(false);
     orderMoves(position, moves, ttMove, previous, ply);
     int legalCount = 0;
