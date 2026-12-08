@@ -277,12 +277,12 @@ function withSearchPosition(position, search, searchFunction) {
 function isSearchDraw(position, search, key) {
   return position.halfmoveClock >= 150 ||
     insufficientMaterial(position.board) ||
-    (search.positionCounts.get(key) || 0) >= 5;
+    search.positionCounts.get(key) >= 5;
 }
 
 function canClaimSearchDraw(position, search, key) {
   return position.halfmoveClock >= 100 ||
-    (search.positionCounts.get(key) || 0) >= 3;
+    search.positionCounts.get(key) >= 3;
 }
 
 // ---------------------------------------------------------------------

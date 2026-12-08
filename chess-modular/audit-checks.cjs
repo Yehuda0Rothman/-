@@ -233,6 +233,20 @@ const mateScore = run(`
 `);
 assert.equal(mateScore, -100000);
 
+// An absent repetition key has no claim or automatic-draw count.
+const missingRepetitionResults = run(`
+(() => {
+  const position = parseFEN(START_FEN);
+  const search = createSearchState(position, []);
+  return {
+    automatic: isSearchDraw(position, search, "missing-key"),
+    claimable: canClaimSearchDraw(position, search, "missing-key")
+  };
+})()
+`);
+assert.equal(missingRepetitionResults.automatic, false);
+assert.equal(missingRepetitionResults.claimable, false);
+
 // Threefold repetition is a draw claim option in search; fivefold is automatic.
 const searchRepetitionResults = run(`
 (() => {
