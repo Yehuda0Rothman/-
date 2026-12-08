@@ -49,4 +49,7 @@
 
 ## בדיקות תקינות
 
-בדיקות Release ו־ASan/UBSan יורצו מחדש לאחר הסרת הקוד הניסיוני. לאחר הריצה יש לעדכן כאן את מספר הבדיקות שעברו.
+- Release CTest: **3/3 עברו**.
+- AddressSanitizer + UndefinedBehaviorSanitizer: **3/3 עברו**.
+- ריצת CI: [V32 repetition and history tests](https://github.com/Yehuda0Rothman/-/actions/runs/47985866100).
+- הקוד שנבדק כולל את תיקוני היסטוריית החזרות, את ניקוי ProbCut ואת הסרת מאגר המהלכים החיצוני.
