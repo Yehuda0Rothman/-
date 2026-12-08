@@ -580,6 +580,7 @@ const privateIpv4Function = serverSource.match(/function isPrivateIpv4\(hostname
 const allowedOriginFunction = serverSource.match(/function isAllowedOrigin\(origin\) \{[\s\S]*?\n\}/);
 assert.ok(allowedOriginsDeclaration && privateIpv4Function && allowedOriginFunction,
   "Missing WebSocket origin validation");
+context.URL = URL;
 const originChecks = run(`
 (() => {
   ${allowedOriginsDeclaration[0]}
