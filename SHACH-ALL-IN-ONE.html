@@ -1717,6 +1717,11 @@ function centrality(row, col) {
   return 7 - (Math.abs(3.5 - row) + Math.abs(3.5 - col));
 }
 
+// Minimum number of king moves between two squares on an empty board.
+function kingMoveDistance(rowA, colA, rowB, colB) {
+  return Math.max(Math.abs(rowA - rowB), Math.abs(colA - colB));
+}
+
 /** Score contributed by one piece, including its color and placement. */
 // הסבר: מקבלת את הכלי עצמו (למשל "N" או "n") ואת מיקומו.
 // אות גדולה מייצגת לבן ואות קטנה מייצגת שחור.
@@ -1760,14 +1765,8 @@ function passedPawnBonus(position, isWhite, row, col) {
   const ownKing = position.kingSquares[isWhite ? "w" : "b"];
   const enemyKing = position.kingSquares[isWhite ? "b" : "w"];
   const movesToPromotion = Math.abs(row - promotionRow);
-  const kingDistanceToPawn = Math.max(
-    Math.abs(ownKing.row - row),
-    Math.abs(ownKing.col - col)
-  );
-  const enemyDistanceToPromotion = Math.max(
-    Math.abs(enemyKing.row - promotionRow),
-    Math.abs(enemyKing.col - col)
-  );
+  const kingDistanceToPawn = kingMoveDistance(ownKing.row, ownKing.col, row, col);
+  const enemyDistanceToPromotion = kingMoveDistance(enemyKing.row, enemyKing.col, promotionRow, col);
 
   const rowsAdvanced = 6 - movesToPromotion;
   const advancementBonus = rowsAdvanced * rowsAdvanced * 4;
@@ -1787,10 +1786,7 @@ function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
 
   const winningKing = position.kingSquares[winnerColor];
   const defendingKing = position.kingSquares[opponent(winnerColor)];
-  const kingDistance = Math.max(
-    Math.abs(winningKing.row - defendingKing.row),
-    Math.abs(winningKing.col - defendingKing.col)
-  );
+  const kingDistance = kingMoveDistance(winningKing.row, winningKing.col, defendingKing.row, defendingKing.col);
   const edgeDistance = Math.min(
     defendingKing.row,
     7 - defendingKing.row,

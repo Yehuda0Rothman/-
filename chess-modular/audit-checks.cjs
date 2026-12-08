@@ -13,6 +13,14 @@ const aiSource = fs.readFileSync("ai.js", "utf8");
 run(rulesSource);
 run(aiSource);
 
+// The same king-move distance is used by pawn and endgame evaluation.
+const kingMoveDistanceFunction = aiSource.match(/function kingMoveDistance\(rowA, colA, rowB, colB\) \{[\s\S]*?\n\}/);
+assert.ok(kingMoveDistanceFunction, "Missing shared king-move distance helper");
+run(kingMoveDistanceFunction[0]);
+assert.deepEqual(Array.from(run("[kingMoveDistance(3, 4, 6, 8), kingMoveDistance(2, 2, 2, 2), kingMoveDistance(1, 1, 4, 4)]")), [4, 0, 3]);
+assert.equal((aiSource.match(/kingMoveDistance\(/g) || []).length, 4,
+  "Pawn and lone-king evaluation must use the shared distance helper");
+
 // Perft: standard opening-position counts.
 run(`
 function perft(position, depth) {
