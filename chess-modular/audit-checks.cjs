@@ -35,6 +35,40 @@ function perft(position, depth) {
 const counts = Array.from(run("[1, 2, 3, 4].map(d => perft(parseFEN(START_FEN), d))"));
 assert.deepEqual(counts, [20, 400, 8902, 197281]);
 
+// Additional reference perft positions exercise castling, checks, en-passant,
+// promotion captures, and difficult endgame move-generation cases.
+const extendedPerftCounts = run(`
+(() => {
+  const cases = [
+    {
+      fen: "r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1",
+      depths: 3
+    },
+    {
+      fen: "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+      depths: 4
+    },
+    {
+      fen: "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+      depths: 3
+    },
+    {
+      fen: "rnbq1k1r/pp1Pbppp/2p2n2/8/2B5/8/PPP1NPPP/RNBQK2R w KQ - 1 8",
+      depths: 3
+    }
+  ];
+  return cases.map(({ fen, depths }) =>
+    Array.from({ length: depths }, (_, index) => perft(parseFEN(fen), index + 1))
+  );
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(extendedPerftCounts)), [
+  [48, 2039, 97862],
+  [14, 191, 2812, 43238],
+  [6, 264, 9467],
+  [44, 1486, 62379]
+]);
+
 // FEN's halfmove and fullmove counters are explicit numeric fields.
 assert.deepEqual(Array.from(run('(() => { const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 42"); return [position.halfmoveClock, position.fullmoveNumber]; })()')), [100, 42]);
 
