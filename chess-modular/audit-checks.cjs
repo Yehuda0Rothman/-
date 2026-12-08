@@ -513,6 +513,41 @@ assert.ok(opponentMoveSend, "Missing opponent-move message");
 assert.ok(!opponentMoveSend[0].includes("color:"), "Do not send an unused opponent-move color field");
 const opponentMoveClient = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
 assert.ok(opponentMoveClient && !opponentMoveClient[0].includes("message.color"));
+
+// An intentional leave frees the seat; a socket disconnect keeps the token reserved.
+const notifyRoomPlayerLeftFunction = serverSource.match(/function notifyRoomPlayerLeft\(room, color, seatFreed = false\) \{[\s\S]*?\n\}/);
+const leaveRoomFunction = serverSource.match(/function leaveRoom\(ws, room\) \{[\s\S]*?\n\}/);
+assert.ok(notifyRoomPlayerLeftFunction && leaveRoomFunction);
+const peerDisconnectResults = run(`
+(() => {
+  const sent = [];
+  const deleted = [];
+  function send(ws, message) { sent.push(message); }
+  function sendRoomStatus() { return 1; }
+  const rooms = { delete: id => deleted.push(id) };
+  ${notifyRoomPlayerLeftFunction[0]}
+  const opponent = { ws: {} };
+  const room = { id: "ABC123", players: [null, opponent] };
+  notifyRoomPlayerLeft(room, 0, true);
+  const explicitLeave = sent.pop();
+  notifyRoomPlayerLeft(room, 0);
+  const disconnect = sent.pop();
+  return { explicitLeave, disconnect, deleted };
+})()
+`);
+assert.equal(peerDisconnectResults.explicitLeave.type, "peer_disconnected");
+assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
+assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
+assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
+assert.deepEqual(peerDisconnectResults.deleted, []);
+assert.ok(leaveRoomFunction[0].includes("notifyRoomPlayerLeft(room, color, true)"));
+const closeHandlerStart = serverSource.indexOf('ws.on("close", () => {');
+const closeHandlerEnd = serverSource.indexOf("\n    });", closeHandlerStart);
+const closeHandler = serverSource.slice(closeHandlerStart, closeHandlerEnd);
+assert.ok(closeHandler.includes("notifyRoomPlayerLeft(room, color);"));
+assert.ok(!closeHandler.includes("notifyRoomPlayerLeft(room, color, true)"));
+assert.ok(onlineClockChecksSource.includes('message.seatFreed'));
+
 assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
   "Move handler must guard finished games before expiring the clock");
 const clockMonitorStart = serverSource.indexOf("const clockMonitor = setInterval(() => {");
