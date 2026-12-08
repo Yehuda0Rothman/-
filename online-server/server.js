@@ -377,7 +377,6 @@ function handleMove(ws, room, message) {
 
   if (hasClock) {
     room.clock.remainingMs[side] = timeAfterMove + room.clock.incrementMs;
-    room.clock.startedAt = null;
   }
 
   room.moves.push(uci);
@@ -386,9 +385,7 @@ function handleMove(ws, room, message) {
   // Mate and stalemate are checked before automatic draw conditions.
   const endMessage = automaticEndMessage(room);
 
-  if (!endMessage && hasClock) {
-    room.clock.startedAt = Date.now();
-  }
+  if (hasClock) room.clock.startedAt = endMessage ? null : Date.now();
 
   const state = roomSnapshot(room, Boolean(endMessage));
 
