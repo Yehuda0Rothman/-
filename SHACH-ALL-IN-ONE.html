@@ -1232,25 +1232,6 @@ function insufficientMaterial(board) {
 // התקפות ושח — איך יודעים אם משבצת מאוימת, ואם המלך בסכנה.
 // ---------------------------------------------------------------------
 
-/** Walks from a square in one direction and returns the first piece met (or null). */
-// הסבר: דמיינו שאתם עומדים על משבצת ומסתכלים בכיוון מסוים (למשל
-// אלכסון למעלה-ימינה). הפונקציה "הולכת" צעד אחרי צעד בכיוון הזה
-// ועוצרת בכלי הראשון שהיא פוגשת — ומחזירה אותו.
-// אם הגענו לקצה הלוח בלי לפגוש אף כלי — מחזירים null.
-// זה שימושי לכלים "גולשים" (רץ, צריח, מלכה), כי הם תוקפים רק עד
-// הכלי הראשון שחוסם אותם.
-function firstPieceInDirection(board, row, col, rowStep, colStep) {
-  let r = row + rowStep;
-  let c = col + colStep;
-  while (isOnBoard(r, c)) {
-    const piece = board[r][c];
-    if (piece) return piece;
-    r += rowStep;
-    c += colStep;
-  }
-  return null;
-}
-
 /** Is the square (row, col) attacked by any piece of color `byColor`? */
 // הסבר: זו אחת הפונקציות החשובות בקובץ! היא עונה על השאלה:
 // "האם כלי כלשהו בצבע byColor תוקף את המשבצת הזו?"
@@ -1289,7 +1270,13 @@ function isSquareAttacked(board, row, col, byColor) {
 
   // A bishop uses diagonals, a rook uses straight lines, and a queen uses both.
   for (const [dr, dc] of QUEEN_DIRECTIONS) {
-    const piece = firstPieceInDirection(board, row, col, dr, dc);
+    let r = row + dr;
+    let c = col + dc;
+    while (isOnBoard(r, c) && !board[r][c]) {
+      r += dr;
+      c += dc;
+    }
+    const piece = board[r]?.[c];
     const isDiagonal = dr !== 0 && dc !== 0;
     if (piece === pieces[3] || piece === pieces[isDiagonal ? 4 : 5]) return true;
   }
