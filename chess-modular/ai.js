@@ -10,7 +10,7 @@
 //   2. alphaBeta()    — look several moves ahead (minimax with alpha-beta pruning)
 //   3. quiescence()   — follow captures and legal check evasions at the end of the search so we
 //                       don't stop in the middle of an exchange
-//   4. orderMoves()   — try moves with the best resulting position evaluation first
+//   4. orderMoves()   — rank moves with a fast estimate; use full evaluation in lone-king endings
 //   5. findBestMove() — iterative deepening: search depth 1, 2, 3, ... up to
 //                       the maximum depth selected by the player
 //
@@ -182,7 +182,7 @@ function evaluate(position) {
 
 // ---------------------------------------------------------------------
 // 4. Move ordering
-// Try first the move with the largest static evaluation improvement.
+// Fast incremental move ordering; lone-king endings use full child-position evaluation.
 //
 // הסבר: סידור מהלכים לפי השינוי בציון שמביא כל מהלך.
 // מחשבים רק את השינוי: הכלי עוזב משבצת, מגיע ליעד, ואם הייתה הכאה
@@ -212,10 +212,9 @@ function hasLoneKingEndgameMaterial(position) {
     (blackMaterial >= PIECE_VALUES.R && whiteMaterial === 0);
 }
 
-// הסבר: ציון הסידור של מהלך הוא הערכת העמדה מיד לאחר ביצועו,
-// מנקודת המבט של השחקן שביצע את המהלך.
-// evaluate() מסתכלת מנקודת המבט של הצד שתורו בעמדה החדשה (היריב),
-// ולכן מכפילים במינוס 1 כדי להפוך לנקודת המבט שלנו.
+// הסבר: זהו ציון מהיר ומשוער לשינוי בחומר ובמיקום של הכלים שהמהלך נוגע בהם.
+// הוא אינו מחשב מחדש בונוסים שמשפיעים על כל הלוח, כמו רגלי חופשי.
+// לכן הוא משמש ברוב העמדות; בסיום מול מלך בודד משתמשים ב-evaluate() המלאה.
 function moveOrderScore(position, move) {
   const board = position.board;
   const { fromRow, fromCol, toRow, toCol, promotion } = move;
@@ -246,11 +245,9 @@ function moveOrderScore(position, move) {
   return position.turn === "w" ? delta : -delta;
 }
 
-// הסבר: ממיינת את רשימת המהלכים מהציון הגבוה לנמוך:
-//   1. map — שומרים לכל מהלך גם את ציון הסידור שלו.
-//   2. sort — המהלך עם הציון הגבוה ביותר עובר לראש הרשימה.
-//   3. map — מחזירים רק את המהלכים, בלי ציון העזר.
-// את הציון מחשבים פעם אחת לכל מהלך, ולא בכל השוואת מיון.
+// הסבר: שומרת לכל מהלך את ציונו פעם אחת, ממיינת, ומחזירה רק את המהלכים.
+// בסידור המהיר הציון הוא מנקודת המבט של השחקן שתורו ולכן ממיינים מהגבוה לנמוך.
+// בהערכה המלאה הציון מנקודת מבט היריב, ולכן ממיינים מהנמוך לגבוה.
 function orderMoves(position, moves, useFullEvaluation = false) {
   if (moves.length < 2) return moves;
 
@@ -513,7 +510,7 @@ function searchRoot(position, rootMoves, search) {
 //
 // "אבל זה בזבוז — אנחנו מחפשים שוב ושוב!" — לא ממש. כל עומק לוקח
 // בדרך כלל הרבה יותר מהקודם, ולכן העמקים הקודמים הם חלק קטן יחסית
-// מהחיפוש הכולל. סדר המהלכים בכל עומק נקבע לפי השינוי בהערכת העמדה.
+// מהחיפוש הכולל. ברוב העמדות סדר המהלכים נקבע לפי הערכה מהירה; מול מלך בודד — לפי הערכה מלאה.
 //
 // עוד פרטים:
 //   • אם אין מהלכים חוקיים בכלל — מחזירים move: null.
