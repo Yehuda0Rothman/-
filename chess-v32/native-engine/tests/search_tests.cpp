@@ -1,5 +1,6 @@
 #include "v32_engine.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <iostream>
 
@@ -59,27 +60,29 @@ int main() {
         }
     }
     if (!foundOpeningMove) {
-        std::cerr << "FAIL could not prepare FEN rollback test position\\n";
+        std::cerr << "FAIL could not prepare FEN rollback test position\n";
         return 1;
     }
     const std::string preservedFen = preserved.fen();
     const std::uint64_t preservedHash = preserved.hash();
     const int preservedRepetitions = preserved.repetitionCount();
-    const std::array<const char*, 3> invalidFens{
+    const std::array<const char*, 5> invalidFens{
         "4k3/8/8/8/8/8/8/4K3 x - - 0 1",
         "4k3/8/8/8/8/8/8/4K3 w - - invalid 1",
-        "4k3/8/8/8/8/8/8/4K3 w - - 0 0"
+        "4k3/8/8/8/8/8/8/4K3 w - - 12oops 1",
+        "4k3/8/8/8/8/8/8/4K3 w - - 0 0",
+        "8/8/8/8/8/8/8/4K3 w - - 0 1"
     };
     for (const char* invalidFen : invalidFens) {
         std::string error;
         if (preserved.setFen(invalidFen, &error) || error.empty()
             || preserved.fen() != preservedFen || preserved.hash() != preservedHash
             || preserved.repetitionCount() != preservedRepetitions) {
-            std::cerr << "FAIL invalid FEN changed the previous position: " << invalidFen << '\\n';
+            std::cerr << "FAIL invalid FEN changed the previous position: " << invalidFen << '\n';
             return 1;
         }
     }
-    std::cout << "PASS invalid FEN preserves the previous position and history\\n";
+    std::cout << "PASS invalid FEN preserves the previous position and history\n";
 
     return 0;
 }
