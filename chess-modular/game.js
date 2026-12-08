@@ -111,7 +111,8 @@ const game = {
 // דרך האינטרנט ולא המחשב. online.js הוא זה שממלא את השדות האלה.
 const online = {
   active: false,
-  ready: false, // both players connected
+  ready: false, // the opponent's seat is reserved, even while they reconnect
+  opponentDisconnected: false,
   color: null   // "w" or "b" — our color in the online game
 };
 
@@ -274,8 +275,15 @@ function render(repetitions) {
 
   if (gameBusy) return;
   if (online.active) {
-    setStatus(!online.ready ? "ממתין לחיבור השחקן השני…"
-      : game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+    if (!online.ready) {
+      setStatus("ממתין לחיבור השחקן השני…");
+    } else if (online.opponentDisconnected) {
+      setStatus(game.position.turn === online.color
+        ? "היריב התנתק. זה תורך — אפשר להמשיך לשחק."
+        : "היריב התנתק. השעון שלו ממשיך לרדת.");
+    } else {
+      setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+    }
   } else if (game.mode === "local") {
     setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.", drawReason);
   } else if (game.mode === "online") {
@@ -519,14 +527,14 @@ function myColor() {
   return game.mode === "local" ? game.position.turn : game.playerColor;
 }
 
-// תור השחקן המקוון: החדר מוכן, והגיע תור הצבע שהוקצה לחיבור שלנו.
+// תור השחקן המקוון: ליריב יש כיסא שמור (גם אם התנתק זמנית), והגיע תורנו.
 function isOnlinePlayerTurn() {
   return online.ready && game.position.turn === online.color;
 }
 
 // הסבר: האם מותר לשחקן ללחוץ ולזוז עכשיו? בודקים את כל הסיבות שלא:
 //   • המחשב חושב, או שהמשחק נגמר → לא.
-//   • במשחק מקוון והיריב עוד לא התחבר → לא.
+//   • במשחק מקוון וליריב עדיין אין כיסא שמור → לא.
 //   • ולבסוף: מותר רק אם זה התור של הצבע שלי.
 function canPlayerMove() {
   if (!game.started || game.thinking || game.finished) return false;

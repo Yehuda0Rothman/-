@@ -60,8 +60,10 @@ function showOnlineInfo(message, link = "") {
 }
 
 // A connection loss does not pause the server's clock.
-function handleOnlineDisconnect(message) {
-  online.ready = false;
+function handleOnlineDisconnect(message, canContinue = false) {
+  // ניתוק פתאומי של היריב משאיר את הכיסא שמור; יציאה יזומה או ניתוק שלנו לא.
+  online.ready = canContinue;
+  online.opponentDisconnected = canContinue;
   render();
   setStatus(message);
 }
@@ -155,6 +157,7 @@ function leaveOnlineGame() {
 
   online.active = false;
   online.ready = false;
+  online.opponentDisconnected = false;
   online.color = null;
 
   if (leaveSent) {
@@ -193,6 +196,7 @@ function leaveOnlineGame() {
 function onRoomEntered(message) {
   // The server sends color 0 for white and 1 for black.
   online.color = message.color === 0 ? "w" : "b";
+  online.opponentDisconnected = false;
   // The token lets us rejoin the same seat after a page refresh.
   try {
     sessionStorage.setItem("chess-room-token:" + message.room, message.token);
@@ -281,6 +285,7 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
+      online.opponentDisconnected = message.ready && !message.opponentConnected;
       render();
       break;
     case "opponent_move":
@@ -299,7 +304,8 @@ function onServerMessage(event) {
     case "peer_disconnected":
       handleOnlineDisconnect(message.seatFreed
         ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
-        : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
+        : "היריב התנתק. השעון שלו ממשיך לרדת; התור שלך נשאר זמין.",
+      !message.seatFreed);
       break;
     case "room_error":
       setStatus(message.message);
@@ -336,6 +342,7 @@ function startOnlineGame(action, room) {
   resetGameState();
   online.active = true;
   online.ready = false;
+  online.opponentDisconnected = false;
   online.color = null;
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
