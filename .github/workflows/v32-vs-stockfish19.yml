@@ -1,6 +1,9 @@
 name: V32 vs Stockfish 19 benchmark
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - bench/v32-vs-stockfish19-dec2026
