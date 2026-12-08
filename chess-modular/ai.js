@@ -216,8 +216,7 @@ function moveOrderScore(position, move) {
     delta -= pieceScore(captured, toRow, toCol);
   } else if (type === "P" && fromCol !== toCol) {
     // הכאה דרך הילוכו: הרגלי שנאכל נמצא לצד משבצת הנחיתה.
-    const enPassantPawn = board[fromRow][toCol];
-    if (enPassantPawn) delta -= pieceScore(enPassantPawn, fromRow, toCol);
+    delta -= pieceScore(board[fromRow][toCol], fromRow, toCol);
   }
 
   const movedPiece = promotion
