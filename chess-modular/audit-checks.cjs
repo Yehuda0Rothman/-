@@ -2584,7 +2584,7 @@ const loneKingOrderingMode = run(`
     { name: "passed-pawn", fen: "7k/P7/8/8/8/8/8/4K3 w - - 0 1" },
     { name: "rook-vs-king-white", fen: "2k5/8/8/8/8/8/8/R3K3 w - - 0 1" },
     { name: "queen-vs-king-black", fen: "4k3/8/8/8/8/8/8/3QK3 b - - 0 1" },
-    { name: "rook-vs-bishop", fen: "2k5/8/8/8/8/8/8/R3KB2 w - - 0 1" }
+    { name: "rook-vs-bishop", fen: "1b2k3/8/8/8/8/8/8/R3K3 w - - 0 1" }
   ];
   return cases.map(({ name, fen }) => ({
     name,
