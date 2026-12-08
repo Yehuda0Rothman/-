@@ -957,7 +957,7 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     preparePawnHistory(position);
     updateHistoryValue(pawnHistory_[pawnIndex].values[(movingPiece - 1) * 64 + move.to], bonus);
 
-    if (ply >= 0 && ply < static_cast<int>(LOW_PLY_HISTORY_SIZE))
+    if (ply >= 0 && ply < LOW_PLY_HISTORY_SIZE)
         updateHistoryValue(lowPlyHistory_[ply][side][move.from][move.to], bonus);
 
     // Each continuation table learns which move tends to work after an earlier move.
