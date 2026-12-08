@@ -398,6 +398,25 @@ const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
 assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
 assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
 
+const messageHandler = serverSource.match(/function handleMessage\(ws, raw\) \{[\s\S]*?\n\}/);
+assert.ok(messageHandler, "Missing WebSocket message handler");
+const invalidMessages = run(`
+(() => {
+  const sent = [];
+  const send = (ws, message) => sent.push(message);
+  ${messageHandler[0]}
+  for (const raw of ["{", "null", "false", "0", "\\"text\\""]) {
+    handleMessage({}, { toString: () => raw });
+  }
+  return sent;
+})()
+`);
+assert.equal(invalidMessages.length, 5);
+for (const message of invalidMessages) {
+  assert.equal(message.type, "room_error");
+  assert.equal(message.message, "התקבלה הודעה לא תקינה.");
+}
+
 // The nonexistent all-in-one text download must not be exposed by the host.
 const hostSource = fs.readFileSync("../server.js", "utf8");
 assert.ok(!hostSource.includes('"/SHACH-ALL-IN-ONE.txt"'), "Do not expose a missing download file");
