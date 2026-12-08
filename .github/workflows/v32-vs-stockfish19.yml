@@ -58,10 +58,6 @@ jobs:
         run: python -m pip install --disable-pip-version-check "python-chess==1.999"
 
       - name: Play paired openings
-        env:
-          V32_BIN: ${{ env.V32_BIN }}
-          SF_BIN: ${{ env.SF_BIN }}
-          SF_DIR: ${{ env.SF_DIR }}
         shell: bash
         run: |
           set -euo pipefail
@@ -155,6 +151,7 @@ jobs:
                           pgn_board.push(m)
 
                       termination = "max_plies"
+                      result = None
                       for ply in range(MAX_PLIES):
                           outcome = board.outcome(claim_draw=True)
                           if outcome is not None:
@@ -167,25 +164,13 @@ jobs:
                               play = engine.play(board, chess.engine.Limit(time=MOVETIME_MS / 1000.0), game=game_token)
                           except Exception as exc:
                               termination = f"engine_error:{type(exc).__name__}"
-                              loser_is_v32 = is_v32_turn
-                              result = "0-1" if side_is_white else "1-0"
-                              if loser_is_v32:
-                                  result = "0-1" if v32_white else "1-0"
-                              else:
-                                  result = "1-0" if v32_white else "0-1"
-                              pgn.headers["Result"] = result
-                              pgn.headers["Termination"] = termination
+                              result = ("0-1" if v32_white else "1-0") if is_v32_turn else ("1-0" if v32_white else "0-1")
                               break
 
                           move = play.move
                           if move is None or move not in board.legal_moves:
                               termination = "illegal_or_missing_move"
-                              if is_v32_turn:
-                                  result = "0-1" if v32_white else "1-0"
-                              else:
-                                  result = "1-0" if v32_white else "0-1"
-                              pgn.headers["Result"] = result
-                              pgn.headers["Termination"] = termination
+                              result = ("0-1" if v32_white else "1-0") if is_v32_turn else ("1-0" if v32_white else "0-1")
                               break
 
                           board.push(move)
@@ -193,15 +178,15 @@ jobs:
                       else:
                           result = "1/2-1/2"
 
-                      if "Result" not in pgn.headers:
+                      if result is None:
                           outcome = board.outcome(claim_draw=True)
                           if outcome is not None:
                               result = outcome.result()
                               termination = outcome.termination.name
                           else:
                               result = "1/2-1/2"
-                          pgn.headers["Result"] = result
-                          pgn.headers["Termination"] = termination
+                      pgn.headers["Result"] = result
+                      pgn.headers["Termination"] = termination
 
                       if result == "1/2-1/2":
                           v32_points = 0.5
