@@ -59,22 +59,8 @@ function showOnlineInfo(message, link = "") {
   onlineUi.inviteLink.value = link;
 }
 
-// Freeze the last server clock snapshot while this client is disconnected.
+// A connection loss does not pause the server's clock.
 function handleOnlineDisconnect(message) {
-  const snapshot = game.clock.onlineSnapshot;
-  if (snapshot?.running) {
-    const now = clockNow();
-    const activeSide = clockIndex(snapshot.activeColor);
-    game.clock.onlineSnapshot = {
-      ...snapshot,
-      remaining: snapshot.remaining.map((ms, side) =>
-        side === activeSide ? Math.max(0, ms - (now - snapshot.receivedAt)) : ms
-      ),
-      running: false,
-      receivedAt: now
-    };
-  }
-
   online.ready = false;
   render();
   setStatus(message);
