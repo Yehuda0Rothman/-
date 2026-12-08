@@ -575,9 +575,9 @@ assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
 // Opaque origins must not connect to the room server. The game is served
 // from the official domain or a local HTTP address, not from file:// pages.
-const allowedOriginsDeclaration = serverSource.match(/const ALLOWED_ORIGINS = new Set\\(\\[[\\s\\S]*?\\]\\);/);
-const privateIpv4Function = serverSource.match(/function isPrivateIpv4\\(hostname\\) \\{[\\s\\S]*?\\n\\}/);
-const allowedOriginFunction = serverSource.match(/function isAllowedOrigin\\(origin\\) \\{[\\s\\S]*?\\n\\}/);
+const allowedOriginsDeclaration = serverSource.match(/const ALLOWED_ORIGINS = new Set\(\[[\s\S]*?\]\);/);
+const privateIpv4Function = serverSource.match(/function isPrivateIpv4\(hostname\) \{[\s\S]*?\n\}/);
+const allowedOriginFunction = serverSource.match(/function isAllowedOrigin\(origin\) \{[\s\S]*?\n\}/);
 assert.ok(allowedOriginsDeclaration && privateIpv4Function && allowedOriginFunction,
   "Missing WebSocket origin validation");
 const originChecks = run(`
