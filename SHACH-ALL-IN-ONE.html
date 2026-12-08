@@ -1488,18 +1488,6 @@ function generatePseudoMoves(position, fromSquare = null) {
   return moves;
 }
 
-/**
- * All legal moves for the side to move.
- * capturesOnly = true returns only captures and promotions (used by the AI).
- */
-// הסבר: זה שלב 2 — הסינון. כאן נמצא הרעיון הכי חשוב בקובץ:
-//   1. מקבלים את כל המהלכים ה"כמעט חוקיים" משלב 1.
-//   2. (אופציונלי) אם ביקשו רק הכאות — מסננים ומשאירים רק הכאות
-//      והכתרות. המחשב משתמש בזה בחיפוש שלו (ראו ai.js).
-//   3. לכל מהלך: "משחקים" אותו על עותק של הלוח (makeMove), ובודקים
-//      אם המלך שלנו בשח אחרי המהלך. אם כן — המהלך אסור ונזרק.
-// כך מטפלים בבת אחת בכל המצבים המסובכים: כלי "מסומר" שאסור לו לזוז,
-// מלך שמנסה לזוז למשבצת מותקפת, וחובה לצאת משח.
 // בדיקה מהירה האם קיים לפחות מהלך חוקי אחד, בלי לבנות רשימה מלאה.
 function hasLegalMove(position) {
   // בודקים כלי אחד בכל פעם, ועוצרים ברגע שמוצאים מהלך חוקי.
@@ -1518,6 +1506,18 @@ function hasLegalMove(position) {
   return false;
 }
 
+/**
+ * All legal moves for the side to move.
+ * capturesOnly = true returns only captures and promotions (used by the AI).
+ */
+// הסבר: זה שלב 2 — הסינון. כאן נמצא הרעיון הכי חשוב בקובץ:
+//   1. מקבלים את כל המהלכים ה"כמעט חוקיים" משלב 1.
+//   2. (אופציונלי) אם ביקשו רק הכאות — מסננים ומשאירים רק הכאות
+//      והכתרות. המחשב משתמש בזה בחיפוש שלו (ראו ai.js).
+//   3. לכל מהלך: "משחקים" אותו על עותק של הלוח (makeMove), ובודקים
+//      אם המלך שלנו בשח אחרי המהלך. אם כן — המהלך אסור ונזרק.
+// כך מטפלים בבת אחת בכל המצבים המסובכים: כלי "מסומר" שאסור לו לזוז,
+// מלך שמנסה לזוז למשבצת מותקפת, וחובה לצאת משח.
 function generateLegalMoves(position, capturesOnly = false, fromSquare = null) {
   // בודקים ומסננים באותה לולאה, בלי ליצור רשימת ביניים להכאות.
   const legalMoves = [];
@@ -1749,7 +1749,7 @@ function pieceScore(piece, row, col, type = typeOf(piece)) {
   return isWhite ? score : -score;
 }
 
-/** Score of the position from the side to move's point of view. */
+/** Adds a signed bonus for a passed pawn based on its progress and king support. */
 // הסבר: פונקציית ההערכה הראשית. עוברים על כל המשבצות, ולכל כלי
 // pieceScore() מחשבת לכל כלי את ערכו ואת בונוס המיקום שלו,
 // ומחזירה סימן חיובי ללבן ושלילי לשחור.
