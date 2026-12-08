@@ -260,6 +260,7 @@ function attachPlayer(room, color, ws, token) {
 
 function createGameRoom(ws, message) {
   const id = createRoomCode();
+  const game = new Chess();
   const requestedTime = Number(message.initialMs);
   const requestedIncrement = Number(message.incrementMs);
   const initialMs = ALLOWED_ROOM_TIMES.includes(requestedTime) ? requestedTime : 600000;
@@ -270,10 +271,10 @@ function createGameRoom(ws, message) {
 
   const room = {
     id,
-    game: new Chess(),
+    game,
     players: [null, null],
     moves: [],
-    history: [],
+    history: [game.fen()],
     finished: false,
     clock: {
       initialMs,
@@ -283,7 +284,6 @@ function createGameRoom(ws, message) {
     }
   };
 
-  room.history.push(room.game.fen());
   const token = createToken();
 
   attachPlayer(room, 0, ws, token);
