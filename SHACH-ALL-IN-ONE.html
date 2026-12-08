@@ -1607,12 +1607,12 @@ function makeMove(position, move) {
   const kingSquares = isKing
     ? { ...position.kingSquares, [color]: { row: toRow, col: toCol } }
     : position.kingSquares;
-  const captured = board[toRow][toCol] !== null ||
-    (isPawn && fromCol !== toCol);
+  const isEnPassant = isPawn && fromCol !== toCol && !board[toRow][toCol];
+  const captured = board[toRow][toCol] !== null || isEnPassant;
 
   // En passant: a pawn moves diagonally onto an empty square and captures
   // the enemy pawn standing next to it (same row it started on).
-  if (isPawn && fromCol !== toCol && !board[toRow][toCol]) {
+  if (isEnPassant) {
     board[fromRow][toCol] = null;
   }
 
