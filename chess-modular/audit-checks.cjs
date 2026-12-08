@@ -292,8 +292,8 @@ assert.equal((serverMessageHandler[0].match(/setOnlineClock\(message\.clock\)/g)
 
 const clockDispatchResult = run(`
 (() => {
-  const online = { ready: false, opponentDisconnected: false };
-  const game = { thinking: true, finished: false };
+  const online = { ready: false, opponentDisconnected: false, color: "w" };
+  const game = { thinking: true, finished: false, position: { turn: "w" } };
   let clock = null, clockUpdates = 0, renderCount = 0, endClock = null;
   function setOnlineClock(snapshot) { clock = snapshot; clockUpdates++; }
   function render() { renderCount++; }
