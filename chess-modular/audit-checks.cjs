@@ -1942,6 +1942,7 @@ const disconnectedOpponentMove = run(`
   }
   function sendRoomError(target, message) { errors.push(message); }
   function playerIndex(color) { return color === "w" ? 0 : 1; }
+  function expireIfClockExpired() { return false; }
   function automaticEndMessage() { return null; }
   function roomSnapshot(room, finished = room.finished) {
     return { fen: room.game.fen(), history: room.history, moves: room.moves, finished };
