@@ -354,16 +354,13 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
       if (!hasLegalMove(child)) {
         score = isInCheck(child) ? MATE_SCORE - (ply + 1) : 0;
       } else {
-        const childKey = repetitionKey(child);
-        const childRepetitions = searchRepetitionCount(search, childKey) + 1;
-        if (child.halfmoveClock >= 150 || childRepetitions >= 5 ||
-            insufficientMaterial(child.board)) {
-          score = 0;
-        } else {
+        score = withSearchPosition(child, search, childKey => {
+          if (isSearchDraw(child, search, childKey)) return 0;
           const childScore = evaluate(child);
-          const childCanClaim = child.halfmoveClock >= 100 || childRepetitions >= 3;
-          score = -(childCanClaim ? Math.max(0, childScore) : childScore);
-        }
+          return -(canClaimSearchDraw(child, search, childKey)
+            ? Math.max(0, childScore)
+            : childScore);
+        });
       }
 
       if (score > bestScore) bestScore = score;
