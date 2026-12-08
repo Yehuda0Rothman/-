@@ -789,6 +789,10 @@ int Engine::experienceBonusInRange(const Move& move, std::size_t begin, std::siz
     return it->priority;
 }
 
+int Engine::experiencePriority(const Position& position, const Move& move) const {
+    return experienceBonus(position, move);
+}
+
 void Engine::setHashSize(std::size_t hashMegabytes) {
     const std::size_t bytes = std::max<std::size_t>(1, hashMegabytes) * 1024 * 1024;
     const std::size_t requested = std::max<std::size_t>(1024, bytes / sizeof(TTEntry));
