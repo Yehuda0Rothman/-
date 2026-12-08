@@ -199,6 +199,7 @@ const clockDispatchResult = run(`
   function render() { renderCount++; }
   function setStatus() {}
   function endGame() { game.finished = true; endClock = clock; }
+  ${endGameAndRenderFunction[0]}
   ${onlineDisconnectHandler[0]}
   ${serverMessageHandler[0]}
   const roomClock = { running: true };
