@@ -1394,6 +1394,55 @@ assert.ok(!renderSource.includes("ui.claimDraw.hidden = true;"));
 assert.ok(renderSource.includes("ui.claimDraw.disabled = !canClaimDraw || game.thinking;"));
 
 const onlineSource = fs.readFileSync("online.js", "utf8");
+// Late events from an obsolete WebSocket must not affect the current room.
+const startOnlineGameStart = onlineSource.indexOf("function startOnlineGame(action, room) {");
+const startOnlineGameEnd = onlineSource.indexOf("\n}\n", startOnlineGameStart);
+assert.ok(startOnlineGameStart >= 0 && startOnlineGameEnd > startOnlineGameStart);
+const startOnlineGameFunction = onlineSource.slice(startOnlineGameStart, startOnlineGameEnd + 2);
+const staleSocketEvents = run(`
+(() => {
+  let socket = null;
+  const online = { active: false, ready: false, color: null };
+  const game = { clock: { initialMs: 300000, incrementMs: 0 } };
+  const location = { protocol: "https:", host: "shach.onrender.com" };
+  const sockets = [], sent = [], received = [], statuses = [];
+  class FakeWebSocket {
+    static OPEN = 1;
+    static CLOSING = 2;
+    constructor(url) { this.url = url; this.listeners = {}; sockets.push(this); }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+  }
+  const WebSocket = FakeWebSocket;
+  const sessionStorage = { getItem: () => "saved-token" };
+  function leaveOnlineGame() { socket = null; online.active = false; }
+  function resetGameState() {}
+  function render() {}
+  function setStatus(message) { statuses.push(message); }
+  function send(payload) { sent.push({ socket, payload }); }
+  function onServerMessage(event) { received.push(event.data); }
+  function handleOnlineDisconnect(message) { statuses.push(message); }
+  ${startOnlineGameFunction}
+  startOnlineGame("create", "");
+  const oldSocket = sockets[0];
+  startOnlineGame("join", "ABCDEF");
+  const currentSocket = sockets[1];
+  statuses.length = 0;
+  oldSocket.listeners.open();
+  oldSocket.listeners.message({ data: "stale-message" });
+  oldSocket.listeners.error();
+  currentSocket.listeners.open();
+  currentSocket.listeners.message({ data: "current-message" });
+  currentSocket.listeners.error();
+  return {
+    sent: sent.map(item => ({ socketIsCurrent: item.socket === currentSocket, type: item.payload.type })),
+    received, statuses, currentSocketIsActive: socket === currentSocket
+  };
+})()
+`);
+assert.deepEqual(Array.from(staleSocketEvents.sent, item => [item.socketIsCurrent, item.type]), [[true, "join"]]);
+assert.deepEqual(Array.from(staleSocketEvents.received), ["current-message"]);
+assert.deepEqual(Array.from(staleSocketEvents.statuses), ["שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב."]);
+assert.equal(staleSocketEvents.currentSocketIsActive, true);
 const gameOverBranch = onlineSource.match(/case "game_over":[\s\S]*?break;/);
 assert.ok(gameOverBranch?.[0].includes("endGameAndRender(message.message);"));
 assert.ok(!gameOverBranch[0].includes("render();"));
