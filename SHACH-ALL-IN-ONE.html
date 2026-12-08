@@ -1374,7 +1374,8 @@ function addPawnMoves(position, row, col, moves) {
     if (!isOnBoard(oneAhead, toCol)) continue;
     const target = board[oneAhead][toCol];
     if ((target && colorOf(target) !== turn) ||
-        (enPassant?.row === oneAhead && enPassant.col === toCol)) {
+        (enPassant?.row === oneAhead && enPassant.col === toCol &&
+         board[row][toCol] === (isWhite ? "p" : "P"))) {
       addPawnMove(oneAhead, toCol);
     }
   }
@@ -1898,8 +1899,7 @@ function moveOrderScore(position, move) {
     delta -= pieceScore(captured, toRow, toCol);
   } else if (type === "P" && fromCol !== toCol) {
     // הכאה דרך הילוכו: הרגלי שנאכל נמצא לצד משבצת הנחיתה.
-    const enPassantPawn = board[fromRow][toCol];
-    if (enPassantPawn) delta -= pieceScore(enPassantPawn, fromRow, toCol);
+    delta -= pieceScore(board[fromRow][toCol], fromRow, toCol);
   }
 
   const movedPiece = promotion
