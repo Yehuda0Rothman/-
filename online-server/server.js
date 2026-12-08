@@ -189,8 +189,6 @@ function finishGame(room, message) {
 }
 
 function expireClock(room, side) {
-  if (room.finished) return;
-
   room.clock.remainingMs[side] = 0;
   room.clock.startedAt = null;
 
@@ -367,7 +365,7 @@ function handleMove(ws, room, message) {
 
   if (hasClock) {
     const now = Date.now();
-    const elapsed = room.clock.startedAt === null ? 0 : now - room.clock.startedAt;
+    const elapsed = now - room.clock.startedAt;
     timeAfterMove = room.clock.remainingMs[side] - elapsed;
 
     if (timeAfterMove <= 0) {
