@@ -347,7 +347,7 @@ assert.equal(checkmatedSearch.depth, 0);
 const qScore = run(`
 (() => {
   const qPosition = parseFEN("k7/8/8/8/8/8/4r3/4K3 w - - 0 1");
-  const qSearch = createSearchState(qPosition);
+  const qSearch = createSearchState(qPosition, []);
   return quiescence(qPosition, -1000000, 1000000, 0, qSearch, 32, repetitionKey(qPosition));
 })()
 `);
