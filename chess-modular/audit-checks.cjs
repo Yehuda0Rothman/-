@@ -929,6 +929,7 @@ const localBareKingResults = run(`
   let finalMessage = "";
   function endGameAndRender(message) { finalMessage = message; }
   function resignOnlineGame() {}
+  function expireLocalClockIfNeeded() { return false; }
   ${localBareKingHelper[0]}
   ${localFlagfallFunction[0]}
   finishOnTime("w");
