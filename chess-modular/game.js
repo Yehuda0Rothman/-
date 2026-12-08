@@ -85,7 +85,7 @@ const ui = {
 // איזה כלי נבחר, האם הלוח הפוך, האם המחשב חושב כרגע.
 const game = {
   position: parseFEN(START_FEN),
-  history: [],     // FEN of every position so far (for undo and repetition)
+  history: [START_FEN], // FEN of every position so far (for undo and repetition)
   moveList: [],    // every move played, in UCI text ("e2e4")
   selected: null,  // { row, col } of the piece the player clicked, or null
   targets: [],     // legal moves of the selected piece
@@ -831,5 +831,4 @@ ui.startGame.addEventListener("click", startConfiguredGame);
 ui.setupDepthRow.hidden = ui.setupColorRow.hidden = ui.setupMode.value !== "computer";
 ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
-game.history = [toFEN(game.position)];
 render();
