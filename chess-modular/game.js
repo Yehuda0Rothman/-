@@ -716,6 +716,11 @@ function resetGameState() {
   game.clock.startedAt = game.clock.enabled ? clockNow() : null;
 }
 
+function updateSetupOptions() {
+  const computerMode = ui.setupMode.value === "computer";
+  ui.setupDepthRow.hidden = ui.setupColorRow.hidden = !computerMode;
+}
+
 // בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
 function returnToSetup() {
   // מאונליין חוזרים לברירת המחדל של משחק נגד המחשב; בשאר המצבים
@@ -726,7 +731,7 @@ function returnToSetup() {
   game.clock.startedAt = null;
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
-  ui.setupDepthRow.hidden = ui.setupColorRow.hidden = nextMode !== "computer";
+  updateSetupOptions();
   ui.gameApp.hidden = true;
   ui.setupScreen.hidden = false;
 }
@@ -801,10 +806,7 @@ ui.flip.addEventListener("click", () => {
   renderBoard();
 });
 
-ui.setupMode.addEventListener("change", () => {
-  const computerMode = ui.setupMode.value === "computer";
-  ui.setupDepthRow.hidden = ui.setupColorRow.hidden = !computerMode;
-});
+ui.setupMode.addEventListener("change", updateSetupOptions);
 
 ui.setupTime.addEventListener("change", () => {
   const unlimited = Number(ui.setupTime.value) === 0;
@@ -833,7 +835,7 @@ function startConfiguredGame() {
 }
 
 ui.startGame.addEventListener("click", startConfiguredGame);
-ui.setupDepthRow.hidden = ui.setupColorRow.hidden = ui.setupMode.value !== "computer";
+updateSetupOptions();
 ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 render();
