@@ -60,15 +60,84 @@ const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) 
 assert.ok(onlineClockSetter, "Missing online clock setter");
 assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
 const applyServerState = onlineClockChecksSource.match(/function applyServerState\(message\) \{[\s\S]*?\n\}/);
-assert.ok(applyServerState && applyServerState[0].includes("if (message.clock) setOnlineClock(message.clock);") &&
+assert.ok(applyServerState &&
+  applyServerState[0].includes("game.position = parseFEN(message.fen);") &&
+  applyServerState[0].includes("game.history = message.history;") &&
+  applyServerState[0].includes("game.moveList = message.moves;") &&
+  applyServerState[0].includes("setOnlineClock(message.clock);") &&
+  applyServerState[0].includes("game.finished = message.finished;") &&
   applyServerState[0].includes("render();"),
-  "Full server-state resynchronization must update the clock and render");
+  "Full room snapshots must be applied directly without optional-field fallbacks");
+assert.ok(!applyServerState[0].includes("Array.isArray(message.") &&
+  !applyServerState[0].includes("if (message.fen)") &&
+  !applyServerState[0].includes("if (message.clock)"),
+  "The server snapshot guarantees required fields");
+
+const applyStateResult = run(`
+(() => {
+  const message = {
+    fen: "after-move",
+    history: ["start", "after-move"],
+    moves: ["e2e4"],
+    finished: true,
+    clock: { running: false, remaining: [0, 5000] }
+  };
+  const game = { position: null, history: [], moveList: [], finished: false, thinking: true };
+  let clock = null, clearCount = 0, renderCount = 0;
+  function parseFEN(fen) { return { fen }; }
+  function setOnlineClock(snapshot) { clock = snapshot; }
+  function clearSelection() { clearCount++; }
+  function render() { renderCount++; }
+  ${applyServerState[0]}
+  applyServerState(message);
+  return {
+    fen: game.position.fen,
+    history: game.history,
+    moves: game.moveList,
+    finished: game.finished,
+    thinking: game.thinking,
+    sameClock: clock === message.clock,
+    clearCount,
+    renderCount
+  };
+})()
+`);
+assert.equal(applyStateResult.fen, "after-move");
+assert.deepEqual(Array.from(applyStateResult.history), ["start", "after-move"]);
+assert.deepEqual(Array.from(applyStateResult.moves), ["e2e4"]);
+assert.equal(applyStateResult.finished, true);
+assert.equal(applyStateResult.thinking, false);
+assert.equal(applyStateResult.sameClock, true);
+assert.equal(applyStateResult.clearCount, 1);
+assert.equal(applyStateResult.renderCount, 1);
+
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
-assert.ok(acceptedMoveBranch && acceptedMoveBranch[0].includes("if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);") &&
-  acceptedMoveBranch[0].includes("else if (message.clock) {") &&
+assert.ok(acceptedMoveBranch &&
+  acceptedMoveBranch[0].includes("if (toFEN(game.position) !== message.fen) applyServerState(message);") &&
   acceptedMoveBranch[0].includes("setOnlineClock(message.clock);") &&
   acceptedMoveBranch[0].includes("updateClockDisplay();"),
-  "Accepted moves must refresh the clock either through full resync or directly when no render follows");
+  "Accepted moves use the full snapshot contract and refresh the clock directly when positions match");
+assert.ok(!acceptedMoveBranch[0].includes("if (message.fen") &&
+  !acceptedMoveBranch[0].includes("if (message.clock)"),
+  "Accepted-move snapshots always include FEN and clock");
+assert.equal((acceptedMoveBranch[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
+  "Accepted moves must not apply the same clock snapshot twice");
+
+const opponentMoveHandler = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
+assert.ok(opponentMoveHandler &&
+  opponentMoveHandler[0].includes("if (toFEN(move.nextPosition) !== message.fen)") &&
+  opponentMoveHandler[0].includes("setOnlineClock(message.clock);") &&
+  opponentMoveHandler[0].includes("game.history = message.history;"),
+  "Opponent moves carry a complete room snapshot");
+assert.ok(!opponentMoveHandler[0].includes("Array.isArray(message.history)") &&
+  !opponentMoveHandler[0].includes("if (message.clock)"),
+  "Opponent-move snapshots guarantee history and clock");
+
+for (const event of ["room_status", "game_over"]) {
+  const branch = onlineClockChecksSource.match(new RegExp("case \\"" + event + "\\":[\\s\\S]*?break;"));
+  assert.ok(branch && branch[0].includes("setOnlineClock(message.clock);"));
+  assert.ok(!branch[0].includes("if (message.clock)"), event + " always includes a clock snapshot");
+}
 assert.equal((acceptedMoveBranch[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
   "Accepted moves must not apply the same clock snapshot twice");
 
