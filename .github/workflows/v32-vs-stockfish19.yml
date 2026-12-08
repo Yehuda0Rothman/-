@@ -1,0 +1,254 @@
+name: V32 vs Stockfish 19 benchmark
+
+on:
+  push:
+    branches:
+      - bench/v32-vs-stockfish19-dec2026
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build and test V32
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/v32-package
+          unzip -q chess-v32/native-engine/V32-Native-Engine-Overlay.zip -d /tmp/v32-package
+          SRC_DIR="$(find /tmp/v32-package -name CMakeLists.txt -print -quit | xargs dirname)"
+          test -n "$SRC_DIR"
+          cmake -S "$SRC_DIR" -B build-v32 -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=ON
+          cmake --build build-v32 --config Release --parallel 2
+          ctest --test-dir build-v32 --output-on-failure
+          echo "V32_BIN=$GITHUB_WORKSPACE/build-v32/v32-engine" >> "$GITHUB_ENV"
+
+      - name: Download verified Stockfish 19
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz"
+          FILE="/tmp/stockfish-19.tar.gz"
+          curl -fL --retry 4 --retry-delay 2 "$URL" -o "$FILE"
+          echo "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f  $FILE" | sha256sum -c -
+          mkdir -p /tmp/stockfish-19
+          tar -xzf "$FILE" -C /tmp/stockfish-19
+          SF_BIN="$(find /tmp/stockfish-19 -type f -name stockfish -perm /111 -print -quit)"
+          test -n "$SF_BIN"
+          chmod +x "$SF_BIN"
+          echo "SF_BIN=$SF_BIN" >> "$GITHUB_ENV"
+          echo "SF_DIR=$(dirname "$SF_BIN")" >> "$GITHUB_ENV"
+          "$SF_BIN" --version
+
+      - name: Install tournament runner
+        run: python -m pip install --disable-pip-version-check "python-chess==1.999"
+
+      - name: Play paired openings
+        env:
+          V32_BIN: ${{ env.V32_BIN }}
+          SF_BIN: ${{ env.SF_BIN }}
+          SF_DIR: ${{ env.SF_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          python - <<'PY'
+          import csv
+          import os
+          import sys
+          import time
+          import traceback
+          import chess
+          import chess.engine
+          import chess.pgn
+
+          V32_BIN = os.environ["V32_BIN"]
+          SF_BIN = os.environ["SF_BIN"]
+          SF_DIR = os.environ["SF_DIR"]
+          MOVETIME_MS = 250
+          MAX_PLIES = 240
+
+          OPENINGS = [
+              ("Ruy Lopez", ["e2e4","e7e5","g1f3","b8c6","f1b5","a7a6","b5a4","g8f6"]),
+              ("Italian", ["e2e4","e7e5","g1f3","b8c6","f1c4","f8c5","c2c3","g8f6"]),
+              ("Scotch", ["e2e4","e7e5","g1f3","b8c6","d2d4","e5d4","f3d4","f8c5"]),
+              ("Petrov", ["e2e4","e7e5","g1f3","g8f6","f3e5","d7d6","e5f3","f6e4"]),
+              ("Sicilian", ["e2e4","c7c5","g1f3","d7d6","d2d4","c5d4","f3d4","g8f6"]),
+              ("Sicilian Alapin", ["e2e4","c7c5","c2c3","g8f6","e4e5","f6d5","d2d4","c5d4"]),
+              ("Caro-Kann", ["e2e4","c7c6","d2d4","d7d5","b1c3","d5e4","c3e4","c8f5"]),
+              ("French", ["e2e4","e7e6","d2d4","d7d5","b1c3","g8f6","e4e5","f6d7"]),
+              ("Scandinavian", ["e2e4","d7d5","e4d5","d8d5","b1c3","d5a5","d2d4","g8f6"]),
+              ("Pirc", ["e2e4","d7d6","d2d4","g8f6","b1c3","g7g6","c1e3","f8g7"]),
+              ("Queen's Gambit Declined", ["d2d4","d7d5","c2c4","e7e6","b1c3","g8f6","c1g5","f8e7"]),
+              ("Slav", ["d2d4","d7d5","c2c4","c7c6","g1f3","g8f6","b1c3","d5c4"]),
+              ("King's Indian", ["d2d4","g8f6","c2c4","g7g6","b1c3","f8g7","e2e4","d7d6"]),
+              ("Nimzo-Indian", ["d2d4","g8f6","c2c4","e7e6","b1c3","f8b4","e2e3","e8g8"]),
+              ("English Symmetrical", ["c2c4","c7c5","b1c3","b8c6","g2g3","g7g6","f1g2","f8g7"]),
+              ("English Reversed Sicilian", ["c2c4","e7e5","b1c3","b8c6","g2g3","g7g6","f1g2","f8g7"]),
+              ("Reti", ["g1f3","d7d5","g2g3","g8f6","f1g2","e7e6","d2d3","f8e7"]),
+              ("Benoni", ["d2d4","g8f6","c2c4","c7c5","d4d5","e7e6","b1c3","e6d5"]),
+              ("Dutch", ["d2d4","f7f5","g2g3","g8f6","f1g2","e7e6","g1f3","f8e7"]),
+              ("King's Gambit", ["e2e4","e7e5","f2f4","e5f4","g1f3","g7g5","f1c4","g5g4"]),
+          ]
+
+          def opening_board(name, moves):
+              board = chess.Board()
+              for uci in moves:
+                  move = board.parse_uci(uci)
+                  if move not in board.legal_moves:
+                      raise RuntimeError(f"Illegal opening move in {name}: {uci} at {board.fen()}")
+                  board.push(move)
+              if board.turn != chess.WHITE:
+                  raise RuntimeError(f"Opening {name} does not leave White to move")
+              return board
+
+          rows = []
+          pgn_path = "results/v32-vs-stockfish19.pgn"
+          csv_path = "results/v32-vs-stockfish19.csv"
+          total_v32 = 0.0
+          total_sf = 0.0
+          started = time.time()
+
+          print(f"Stockfish 19 vs V32 | {len(OPENINGS)} paired openings | {MOVETIME_MS} ms/move | Hash 64 MB | one thread", flush=True)
+          with chess.engine.SimpleEngine.popen_uci(V32_BIN, timeout=15) as v32, \
+               chess.engine.SimpleEngine.popen_uci(SF_BIN, timeout=15, cwd=SF_DIR) as sf:
+              v32.configure({"Hash": 64})
+              sf.configure({"Hash": 64, "Threads": 1})
+              v32.ping()
+              sf.ping()
+              print("V32:", v32.id, flush=True)
+              print("Stockfish:", sf.id, flush=True)
+
+              game_number = 0
+              for opening_name, opening_moves in OPENINGS:
+                  for v32_white in (True, False):
+                      game_number += 1
+                      board = opening_board(opening_name, opening_moves)
+                      game_token = object()
+                      pgn = chess.pgn.Game()
+                      pgn.headers["Event"] = "V32 vs Stockfish 19"
+                      pgn.headers["Site"] = "GitHub Actions runner"
+                      pgn.headers["Round"] = str(game_number)
+                      pgn.headers["Opening"] = opening_name
+                      pgn.headers["TimeControl"] = f"{MOVETIME_MS}ms/move"
+                      pgn.headers["White"] = "V32" if v32_white else "Stockfish 19"
+                      pgn.headers["Black"] = "Stockfish 19" if v32_white else "V32"
+                      node = pgn
+                      pgn_board = chess.Board()
+                      for uci in opening_moves:
+                          m = pgn_board.parse_uci(uci)
+                          node = node.add_variation(m)
+                          pgn_board.push(m)
+
+                      termination = "max_plies"
+                      for ply in range(MAX_PLIES):
+                          outcome = board.outcome(claim_draw=True)
+                          if outcome is not None:
+                              termination = outcome.termination.name
+                              break
+                          side_is_white = board.turn == chess.WHITE
+                          is_v32_turn = side_is_white == v32_white
+                          engine = v32 if is_v32_turn else sf
+                          try:
+                              play = engine.play(board, chess.engine.Limit(time=MOVETIME_MS / 1000.0), game=game_token)
+                          except Exception as exc:
+                              termination = f"engine_error:{type(exc).__name__}"
+                              loser_is_v32 = is_v32_turn
+                              result = "0-1" if side_is_white else "1-0"
+                              if loser_is_v32:
+                                  result = "0-1" if v32_white else "1-0"
+                              else:
+                                  result = "1-0" if v32_white else "0-1"
+                              pgn.headers["Result"] = result
+                              pgn.headers["Termination"] = termination
+                              break
+
+                          move = play.move
+                          if move is None or move not in board.legal_moves:
+                              termination = "illegal_or_missing_move"
+                              if is_v32_turn:
+                                  result = "0-1" if v32_white else "1-0"
+                              else:
+                                  result = "1-0" if v32_white else "0-1"
+                              pgn.headers["Result"] = result
+                              pgn.headers["Termination"] = termination
+                              break
+
+                          board.push(move)
+                          node = node.add_variation(move)
+                      else:
+                          result = "1/2-1/2"
+
+                      if "Result" not in pgn.headers:
+                          outcome = board.outcome(claim_draw=True)
+                          if outcome is not None:
+                              result = outcome.result()
+                              termination = outcome.termination.name
+                          else:
+                              result = "1/2-1/2"
+                          pgn.headers["Result"] = result
+                          pgn.headers["Termination"] = termination
+
+                      if result == "1/2-1/2":
+                          v32_points = 0.5
+                      else:
+                          v32_won = (result == "1-0") == v32_white
+                          v32_points = 1.0 if v32_won else 0.0
+
+                      total_v32 += v32_points
+                      total_sf += 1.0 - v32_points
+                      row = {
+                          "game": game_number,
+                          "opening": opening_name,
+                          "v32_color": "White" if v32_white else "Black",
+                          "result": result,
+                          "v32_points": v32_points,
+                          "v32_total": total_v32,
+                          "stockfish_total": total_sf,
+                          "termination": termination,
+                          "plies": len(board.move_stack),
+                      }
+                      rows.append(row)
+                      print(
+                          f"{game_number:02d}/40 {opening_name:24s} V32 {row['v32_color']:5s} "
+                          f"{result:7s} ({total_v32:.1f}-{total_sf:.1f}) {termination}",
+                          flush=True,
+                      )
+                      with open(pgn_path, "a", encoding="utf-8") as f:
+                          exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
+                          f.write(pgn.accept(exporter))
+                          f.write("\n\n")
+
+          with open(csv_path, "w", newline="", encoding="utf-8") as f:
+              writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+              writer.writeheader()
+              writer.writerows(rows)
+
+          games = len(rows)
+          score_pct = (total_v32 / games * 100) if games else 0.0
+          print("\nFINAL")
+          print(f"Games: {games}")
+          print(f"V32: {total_v32:.1f} / {games} ({score_pct:.1f}%)")
+          print(f"Stockfish 19: {total_sf:.1f} / {games} ({100.0-score_pct:.1f}%)")
+          print(f"W-D-L for V32: {sum(r['v32_points']==1 for r in rows)}-{sum(r['v32_points']==0.5 for r in rows)}-{sum(r['v32_points']==0 for r in rows)}")
+          print(f"Elapsed: {(time.time()-started)/60:.1f} minutes")
+          PY
+
+      - name: Upload match results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v32-vs-stockfish19-results
+          path: results/
+          if-no-files-found: warn
