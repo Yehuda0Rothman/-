@@ -1243,12 +1243,14 @@ const messageHandler = serverSource.match(/function handleMessage\(ws, raw\) \{[
 assert.ok(messageHandler, "Missing WebSocket message handler");
 const invalidMessages = run(`
 (() => {
+  const WebSocket = { OPEN: 1 };
+  const activeSocket = { readyState: WebSocket.OPEN };
   const sent = [];
   const send = (ws, message) => sent.push(message);
-   const sendRoomError = (ws, message) => send(ws, { type: "room_error", message });
+  const sendRoomError = (ws, message) => send(ws, { type: "room_error", message });
   ${messageHandler[0]}
   for (const raw of ["{", "null", "false", "0", "\\"text\\""]) {
-    handleMessage({}, { toString: () => raw });
+    handleMessage(activeSocket, { toString: () => raw });
   }
   return sent;
 })()
@@ -1259,12 +1261,35 @@ for (const message of invalidMessages) {
   assert.equal(message.message, "התקבלה הודעה לא תקינה.");
 }
 
+// A replaced WebSocket may still have queued frames while it is closing.
+// Such frames must not create/join rooms or reclaim a seat.
+const closedSocketMessages = run(`
+(() => {
+  const WebSocket = { OPEN: 1, CLOSING: 2, CLOSED: 3 };
+  let creates = 0, joins = 0, errors = 0;
+  const rooms = new Map();
+  function sendRoomError() { errors++; }
+  function createGameRoom() { creates++; }
+  function joinGameRoom() { joins++; }
+  ${messageHandler[0]}
+  for (const readyState of [WebSocket.CLOSING, WebSocket.CLOSED]) {
+    const socket = { readyState };
+    handleMessage(socket, { toString: () => JSON.stringify({ type: "create" }) });
+    handleMessage(socket, { toString: () => JSON.stringify({ type: "join", room: "ABCDEF" }) });
+  }
+  return { creates, joins, errors };
+})()
+`);
+assert.deepEqual(closedSocketMessages, { creates: 0, joins: 0, errors: 0 });
+
+
 // An active WebSocket cannot create or join another room: doing so would
 // leave its original room with a live player socket that no longer owns it.
 const roomSwitchAttempts = run(`
 (() => {
-  const creatorSocket = { roomId: "AAAAAA", color: 0 };
-  const joinerSocket = { roomId: "BBBBBB", color: 1 };
+  const WebSocket = { OPEN: 1 };
+  const creatorSocket = { readyState: WebSocket.OPEN, roomId: "AAAAAA", color: 0 };
+  const joinerSocket = { readyState: WebSocket.OPEN, roomId: "BBBBBB", color: 1 };
   const creatorRoom = { players: [{ ws: creatorSocket, token: "creator" }, null] };
   const joinerRoom = { players: [null, { ws: joinerSocket, token: "joiner" }] };
   const targetRoom = { players: [null, null] };
