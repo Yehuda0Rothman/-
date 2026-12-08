@@ -409,13 +409,10 @@ function updateClockDisplay() {
     ? game.clock.onlineSnapshot.activeColor
     : game.clock.activeColor;
 
-  for (const [color, card, value] of [
-    ["w", ui.whiteClockCard, whiteMs],
-    ["b", ui.blackClockCard, blackMs]
-  ]) {
-    card.classList.toggle("active", !game.finished && activeColor === color);
-    card.classList.toggle("low", value <= 10000);
-  }
+  ui.whiteClockCard.classList.toggle("active", !game.finished && activeColor === "w");
+  ui.whiteClockCard.classList.toggle("low", whiteMs <= 10000);
+  ui.blackClockCard.classList.toggle("active", !game.finished && activeColor === "b");
+  ui.blackClockCard.classList.toggle("low", blackMs <= 10000);
 }
 
 function finishOnTime(color) {
