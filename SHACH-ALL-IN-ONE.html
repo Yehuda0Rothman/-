@@ -3234,25 +3234,28 @@ function leaveOnlineGame() {
     oldSocket.close(1000, "Player left the room");
   }
 
-  // מוחקים את האסימון רק אחרי שהודעת היציאה נשלחה בהצלחה.
-  // בניתוק קודם משאירים אותו, כדי שאפשר יהיה להתחבר שוב ולשחרר את הכיסא.
-  if (roomCode && leaveSent) {
-    try {
-      sessionStorage.removeItem("chess-room-token:" + roomCode);
-    } catch {
-      // האחסון אינו חובה להפעלת המשחק.
-    }
-  }
-
   online.active = false;
   online.ready = false;
   online.color = null;
-  onlineUi.info.hidden = true;
-  onlineUi.roomCode.value = "";
-  onlineUi.inviteLink.value = "";
-  const address = new URL(location.href);
-  address.searchParams.delete("room");
-  setAddress(address);
+
+  if (leaveSent) {
+    // כששרת קיבל leave, הכיסא פנוי ואין עוד צורך באסימון או בקישור.
+    if (roomCode) {
+      try {
+        sessionStorage.removeItem("chess-room-token:" + roomCode);
+      } catch {
+        // האחסון אינו חובה להפעלת המשחק.
+      }
+    }
+    onlineUi.info.hidden = true;
+    onlineUi.roomCode.value = "";
+    onlineUi.inviteLink.value = "";
+    const address = new URL(location.href);
+    address.searchParams.delete("room");
+    setAddress(address);
+  }
+  // אם לא הצלחנו לשלוח leave, משאירים גם את הקוד והקישור.
+  // כך אפשר לרענן, להצטרף מחדש עם אותו אסימון, ולשחרר את הכיסא.
 }
 
 // ---------------------------------------------------------------------
