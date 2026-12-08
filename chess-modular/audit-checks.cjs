@@ -2014,13 +2014,13 @@ assert.equal(roomErrorPayloads[1].fen, "official-fen");
 assert.deepEqual(Array.from(roomErrorPayloads[1].history), ["initial-fen", "official-fen"]);
 assert.deepEqual(Array.from(roomErrorPayloads[1].moves), ["e2e4"]);
 assert.equal(roomErrorPayloads[1].finished, false);
-for (const line of moveHandler.split("\\n").filter(line => line.includes("sendRoomError("))) {
+for (const line of moveHandler.split("\n").filter(line => line.includes("sendRoomError("))) {
   assert.ok(line.includes(", room);"), "Move errors must restore the active room snapshot");
 }
-for (const line of drawClaimFunction[0].split("\\n").filter(line => line.includes("sendRoomError("))) {
+for (const line of drawClaimFunction[0].split("\n").filter(line => line.includes("sendRoomError("))) {
   assert.ok(line.includes(", room);"), "Draw-claim errors must restore the active room snapshot");
 }
-const roomErrorBranch = onlineClockChecksSource.match(/case "room_error":[\\s\\S]*?break;/);
+const roomErrorBranch = onlineClockChecksSource.match(/case "room_error":[\s\S]*?showOnlineInfo\(message\.message\);\s*break;/);
 assert.ok(roomErrorBranch && roomErrorBranch[0].includes("applyServerState(message)") &&
   roomErrorBranch[0].includes("message.finished && message.endMessage"),
   "Room errors with snapshots resync the board and preserve finished results");
@@ -2031,6 +2031,11 @@ const roomErrorRuntimeResults = run(`
     moveList: ["e2e4"], finished: false, thinking: false };
   const online = { active: true, ready: true, opponentDisconnected: false, color: "w" };
   const statuses = [], infos = [];
+  let message = {
+    message: "move rejected", fen: "official-server-fen",
+    history: ["initial-fen", "official-server-fen"], moves: ["d2d4"],
+    finished: false, endMessage: null
+  };
   let renders = 0, endings = 0;
   function parseFEN(fen) { return { fen }; }
   function clearSelection() {}
@@ -2061,6 +2066,7 @@ const roomErrorRuntimeResults = run(`
     history: ["final-server-fen"], moves: [], finished: true,
     endMessage: "תיקו — המשחק הסתיים."
   };
+  message = finishedMessage;
   switch ("room_error") {
     ${roomErrorBranch[0]}
   }
