@@ -1,0 +1,68 @@
+name: Test and refresh V32 source archive
+
+'on':
+  push:
+    branches:
+      - main
+    paths:
+      - 'chess-v32/native-engine/v32_engine.cpp'
+      - 'chess-v32/native-engine/v32_engine.patch'
+      - 'chess-v32/native-engine/README.md'
+      - 'chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v32-source-archive
+  cancel-in-progress: true
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply first source patch, test, and rebuild ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="chess-v32/native-engine/V32-Native-Engine-Overlay.zip"
+          source="chess-v32/native-engine/v32_engine.cpp"
+          readme="chess-v32/native-engine/README.md"
+          report="chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md"
+          patch_file="chess-v32/native-engine/v32_engine.patch"
+          tmp="$RUNNER_TEMP/v32-package"
+          mkdir -p "$tmp"
+          unzip -q "$archive" -d "$tmp"
+          overlay="$tmp/V32-Native-Engine-Overlay"
+          if [[ ! -f "$source" ]]; then
+            (cd "$overlay" && git apply "$GITHUB_WORKSPACE/$patch_file")
+            cp "$overlay/chess-v32/native-engine/v32_engine.cpp" "$source"
+          fi
+          cp "$source" "$overlay/chess-v32/native-engine/v32_engine.cpp"
+          cp "$readme" "$overlay/chess-v32/native-engine/README.md"
+          cp "$report" "$overlay/chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md"
+
+          cmake -S "$overlay/chess-v32/native-engine" -B "$RUNNER_TEMP/v32-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/v32-build" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/v32-build" --output-on-failure
+
+          (cd "$tmp" && zip -qr "$RUNNER_TEMP/V32-Native-Engine-Overlay.zip" V32-Native-Engine-Overlay)
+          mv "$RUNNER_TEMP/V32-Native-Engine-Overlay.zip" "$archive"
+          unzip -t "$archive" >/dev/null
+          unzip -p "$archive" V32-Native-Engine-Overlay/chess-v32/native-engine/v32_engine.cpp | cmp - "$source"
+
+          if [[ -f "$patch_file" ]]; then
+            rm "$patch_file"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$archive" "$source" "$readme" "$report"
+          git add -u "$patch_file"
+          git commit -m "Refresh tested V32 native engine source package"
+          git push origin HEAD:main
