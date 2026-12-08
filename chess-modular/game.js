@@ -434,8 +434,7 @@ function finishOnTime(color) {
 function refreshClock() {
   if (
     game.started && !game.finished && !online.active &&
-    game.clock.enabled && game.clock.startedAt !== null &&
-    clockValue(game.clock.activeColor) <= 0
+    game.clock.enabled && clockValue(game.clock.activeColor) <= 0
   ) {
     finishOnTime(game.clock.activeColor);
     return;
