@@ -146,6 +146,34 @@ const disconnectSocketStart = onlineClockChecksSource.indexOf('thisSocket.addEve
 const disconnectSocketEnd = onlineClockChecksSource.indexOf("\n  });", disconnectSocketStart);
 const disconnectSocketBranch = onlineClockChecksSource.slice(disconnectSocketStart, disconnectSocketEnd);
 assert.ok(disconnectPeerBranch?.[0].includes("handleOnlineDisconnect(message.seatFreed"));
+assert.ok(disconnectPeerBranch[0].includes("game.position.turn === online.color"),
+  "Disconnect status must reflect whose turn it is");
+
+const peerDisconnectStatusResults = run(`
+(() => {
+  const statuses = [];
+  const online = { color: "w" };
+  const game = { position: { turn: "w" } };
+  function handleOnlineDisconnect(message, canContinue = false) {
+    statuses.push({ message, canContinue });
+  }
+  function dispatch(message) {
+    switch (message.type) {
+      ${disconnectPeerBranch[0]}
+    }
+  }
+  dispatch({ type: "peer_disconnected", seatFreed: false });
+  game.position.turn = "b";
+  dispatch({ type: "peer_disconnected", seatFreed: false });
+  dispatch({ type: "peer_disconnected", seatFreed: true });
+  return statuses;
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(peerDisconnectStatusResults)), [
+  { message: "היריב התנתק. זה תורך — אפשר להמשיך לשחק.", canContinue: true },
+  { message: "היריב התנתק. השעון שלו ממשיך לרדת.", canContinue: true },
+  { message: "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר.", canContinue: false }
+]);
 assert.ok(disconnectSocketBranch.includes('handleOnlineDisconnect("החיבור לשרת נסגר.'));
 for (const branch of [disconnectPeerBranch[0], disconnectSocketBranch]) {
   assert.ok(!branch.includes("online.ready = false;") && !branch.includes("render();") && !branch.includes("setStatus("),
@@ -264,8 +292,8 @@ assert.equal((serverMessageHandler[0].match(/setOnlineClock\(message\.clock\)/g)
 
 const clockDispatchResult = run(`
 (() => {
-  const online = { ready: false, opponentDisconnected: false };
-  const game = { thinking: true, finished: false };
+  const online = { ready: false, opponentDisconnected: false, color: "w" };
+  const game = { thinking: true, finished: false, position: { turn: "w" } };
   let clock = null, clockUpdates = 0, renderCount = 0, endClock = null;
   function setOnlineClock(snapshot) { clock = snapshot; clockUpdates++; }
   function render() { renderCount++; }

@@ -3394,7 +3394,9 @@ function onServerMessage(event) {
     case "peer_disconnected":
       handleOnlineDisconnect(message.seatFreed
         ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
-        : "היריב התנתק. השעון שלו ממשיך לרדת; התור שלך נשאר זמין.",
+        : game.position.turn === online.color
+          ? "היריב התנתק. זה תורך — אפשר להמשיך לשחק."
+          : "היריב התנתק. השעון שלו ממשיך לרדת.",
       !message.seatFreed);
       break;
     case "room_error":
