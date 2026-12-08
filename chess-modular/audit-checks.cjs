@@ -1905,7 +1905,7 @@ const finalResultSocketEvents = run(`
   function send() {}
   function onServerMessage() {}
   function handleOnlineDisconnect(message) { statuses.push(message); }
-  ${startOnlineGameFunction[0]}
+  ${startOnlineGameFunction}
   startOnlineGame("create", "");
   sockets[0].listeners.error();
   sockets[0].listeners.close();
