@@ -269,32 +269,29 @@ function render() {
     ui.modeLabel.textContent = online.color === "w"
       ? "אתה בלבן · היריב בשחור"
       : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-    if (gameBusy) return;
-    if (!online.ready) setStatus("ממתין לחיבור השחקן השני…");
-    else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
-    return;
-  }
-  if (game.mode === "local") {
+  } else if (game.mode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
-    if (gameBusy) return;
-    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.", drawReason);
-    return;
-  }
-
-  if (game.mode === "online") {
+  } else if (game.mode === "online") {
     ui.modeLabel.textContent = "משחק אונליין";
-    if (gameBusy) return;
-    setStatus("צור חדר חדש או הצטרף לחדר בעזרת קוד שקיבלת.");
-    return;
+  } else {
+    ui.modeLabel.textContent = game.playerColor === "b"
+      ? "אתה משחק בשחור · המחשב בלבן"
+      : "אתה משחק בלבן · המחשב בשחור";
   }
 
-  ui.modeLabel.textContent = game.playerColor === "b"
-    ? "אתה משחק בשחור · המחשב בלבן"
-    : "אתה משחק בלבן · המחשב בשחור";
   if (gameBusy) return;
-  setTurnStatus(game.position.turn === game.playerColor
-    ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
-    : "תור המחשב.", drawReason);
+  if (online.active) {
+    setStatus(!online.ready ? "ממתין לחיבור השחקן השני…"
+      : game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+  } else if (game.mode === "local") {
+    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.", drawReason);
+  } else if (game.mode === "online") {
+    setStatus("צור חדר חדש או הצטרף לחדר בעזרת קוד שקיבלת.");
+  } else {
+    setTurnStatus(game.position.turn === game.playerColor
+      ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
+      : "תור המחשב.", drawReason);
+  }
 }
 
 // הסבר: כותבת הודעה בשורת הסטטוס שמעל/מתחת ללוח.
