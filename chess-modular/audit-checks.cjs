@@ -282,6 +282,37 @@ assert.ok(Number.isFinite(qScore));
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
 assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
+// Local clock side-to-move is already part of the position; only online clocks need a separate server color.
+assert.ok(!gameSource.includes("game.clock.activeColor"),
+  "Do not store a second local copy of the position's side to move");
+const clockValueFunction = gameSource.match(/function clockValue\(color\) \{[\s\S]*?\n\}/);
+assert.ok(clockValueFunction, "Missing clockValue function");
+assert.ok(clockValueFunction[0].includes("game.position.turn === color"));
+assert.ok(clockValueFunction[0].includes("snapshot.activeColor === color"),
+  "Online clocks continue to use the server-provided active color");
+const localClockSideResults = run(`
+(() => {
+  const game = {
+    position: { turn: "w" },
+    clock: { enabled: true, remainingMs: [5000, 7000], startedAt: 100, onlineSnapshot: null }
+  };
+  const online = { active: false };
+  let now = 1500;
+  function clockNow() { return now; }
+  ${clockValueFunction[0]}
+  const whiteTurn = { white: clockValue("w"), black: clockValue("b") };
+  game.position.turn = "b";
+  game.clock.startedAt = 2000;
+  now = 2500;
+  const blackTurn = { white: clockValue("w"), black: clockValue("b") };
+  return { whiteTurn, blackTurn };
+})()
+`);
+assert.equal(localClockSideResults.whiteTurn.white, 3600);
+assert.equal(localClockSideResults.whiteTurn.black, 7000);
+assert.equal(localClockSideResults.blackTurn.white, 5000);
+assert.equal(localClockSideResults.blackTurn.black, 6500);
+
 // Room snapshots share one implementation and one consistent server timestamp.
 const clockSnapshotStart = serverSource.indexOf("function clockSnapshot(room)");
 const clockSnapshotEnd = serverSource.indexOf("\n}\n", clockSnapshotStart) + 2;
