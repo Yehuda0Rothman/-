@@ -1,7 +1,6 @@
 #include "v32_engine.hpp"
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 
 #ifdef __EMSCRIPTEN__
