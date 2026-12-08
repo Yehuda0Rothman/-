@@ -1124,8 +1124,8 @@ function parseFEN(fen) {
       q: castling.includes("q")  // black queen-side
     },
     enPassant: enPassant && enPassant !== "-" ? parseSquare(enPassant) : null,
-    halfmoveClock: Number(halfmove) || 0,
-    fullmoveNumber: Number(fullmove) || 1
+    halfmoveClock: Number(halfmove),
+    fullmoveNumber: Number(fullmove)
   };
 }
 
