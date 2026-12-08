@@ -91,6 +91,7 @@ public:
         int oldFullmove = 1;
         int oldKingSquare = NO_SQUARE;
         std::uint64_t oldHash = 0;
+        std::uint8_t oldNullMoveDepth = 0;
     };
 
     Undo makeMove(const Move& move);
@@ -115,6 +116,8 @@ private:
     std::uint64_t hash_ = 0;
     std::uint64_t pawnHash_ = 0;
     std::vector<std::uint64_t> history_;
+    // Null-move pruning creates a hypothetical line, not a legal game history.
+    std::uint8_t nullMoveDepth_ = 0;
 
     void clear();
     void addPiece(int square, int pieceCode);
