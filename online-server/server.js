@@ -42,7 +42,7 @@ function isAllowedOrigin(origin) {
 const rooms = new Map();
 
 function send(ws, message) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
+  if (ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(message));
   }
 }
@@ -61,7 +61,7 @@ function createToken() {
 
 function connectedPlayers(room) {
   return room.players.filter(player =>
-    player && player.ws && player.ws.readyState === WebSocket.OPEN
+    player?.ws?.readyState === WebSocket.OPEN
   ).length;
 }
 
@@ -237,7 +237,7 @@ function pauseRoomClock(room) {
 
 function notifyRoomPlayerLeft(room, color) {
   const opponent = room.players[1 - color];
-  send(opponent && opponent.ws, { type: "peer_disconnected" });
+  send(opponent?.ws, { type: "peer_disconnected" });
   sendRoomStatus(room);
 
   // כשאף שחקן לא מחובר, החדר נמחק מיד וקודו פנוי לשימוש חוזר.
@@ -247,7 +247,7 @@ function notifyRoomPlayerLeft(room, color) {
 function leaveRoom(ws, room) {
   const color = ws.color;
   const player = room.players[color];
-  if (!player || player.ws !== ws) return;
+  if (player?.ws !== ws) return;
 
   pauseRoomClock(room);
   room.players[color] = null;
@@ -257,9 +257,9 @@ function leaveRoom(ws, room) {
 }
 
 function attachPlayer(room, color, ws, token) {
-  const previous = room.players[color] && room.players[color].ws;
+  const previous = room.players[color]?.ws;
 
-  if (previous && previous !== ws && previous.readyState === WebSocket.OPEN) {
+  if (previous?.readyState === WebSocket.OPEN && previous !== ws) {
     previous.close(4001, "Reconnected in another tab");
   }
 
@@ -448,7 +448,7 @@ function handleMessage(ws, raw) {
   }
 
   const room = rooms.get(ws.roomId);
-  if (!room || !room.players[ws.color] || room.players[ws.color].ws !== ws) {
+  if (room?.players?.[ws.color]?.ws !== ws) {
     send(ws, {
       type: "room_error",
       message: "החיבור לחדר אינו פעיל. פתח את קישור החדר מחדש."
@@ -491,7 +491,7 @@ function attachOnline(server) {
 
       const color = ws.color;
       const player = room.players[color];
-      if (player && player.ws === ws) {
+      if (player?.ws === ws) {
         // ניתוק רגיל: משאירים את האסימון כדי לאפשר חיבור מחדש.
         pauseRoomClock(room);
         player.ws = null;
