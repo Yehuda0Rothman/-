@@ -124,9 +124,6 @@ private:
     void removePiece(int square);
     void movePiece(int from, int to);
     void recomputeHash();
-    [[nodiscard]] int encodePiece(int side, int type) const;
-    [[nodiscard]] int pieceSide(int pieceCode) const;
-    [[nodiscard]] int pieceType(int pieceCode) const;
     friend class Engine;
 };
 
