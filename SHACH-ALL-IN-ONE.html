@@ -3217,6 +3217,7 @@ function claimOnlineDraw() {
 function leaveOnlineGame() {
   const oldSocket = socket;
   const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
+  onlineUi.roomCode.value = roomCode;
 
   // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
   // אם החיבור כבר נסגר, אי אפשר להודיע לשרת על יציאה מכוונת.
