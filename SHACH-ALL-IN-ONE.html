@@ -3217,34 +3217,46 @@ function claimOnlineDraw() {
 function leaveOnlineGame() {
   const oldSocket = socket;
   const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
+  onlineUi.roomCode.value = roomCode;
 
   // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
+  // אם החיבור כבר נסגר, אי אפשר להודיע לשרת על יציאה מכוונת.
+  let leaveSent = false;
   if (oldSocket?.readyState === WebSocket.OPEN) {
-    oldSocket.send(JSON.stringify({ type: "leave" }));
+    try {
+      oldSocket.send(JSON.stringify({ type: "leave" }));
+      leaveSent = true;
+    } catch {
+      // אם השליחה נכשלה, משאירים את אסימון החזרה כדי לא לאבד את הכיסא.
+    }
   }
   socket = null;
   if (oldSocket?.readyState < WebSocket.CLOSING) {
     oldSocket.close(1000, "Player left the room");
   }
 
-  // אסימון של יציאה מכוונת נמחק כדי לאפשר לשחקן אחר להשתמש במקום.
-  if (roomCode) {
-    try {
-      sessionStorage.removeItem("chess-room-token:" + roomCode);
-    } catch {
-      // האחסון אינו חובה להפעלת המשחק.
-    }
-  }
-
   online.active = false;
   online.ready = false;
   online.color = null;
-  onlineUi.info.hidden = true;
-  onlineUi.roomCode.value = "";
-  onlineUi.inviteLink.value = "";
-  const address = new URL(location.href);
-  address.searchParams.delete("room");
-  setAddress(address);
+
+  if (leaveSent) {
+    // כששרת קיבל leave, הכיסא פנוי ואין עוד צורך באסימון או בקישור.
+    if (roomCode) {
+      try {
+        sessionStorage.removeItem("chess-room-token:" + roomCode);
+      } catch {
+        // האחסון אינו חובה להפעלת המשחק.
+      }
+    }
+    onlineUi.info.hidden = true;
+    onlineUi.roomCode.value = "";
+    onlineUi.inviteLink.value = "";
+    const address = new URL(location.href);
+    address.searchParams.delete("room");
+    setAddress(address);
+  }
+  // אם לא הצלחנו לשלוח leave, משאירים גם את הקוד והקישור.
+  // כך אפשר לרענן, להצטרף מחדש עם אותו אסימון, ולשחרר את הכיסא.
 }
 
 // ---------------------------------------------------------------------
