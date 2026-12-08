@@ -109,7 +109,7 @@ function sendRoomState(ws, room, color, token, type) {
   });
 }
 
-function sendRoomError(ws, room, message) {
+function sendRoomError(ws, message) {
   send(ws, { type: "room_error", message });
 }
 
@@ -158,13 +158,13 @@ function handleDrawClaim(ws, room) {
 
   const sideToMove = room.game.turn() === "w" ? 0 : 1;
   if (ws.color !== sideToMove) {
-    sendRoomError(ws, room, "אפשר לדרוש תיקו רק בתור שלך.");
+    sendRoomError(ws, "אפשר לדרוש תיקו רק בתור שלך.");
     return;
   }
 
   const reason = drawClaimReason(room);
   if (!reason) {
-    sendRoomError(ws, room, "כרגע אין אפשרות לדרוש תיקו.");
+    sendRoomError(ws, "כרגע אין אפשרות לדרוש תיקו.");
     return;
   }
 
@@ -338,19 +338,19 @@ function joinGameRoom(ws, message) {
 
 function handleMove(ws, room, message) {
   if (room.finished || connectedPlayers(room) !== 2) {
-    sendRoomError(ws, room, "המשחק אינו מוכן לקבל מהלכים.");
+    sendRoomError(ws, "המשחק אינו מוכן לקבל מהלכים.");
     return;
   }
 
   const side = room.game.turn() === "w" ? 0 : 1;
   if (ws.color !== side) {
-    sendRoomError(ws, room, "זה לא התור שלך.");
+    sendRoomError(ws, "זה לא התור שלך.");
     return;
   }
 
   const uci = String(message.uci || "");
   if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
-    sendRoomError(ws, room, "קידוד המהלך אינו תקין.");
+    sendRoomError(ws, "קידוד המהלך אינו תקין.");
     return;
   }
 
@@ -378,7 +378,7 @@ function handleMove(ws, room, message) {
   } catch {}
 
   if (!result) {
-    sendRoomError(ws, room, "המהלך אינו חוקי לפי חוקי השחמט.");
+    sendRoomError(ws, "המהלך אינו חוקי לפי חוקי השחמט.");
     return;
   }
 
