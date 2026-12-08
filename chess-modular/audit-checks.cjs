@@ -664,15 +664,16 @@ assert.ok(roomClockRemainingFunction, "Missing shared clock-remaining helper");
 const clockRemainingCases = run(`
 (() => {
   ${roomClockRemainingFunction[0]}
-  const room = { clock: { remainingMs: [5000, 5000], startedAt: 1000 } };
+  const whiteTurn = { clock: { remainingMs: [5000, 5000], startedAt: 1000 } };
+  const blackTurn = { clock: { remainingMs: [5000, 6000], startedAt: 1000 } };
   return [
-    roomClockRemaining(room, 0, 1500),
-    roomClockRemaining(room, 1, 1500),
-    roomClockRemaining(room, 0, 7000)
+    roomClockRemaining(whiteTurn, 0, 1500),
+    roomClockRemaining(blackTurn, 1, 1500),
+    roomClockRemaining(whiteTurn, 0, 7000)
   ];
 })()
 `);
-assert.deepEqual(Array.from(clockRemainingCases), [4500, 5000, -1000],
+assert.deepEqual(Array.from(clockRemainingCases), [4500, 5500, -1000],
   "Clock remaining uses one timestamp and preserves negative values for timeout checks");
 const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
 const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
