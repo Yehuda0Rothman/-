@@ -46,7 +46,6 @@ struct SearchResult {
     int depth = 0;
     std::uint64_t nodes = 0;
     std::uint64_t timeMs = 0;
-    std::uint64_t experienceHits = 0; // moves whose exact position/move pair was found in the external book
     bool hasMove = false;
 };
 
@@ -132,10 +131,6 @@ public:
     explicit Engine(std::size_t hashMegabytes = 32);
     void setHashSize(std::size_t hashMegabytes);
     void clearHash();
-    // Load a large, versioned experience database used only to improve move ordering.
-    bool loadExperienceFile(const std::string& path, std::string* error = nullptr);
-    [[nodiscard]] std::size_t experienceEntries() const { return experience_.size(); }
-    [[nodiscard]] int experiencePriority(const Position& position, const Move& move) const;
     void requestStop() { stop_.store(true, std::memory_order_relaxed); }
     void resetStop() { stop_.store(false, std::memory_order_relaxed); }
     [[nodiscard]] SearchResult search(Position position, const SearchLimits& limits);
@@ -158,16 +153,6 @@ private:
 
     std::vector<TTEntry> tt_;
     std::size_t ttMask_ = 0;
-    struct ExperienceEntry {
-        std::uint64_t key = 0;
-        std::uint16_t moveCode = 0;
-        std::int16_t priority = 0;
-    };
-    std::vector<ExperienceEntry> experience_;
-    mutable std::uint64_t experienceHits_ = 0;
-    [[nodiscard]] static std::uint16_t encodeMove(const Move& move);
-    [[nodiscard]] int experienceBonus(const Position& position, const Move& move) const;
-    [[nodiscard]] int experienceBonusInRange(const Move& move, std::size_t begin, std::size_t end) const;
     std::array<std::array<Move, 2>, MAX_PLY> killers_{};
     // היסטוריית מהלכים כללית, לפי צד ומשבצות מקור/יעד.
     std::array<std::array<std::array<std::int16_t, 64>, 64>, 2> history_{};
@@ -210,8 +195,7 @@ private:
 
     [[nodiscard]] int evaluate(const Position& position) const;
     [[nodiscard]] int moveScore(const Position& position, const Move& move, const Move& ttMove,
-                                const SearchHistoryContext& previous, int ply,
-                                std::size_t experienceBegin, std::size_t experienceEnd) const;
+                                const SearchHistoryContext& previous, int ply) const;
     void orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove,
                     const SearchHistoryContext& previous, int ply);
     static void updateHistoryValue(std::int16_t& value, int bonus);
