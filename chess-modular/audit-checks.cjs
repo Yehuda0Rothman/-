@@ -2738,4 +2738,55 @@ assert.ok(aiSource.includes("search.useFullMoveOrdering = hasLoneKingEndgameMate
 assert.ok(aiSource.includes("orderMoves(position, moves, search.useFullMoveOrdering)"));
 assert.ok(aiSource.includes("orderMoves(position, rootMoves, search.useFullMoveOrdering)"));
 
+// Temporary benchmark: validate lone-king ordering gains across both sides and material types.
+run(`
+var benchmarkOriginalOrderMoves = orderMoves;
+var benchmarkFullOrderMoves = function(position, moves) {
+  return moves
+    .map(move => ({ move, score: evaluate(move.nextPosition) }))
+    .sort((a, b) => a.score - b.score)
+    .map(item => item.move);
+};
+`);
+const loneKingBenchmarks = [
+  { name: "rook-vs-king-attacker", fen: "2k5/8/8/8/8/8/8/R3K3 w - - 0 1" },
+  { name: "rook-vs-king-defender", fen: "2k5/8/8/8/8/8/8/R3K3 b - - 0 1" },
+  { name: "queen-vs-king-attacker", fen: "4k3/8/8/8/8/8/8/3QK3 w - - 0 1" },
+  { name: "queen-vs-king-defender", fen: "4k3/8/8/8/8/8/8/3QK3 b - - 0 1" },
+  { name: "rook-bishop-vs-king", fen: "4k3/8/8/8/8/8/6B1/R3K3 w - - 0 1" }
+];
+for (const benchmark of loneKingBenchmarks) {
+  const isEndgame = run(`hasLoneKingEndgameMaterial(parseFEN(${JSON.stringify(benchmark.fen)}))`);
+  assert.equal(isEndgame, true, "Benchmark position must activate full endgame ordering: " + benchmark.name);
+  const expression = `() => { const p = parseFEN(${JSON.stringify(benchmark.fen)}); return findBestMove(p, 4, [toFEN(p)]); }`;
+  const measure = strategy => {
+    run("orderMoves = " + (strategy === "full" ? "benchmarkFullOrderMoves;" : "benchmarkOriginalOrderMoves;"));
+    const execute = () => run("(" + expression + ")()");
+    execute();
+    const samples = [];
+    let result;
+    for (let sample = 0; sample < 3; sample++) {
+      const start = process.hrtime.bigint();
+      result = execute();
+      samples.push(Number(process.hrtime.bigint() - start) / 1e6);
+    }
+    samples.sort((a, b) => a - b);
+    return { result, medianMs: samples[1], samples };
+  };
+  const baseline = measure("baseline");
+  const full = measure("full");
+  assert.equal(full.result.depth, baseline.result.depth);
+  assert.equal(full.result.score, baseline.result.score,
+    "Full ordering must preserve the completed search score: " + benchmark.name);
+  console.log("[lone-king benchmark]", JSON.stringify({
+    name: benchmark.name,
+    depth: 4,
+    baseline: { nodes: baseline.result.nodes, medianMs: Number(baseline.medianMs.toFixed(1)), samplesMs: baseline.samples.map(x => Number(x.toFixed(1))) },
+    full: { nodes: full.result.nodes, medianMs: Number(full.medianMs.toFixed(1)), samplesMs: full.samples.map(x => Number(x.toFixed(1))) },
+    nodeChangePercent: Number(((full.result.nodes / baseline.result.nodes - 1) * 100).toFixed(1)),
+    timeChangePercent: Number(((full.medianMs / baseline.medianMs - 1) * 100).toFixed(1))
+  }));
+}
+run("orderMoves = benchmarkOriginalOrderMoves;");
+
 console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
