@@ -68,7 +68,8 @@ function connectedPlayers(room) {
 function clockSnapshot(room) {
   const now = Date.now();
   const remaining = room.clock.remainingMs.slice();
-  const activeSide = room.game.turn() === "w" ? 0 : 1;
+  const activeColor = room.game.turn();
+  const activeSide = activeColor === "w" ? 0 : 1;
   const running = room.clock.startedAt !== null && !room.finished;
 
   if (running) {
@@ -82,7 +83,7 @@ function clockSnapshot(room) {
     initialMs: room.clock.initialMs,
     incrementMs: room.clock.incrementMs,
     remaining,
-    activeColor: room.game.turn(),
+    activeColor,
     running,
     serverNow: now
   };
