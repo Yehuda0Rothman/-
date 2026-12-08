@@ -1236,6 +1236,13 @@ for (const message of invalidMessages) {
 // The nonexistent all-in-one text download must not be exposed by the host.
 const hostSource = fs.readFileSync("../server.js", "utf8");
 assert.ok(!hostSource.includes('"/SHACH-ALL-IN-ONE.txt"'), "Do not expose a missing download file");
+
+// The Windows launcher uses ordinary single separators in its dependency path.
+const launcherSource = fs.readFileSync("../START-SHACH-LAN.bat", "utf8");
+assert.ok(launcherSource.includes('if not exist "node_modules\\ws\\package.json" ('),
+  "The launcher must check the installed WebSocket dependency");
+assert.ok(!launcherSource.includes("\\\\"),
+  "The Windows launcher must not use doubled path separators");
 const serverStart = serverSource.indexOf("function positionKey(fen)");
 const serverEnd = serverSource.indexOf("function handleDrawClaim(ws, room)", serverStart);
 assert.ok(serverStart >= 0 && serverEnd > serverStart, "Could not extract online draw helpers");
