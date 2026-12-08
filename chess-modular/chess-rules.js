@@ -145,8 +145,8 @@ function parseSquare(name) {
 //   3. מזהים תוך כדי הבנייה את מיקום שני המלכים ושומרים אותו בעמדה.
 //   4. ממלאים את שאר השדות: תור, זכויות הצרחה (האם האות מופיעה
 //      בטקסט), משבצת הכאה דרך הילוכו, ומוני המהלכים.
-// שימו לב: אם לא מעבירים FEN בכלל, מקבלים את עמדת הפתיחה.
-function parseFEN(fen = START_FEN) {
+// הפונקציה דורשת FEN מפורש, כדי שכל עמדה תגיע ממקור ברור.
+function parseFEN(fen) {
   const [placement, turn, castling, enPassant, halfmove, fullmove] = fen.trim().split(/\s+/);
 
   const kingSquares = {};
