@@ -1625,7 +1625,7 @@ const expiredDrawClaim = run(`
   return { guardCalls, drawChecks, finishes };
 })()
 `);
-assert.deepEqual(expiredDrawClaim, { guardCalls: 1, drawChecks: 0, finishes: 0 });
+assert.deepEqual(JSON.parse(JSON.stringify(expiredDrawClaim)), { guardCalls: 1, drawChecks: 0, finishes: 0 });
 
 const leaveRoomGuardFunction = serverSource.match(/function leaveRoom\(ws, room\) \{[\s\S]*?\n\}/);
 assert.ok(leaveRoomGuardFunction);
