@@ -110,11 +110,7 @@ function sendRoomState(ws, room, color, token, type) {
 }
 
 function sendRoomError(ws, room, message) {
-  send(ws, {
-    type: "room_error",
-    message,
-    ...roomSnapshot(room)
-  });
+  send(ws, { type: "room_error", message });
 }
 
  // FEN from chess.js includes an en-passant target only when a legal
@@ -215,7 +211,6 @@ function sendRoomStatus(room) {
 
   const status = {
     type: "room_status",
-    connectedPlayers: count,
     ready: count === 2,
     clock: clockSnapshot(room)
   };
@@ -408,7 +403,7 @@ function handleMove(ws, room, message) {
 
   // The handler already verified that both players are connected.
   const opponent = room.players[1 - ws.color];
-  send(opponent.ws, { type: "opponent_move", uci, color: ws.color, ...state });
+  send(opponent.ws, { type: "opponent_move", uci, ...state });
 
   if (endMessage) finishGame(room, endMessage);
 }
