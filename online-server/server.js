@@ -376,6 +376,9 @@ function handleMove(ws, room, message) {
     return;
   }
 
+  // Resolve a fallen clock before validating whose move or UCI was submitted.
+  if (expireIfClockExpired(room)) return;
+
   const side = playerIndex(room.game.turn());
   if (ws.color !== side) {
     sendRoomError(ws, "זה לא התור שלך.", room);
