@@ -72,22 +72,21 @@ assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { sco
 assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "w", { score: -75 })`), -75);
 assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { score: -75 })`), 75);
 
-// setOnlineClock changes stored state. An accepted move either:
-// - resynchronizes the full server state (which also updates the clock and renders), or
-// - keeps the local position and refreshes the clock directly.
+// Clock snapshots are applied once at the server-message boundary, before event handling.
 const onlineClockChecksSource = fs.readFileSync("online.js", "utf8");
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
 assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
+
 const applyServerState = onlineClockChecksSource.match(/function applyServerState\(message\) \{[\s\S]*?\n\}/);
 assert.ok(applyServerState &&
   applyServerState[0].includes("game.position = parseFEN(message.fen);") &&
   applyServerState[0].includes("game.history = message.history;") &&
   applyServerState[0].includes("game.moveList = message.moves;") &&
-  applyServerState[0].includes("setOnlineClock(message.clock);") &&
   applyServerState[0].includes("game.finished = message.finished;") &&
-  applyServerState[0].includes("render();"),
-  "Full room snapshots must be applied directly without optional-field fallbacks");
+  applyServerState[0].includes("render();") &&
+  !applyServerState[0].includes("setOnlineClock("),
+  "Full room snapshots update position state; the message dispatcher owns clock updates");
 assert.ok(!applyServerState[0].includes("Array.isArray(message.") &&
   !applyServerState[0].includes("if (message.fen)") &&
   !applyServerState[0].includes("if (message.clock)"),
@@ -99,13 +98,12 @@ const applyStateResult = run(`
     fen: "after-move",
     history: ["start", "after-move"],
     moves: ["e2e4"],
-    finished: true,
-    clock: { running: false, remaining: [0, 5000] }
+    finished: true
   };
   const game = { position: null, history: [], moveList: [], finished: false, thinking: true };
-  let clock = null, clearCount = 0, renderCount = 0;
+  let clockUpdates = 0, clearCount = 0, renderCount = 0;
   function parseFEN(fen) { return { fen }; }
-  function setOnlineClock(snapshot) { clock = snapshot; }
+  function setOnlineClock() { clockUpdates++; }
   function clearSelection() { clearCount++; }
   function render() { renderCount++; }
   ${applyServerState[0]}
@@ -116,7 +114,7 @@ const applyStateResult = run(`
     moves: game.moveList,
     finished: game.finished,
     thinking: game.thinking,
-    sameClock: clock === message.clock,
+    clockUpdates,
     clearCount,
     renderCount
   };
@@ -127,28 +125,71 @@ assert.deepEqual(Array.from(applyStateResult.history), ["start", "after-move"]);
 assert.deepEqual(Array.from(applyStateResult.moves), ["e2e4"]);
 assert.equal(applyStateResult.finished, true);
 assert.equal(applyStateResult.thinking, false);
-assert.equal(applyStateResult.sameClock, true);
+assert.equal(applyStateResult.clockUpdates, 0);
 assert.equal(applyStateResult.clearCount, 1);
 assert.equal(applyStateResult.renderCount, 1);
+
+const serverMessageHandler = onlineClockChecksSource.match(/function onServerMessage\(event\) \{[\s\S]*?\n\}/);
+assert.ok(serverMessageHandler &&
+  serverMessageHandler[0].includes("if (message.clock) setOnlineClock(message.clock);") &&
+  serverMessageHandler[0].indexOf("setOnlineClock(message.clock)") < serverMessageHandler[0].indexOf("switch (message.type)"),
+  "The dispatcher updates each supplied clock snapshot before event-specific handling");
+assert.equal((serverMessageHandler[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
+  "A server message must apply its clock snapshot at most once");
+
+const clockDispatchResult = run(`
+(() => {
+  const online = { ready: false };
+  const game = { thinking: true, finished: false };
+  let clock = null, clockUpdates = 0, renderCount = 0, endClock = null;
+  function setOnlineClock(snapshot) { clock = snapshot; clockUpdates++; }
+  function render() { renderCount++; }
+  function setStatus() {}
+  function endGame() { game.finished = true; endClock = clock; }
+  ${serverMessageHandler[0]}
+  const roomClock = { running: true };
+  onServerMessage({ data: JSON.stringify({ type: "room_status", ready: true, clock: roomClock }) });
+  const roomStatus = { sameClock: clock === roomClock, clockUpdates, ready: online.ready, renders: renderCount };
+  onServerMessage({ data: JSON.stringify({ type: "peer_disconnected", seatFreed: false }) });
+  const noClock = { clockUpdates, clockUnchanged: clock === roomClock, renders: renderCount };
+  const finalClock = { running: false };
+  onServerMessage({ data: JSON.stringify({ type: "game_over", message: "done", clock: finalClock }) });
+  return {
+    roomStatus,
+    noClock,
+    gameOver: {
+      sameClock: clock === finalClock,
+      updatedBeforeEnd: endClock === finalClock,
+      clockUpdates,
+      thinking: game.thinking,
+      finished: game.finished,
+      renders: renderCount
+    }
+  };
+})()
+`);
+assert.deepEqual(clockDispatchResult.roomStatus, { sameClock: true, clockUpdates: 1, ready: true, renders: 1 });
+assert.deepEqual(clockDispatchResult.noClock, { clockUpdates: 1, clockUnchanged: true, renders: 2 });
+assert.deepEqual(clockDispatchResult.gameOver, {
+  sameClock: true, updatedBeforeEnd: true, clockUpdates: 2, thinking: false, finished: true, renders: 3
+});
 
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
 assert.ok(acceptedMoveBranch &&
   acceptedMoveBranch[0].includes("if (toFEN(game.position) !== message.fen) applyServerState(message);") &&
-  acceptedMoveBranch[0].includes("setOnlineClock(message.clock);") &&
+  !acceptedMoveBranch[0].includes("setOnlineClock(") &&
   acceptedMoveBranch[0].includes("updateClockDisplay();"),
-  "Accepted moves use the full snapshot contract and refresh the clock directly when positions match");
+  "Accepted moves rely on the central clock update and refresh the clock directly when positions match");
 assert.ok(!acceptedMoveBranch[0].includes("if (message.fen") &&
   !acceptedMoveBranch[0].includes("if (message.clock)"),
   "Accepted-move snapshots always include FEN and clock");
-assert.equal((acceptedMoveBranch[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
-  "Accepted moves must not apply the same clock snapshot twice");
 
 const opponentMoveHandler = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
 assert.ok(opponentMoveHandler &&
   opponentMoveHandler[0].includes("if (toFEN(move.nextPosition) !== message.fen)") &&
-  opponentMoveHandler[0].includes("setOnlineClock(message.clock);") &&
+  !opponentMoveHandler[0].includes("setOnlineClock(") &&
   opponentMoveHandler[0].includes("game.history = message.history;"),
-  "Opponent moves carry a complete room snapshot");
+  "Opponent moves use the dispatcher clock update and keep the complete room snapshot");
 assert.ok(!opponentMoveHandler[0].includes("Array.isArray(message.history)") &&
   !opponentMoveHandler[0].includes("if (message.clock)"),
   "Opponent-move snapshots guarantee history and clock");
@@ -158,8 +199,7 @@ for (const event of ["room_status", "game_over"]) {
   const end = onlineClockChecksSource.indexOf("break;", start);
   assert.ok(start >= 0 && end > start, "Missing " + event + " event branch");
   const eventBranch = onlineClockChecksSource.slice(start, end);
-  assert.ok(eventBranch.includes("setOnlineClock(message.clock);"));
-  assert.ok(!eventBranch.includes("if (message.clock)"), event + " always includes a clock snapshot");
+  assert.ok(!eventBranch.includes("setOnlineClock(message.clock);"));
 }
 
 // Only the guarded computerMove() path performs a search; other modes never start one.
@@ -652,7 +692,7 @@ const gameOverStart = onlineClockChecksSource.indexOf('case "game_over":');
 const gameOverEnd = onlineClockChecksSource.indexOf("break;", gameOverStart);
 assert.ok(gameOverStart >= 0 && gameOverEnd > gameOverStart);
 const gameOverClient = onlineClockChecksSource.slice(gameOverStart, gameOverEnd + 6);
-assert.ok(gameOverClient.includes("message.message") && gameOverClient.includes("message.clock"));
+assert.ok(gameOverClient.includes("message.message") && !gameOverClient.includes("message.clock"));
 for (const field of ["fen", "history", "moves", "finished"]) {
   assert.ok(!gameOverClient.includes("message." + field), "Game-over client must not read " + field);
 }
@@ -1035,8 +1075,8 @@ const opponentMoveStart = onlineSource.indexOf("function onOpponentMove(message)
 const onServerMessageStart = onlineSource.indexOf("function onServerMessage(event)", opponentMoveStart);
 assert.ok(opponentMoveStart >= 0 && onServerMessageStart > opponentMoveStart);
 const opponentMoveSource = onlineSource.slice(opponentMoveStart, onServerMessageStart);
-assert.equal((opponentMoveSource.match(/setOnlineClock\(message\.clock\)/g) || []).length, 1);
-assert.ok(opponentMoveSource.indexOf("if (!move)") < opponentMoveSource.indexOf("setOnlineClock(message.clock)"));
+assert.equal((opponentMoveSource.match(/setOnlineClock\(message\.clock\)/g) || []).length, 0);
+assert.ok(opponentMoveSource.indexOf("if (!move)") < opponentMoveSource.indexOf("applyServerState(message)"));
 
 const mediumStart = styleSource.indexOf("@media (max-width: 1200px)");
 const phoneStart = styleSource.indexOf("@media (max-width: 800px)", mediumStart);
