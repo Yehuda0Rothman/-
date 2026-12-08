@@ -68,6 +68,11 @@ function playerIndex(color) {
   return color === "w" ? 0 : 1;
 }
 
+// מחזירה את הזמן שנותר לצד מסוים, לפי חותמת הזמן המשותפת של השעון.
+function roomClockRemaining(room, side, now = Date.now()) {
+  return room.clock.remainingMs[side] - (now - room.clock.startedAt);
+}
+
 function clockSnapshot(room) {
   const remaining = room.clock.remainingMs.slice();
   const activeColor = room.game.turn();
@@ -75,10 +80,7 @@ function clockSnapshot(room) {
   const running = room.clock.startedAt !== null;
 
   if (running) {
-    remaining[activeSide] = Math.max(
-      0,
-      remaining[activeSide] - (Date.now() - room.clock.startedAt)
-    );
+    remaining[activeSide] = Math.max(0, roomClockRemaining(room, activeSide));
   }
 
   return {
@@ -353,8 +355,7 @@ function handleMove(ws, room, message) {
 
   if (hasClock) {
     const now = Date.now();
-    const elapsed = now - room.clock.startedAt;
-    timeAfterMove = room.clock.remainingMs[side] - elapsed;
+    timeAfterMove = roomClockRemaining(room, side, now);
 
     if (timeAfterMove <= 0) {
       expireClock(room, side);
@@ -491,7 +492,7 @@ function attachOnline(server) {
       if (room.clock.startedAt === null) continue;
 
       const side = playerIndex(room.game.turn());
-      if (room.clock.remainingMs[side] - (now - room.clock.startedAt) <= 0) {
+      if (roomClockRemaining(room, side, now) <= 0) {
         expireClock(room, side);
       }
     }
