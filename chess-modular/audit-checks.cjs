@@ -1211,7 +1211,7 @@ assert.equal(flagfallChoiceResults.whiteDeclines.startedAt, null);
 assert.equal(flagfallChoiceResults.whiteDeclines.finished, true);
 assert.equal(flagfallChoiceResults.whiteDeclines.undoDisabledAfterFlagfall, true);
 assert.equal(flagfallChoiceResults.whiteDeclines.undoAllowed, false);
-assert.match(flagfallChoiceResults.whiteDeclines.endMessage, /המחשב ניצח/);
+assert.match(flagfallChoiceResults.whiteDeclines.endMessage, /השחור ניצח/);
 
 assert.equal(flagfallChoiceResults.blackAccepts.promptCount, 1);
 assert.deepEqual(Array.from(flagfallChoiceResults.blackAccepts.remainingMs), [15000, 300000]);
