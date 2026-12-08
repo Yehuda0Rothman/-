@@ -320,6 +320,7 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
   search.nodes++;
 
   const canClaimDraw = canClaimSearchDraw(position, search, positionKey);
+  const drawScore = canClaimDraw ? 0 : -Infinity;
   const inCheck = isInCheck(position);
   let moves;
 
@@ -341,11 +342,11 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
   if (qPly >= MAX_QUIESCENCE_PLY) {
     if (!inCheck) {
       return hasLegalMove(position)
-        ? Math.max(evaluate(position), canClaimDraw ? 0 : -Infinity)
+        ? Math.max(evaluate(position), drawScore)
         : 0;
     }
 
-    let bestScore = canClaimDraw ? 0 : -Infinity;
+    let bestScore = drawScore;
     for (const move of moves) {
       const child = move.nextPosition;
       let score;
@@ -372,7 +373,7 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
 
   if (!inCheck) {
     // Stand pat: אפשר להעריך את העמדה בלי לבצע הכאה, ולכלול אפשרות תיקו.
-    const standPat = Math.max(evaluate(position), canClaimDraw ? 0 : -Infinity);
+    const standPat = Math.max(evaluate(position), drawScore);
     if (standPat >= beta) {
       // גם בחיתוך מוקדם צריך לוודא שזו לא עמדת פט.
       return hasLegalMove(position) ? standPat : 0;
