@@ -89,7 +89,7 @@ assert.ok(styleSource.includes("--board-size: min(calc(100vw - 16px), calc(100dv
 assert.equal((styleSource.match(/\.board-frame\s*\{/g) || []).length, 1);
 
 // The online render branch must leave a valid draw-claim button visible.
-const renderStart = gameSource.indexOf("function render()");
+const renderStart = gameSource.indexOf("function render(");
 const onlineStart = gameSource.indexOf("  if (online.active) {", renderStart);
 const localStart = gameSource.indexOf('  if (game.mode === "local")', onlineStart);
 assert.ok(onlineStart >= 0 && localStart > onlineStart, "Could not find online render branch");
