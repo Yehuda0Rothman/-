@@ -246,7 +246,8 @@ function render() {
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
-  const canClaimDraw = Boolean(claimableDrawReason());
+  const drawReason = claimableDrawReason();
+  const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
   ui.claimDraw.disabled = !canClaimDraw || game.thinking;
   ui.resign.disabled = !game.started || game.finished || game.thinking;
@@ -278,7 +279,7 @@ function render() {
   if (game.mode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
     if (gameBusy) return;
-    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
+    setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.", drawReason);
     return;
   }
 
@@ -295,7 +296,7 @@ function render() {
   if (gameBusy) return;
   setTurnStatus(game.position.turn === game.playerColor
     ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
-    : "תור המחשב.");
+    : "תור המחשב.", drawReason);
 }
 
 // הסבר: כותבת הודעה בשורת הסטטוס שמעל/מתחת ללוח.
@@ -305,8 +306,7 @@ function setStatus(text) {
 }
 
 // מוסיף להודעת התור מידע כאשר קיימת אפשרות לדרוש תיקו.
-function setTurnStatus(message) {
-  const reason = claimableDrawReason();
+function setTurnStatus(message, reason) {
   setStatus(reason ? message + " אפשר לדרוש תיקו לפי " + reason + "." : message);
 }
 
