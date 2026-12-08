@@ -318,6 +318,56 @@ assert.equal(roomSnapshotResult.clock.initialMs, 300000);
 assert.equal(roomSnapshotResult.clock.remaining[0], 250000);
 assert.equal(roomSnapshotResult.clock.activeColor, "w");
 assert.ok(!("serverNow" in roomSnapshotResult.clock));
+
+// The timestamp is the source of truth for whether a server clock is running.
+const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
+assert.ok(pauseRoomClockFunction, "Missing pauseRoomClock function");
+const clockLifecycleResult = run(`
+(() => {
+  const Date = { now: () => 1500 };
+  ${clockSnapshotFunction[0]}
+  ${pauseRoomClockFunction[0]}
+  const active = {
+    game: { turn: () => "w" },
+    finished: false,
+    clock: { initialMs: 300000, incrementMs: 0, remainingMs: [5000, 5000], startedAt: 1000 }
+  };
+  const before = clockSnapshot(active);
+  pauseRoomClock(active);
+  const paused = { remainingMs: active.clock.remainingMs.slice(), startedAt: active.clock.startedAt };
+  const noClock = {
+    game: { turn: () => "w" },
+    finished: false,
+    clock: { initialMs: 0, incrementMs: 0, remainingMs: [0, 0], startedAt: null }
+  };
+  pauseRoomClock(noClock);
+  const finished = {
+    game: { turn: () => "w" },
+    finished: true,
+    clock: { initialMs: 300000, incrementMs: 0, remainingMs: [1200, 5000], startedAt: null }
+  };
+  pauseRoomClock(finished);
+  return {
+    beforeRunning: before.running,
+    beforeRemaining: before.remaining,
+    paused,
+    noClock: { remainingMs: noClock.clock.remainingMs, startedAt: noClock.clock.startedAt },
+    finished: { remainingMs: finished.clock.remainingMs, startedAt: finished.clock.startedAt }
+  };
+})()
+`);
+assert.equal(clockLifecycleResult.beforeRunning, true);
+assert.deepEqual(clockLifecycleResult.beforeRemaining, [4500, 5000]);
+assert.deepEqual(clockLifecycleResult.paused.remainingMs, [4500, 5000]);
+assert.equal(clockLifecycleResult.paused.startedAt, null);
+assert.deepEqual(clockLifecycleResult.noClock.remainingMs, [0, 0]);
+assert.equal(clockLifecycleResult.noClock.startedAt, null);
+assert.deepEqual(clockLifecycleResult.finished.remainingMs, [1200, 5000]);
+assert.equal(clockLifecycleResult.finished.startedAt, null);
+const finishGameFunction = serverSource.match(/function finishGame\(room, message\) \{[\s\S]*?\n\}/);
+assert.ok(finishGameFunction);
+assert.ok(finishGameFunction[0].indexOf("pauseRoomClock(room)") < finishGameFunction[0].indexOf("room.finished = true;"),
+  "Finishing a game must pause its clock before marking it finished");
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
