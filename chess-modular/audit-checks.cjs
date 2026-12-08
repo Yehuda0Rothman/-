@@ -1143,6 +1143,95 @@ const localMatePossibleResult = run(`
 `);
 assert.match(localMatePossibleResult, /השחור ניצח/);
 
+// When the human flags against the computer, offer one five-minute extension.
+// Accepting resumes the same position; declining ends the game and locks undo.
+const flagfallUndoFunction = gameSource.match(/function canUndoTurn\(\) \{[\\s\\S]*?\\n\}/);
+assert.ok(flagfallUndoFunction, "Missing undo-availability helper for flagfall checks");
+const flagfallChoiceResults = run(`
+(() => {
+  function makeCase({ mode = "computer", playerColor = "w", color = "w", accept = false,
+    canMate = true, turn = color, moves = ["e2e4"], remainingMs = [15000, 35000] } = {}) {
+    const game = {
+      mode, playerColor, finished: false, thinking: false,
+      undoDisabledAfterFlagfall: false,
+      position: { turn, board: [["K", "k", "r"]] },
+      moveList: moves.slice(),
+      clock: { remainingMs: remainingMs.slice(), startedAt: 1000 }
+    };
+    const online = { active: false };
+    let now = 4200, promptCount = 0, promptText = "", renderCount = 0, status = "", endMessage = "";
+    function confirm(message) { promptCount++; promptText = message; return accept; }
+    function clockIndex(side) { return side === "w" ? 0 : 1; }
+    function clockNow() { return now; }
+    function insufficientMaterial() { return false; }
+    function hasNonKingPiece() { return canMate; }
+    function render() { renderCount++; }
+    function setStatus(message) { status = message; }
+    function endGameAndRender(message) {
+      endMessage = message;
+      game.finished = true;
+      game.clock.startedAt = null;
+    }
+    ${localFlagfallFunction[0]}
+    ${flagfallUndoFunction[0]}
+    finishOnTime(color);
+    return {
+      promptCount, promptText, remainingMs: game.clock.remainingMs,
+      startedAt: game.clock.startedAt, finished: game.finished,
+      undoDisabledAfterFlagfall: game.undoDisabledAfterFlagfall,
+      undoAllowed: canUndoTurn(), renderCount, status, endMessage
+    };
+  }
+  return {
+    whiteAccepts: makeCase({ accept: true }),
+    whiteDeclines: makeCase({ accept: false }),
+    blackAccepts: makeCase({
+      playerColor: "b", color: "b", turn: "b", accept: true,
+      moves: ["e2e4", "e7e5"], remainingMs: [15000, 35000]
+    }),
+    computerFlags: makeCase({ color: "b", turn: "b" }),
+    localFlags: makeCase({ mode: "local" }),
+    impossibleMate: makeCase({ canMate: false })
+  };
+})()
+`);
+assert.equal(flagfallChoiceResults.whiteAccepts.promptCount, 1);
+assert.match(flagfallChoiceResults.whiteAccepts.promptText, /5 דקות/);
+assert.deepEqual(Array.from(flagfallChoiceResults.whiteAccepts.remainingMs), [300000, 35000]);
+assert.equal(flagfallChoiceResults.whiteAccepts.startedAt, 4200);
+assert.equal(flagfallChoiceResults.whiteAccepts.finished, false);
+assert.equal(flagfallChoiceResults.whiteAccepts.undoDisabledAfterFlagfall, false);
+assert.equal(flagfallChoiceResults.whiteAccepts.undoAllowed, true);
+assert.equal(flagfallChoiceResults.whiteAccepts.renderCount, 1);
+assert.match(flagfallChoiceResults.whiteAccepts.status, /המשחק נמשך/);
+
+assert.equal(flagfallChoiceResults.whiteDeclines.promptCount, 1);
+assert.deepEqual(Array.from(flagfallChoiceResults.whiteDeclines.remainingMs), [0, 35000]);
+assert.equal(flagfallChoiceResults.whiteDeclines.startedAt, null);
+assert.equal(flagfallChoiceResults.whiteDeclines.finished, true);
+assert.equal(flagfallChoiceResults.whiteDeclines.undoDisabledAfterFlagfall, true);
+assert.equal(flagfallChoiceResults.whiteDeclines.undoAllowed, false);
+assert.match(flagfallChoiceResults.whiteDeclines.endMessage, /המחשב ניצח/);
+
+assert.equal(flagfallChoiceResults.blackAccepts.promptCount, 1);
+assert.deepEqual(Array.from(flagfallChoiceResults.blackAccepts.remainingMs), [15000, 300000]);
+assert.equal(flagfallChoiceResults.blackAccepts.startedAt, 4200);
+assert.equal(flagfallChoiceResults.blackAccepts.finished, false);
+assert.equal(flagfallChoiceResults.blackAccepts.undoAllowed, true);
+
+assert.equal(flagfallChoiceResults.computerFlags.promptCount, 0);
+assert.equal(flagfallChoiceResults.computerFlags.finished, true);
+assert.equal(flagfallChoiceResults.computerFlags.undoAllowed, false);
+assert.equal(flagfallChoiceResults.localFlags.promptCount, 0);
+assert.equal(flagfallChoiceResults.localFlags.finished, true);
+assert.equal(flagfallChoiceResults.impossibleMate.promptCount, 0);
+assert.equal(flagfallChoiceResults.impossibleMate.finished, true);
+assert.equal(flagfallChoiceResults.impossibleMate.undoDisabledAfterFlagfall, true);
+assert.equal(flagfallChoiceResults.impossibleMate.undoAllowed, false);
+assert.ok(gameSource.includes("game.undoDisabledAfterFlagfall = false;"),
+  "A new game must clear the flagfall undo lock");
+
+
 // Local draw claims and resignations must resolve an elapsed clock immediately,
 // not wait for the next 100 ms display-refresh interval.
 const expireLocalClockFunction = gameSource.match(/function expireLocalClockIfNeeded\(\) \{[\s\S]*?\n\}/);
