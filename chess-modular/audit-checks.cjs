@@ -428,14 +428,14 @@ assert.equal(clockStartResult.onePlayerStart, null);
 assert.equal(clockStartResult.twoPlayerCount, 2);
 assert.ok(Number.isFinite(clockStartResult.twoPlayerStart), "The clock starts when the second player connects");
 
-const expireClockFunction = serverSource.match(/function expireClock\(room, side\) \{[\\s\\S]*?\\n\\}/);
+const expireClockFunction = serverSource.match(/function expireClock\(room, side\) \{[\s\S]*?\n\}/);
 assert.ok(expireClockFunction, "Missing clock expiration function");
 assert.ok(!expireClockFunction[0].includes("if (room.finished) return;"),
   "Callers already reject finished games before expiring the clock");
 assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
   "Move handler must guard finished games before expiring the clock");
 const clockMonitorStart = serverSource.indexOf("const clockMonitor = setInterval(() => {");
-const clockMonitorEnd = serverSource.indexOf("\\n  }, 250);", clockMonitorStart);
+const clockMonitorEnd = serverSource.indexOf("\n  }, 250);", clockMonitorStart);
 assert.ok(clockMonitorStart >= 0 && clockMonitorEnd > clockMonitorStart, "Missing clock monitor");
 const clockMonitor = serverSource.slice(clockMonitorStart, clockMonitorEnd);
 assert.ok(clockMonitor.indexOf("if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null)") <
