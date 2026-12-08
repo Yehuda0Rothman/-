@@ -91,6 +91,14 @@ function applyServerState(message) {
   render();
 }
 
+// Compare equivalent chess positions without false mismatches from unused en-passant targets.
+function matchesServerPosition(position, fen) {
+  const serverPosition = parseFEN(fen);
+  return repetitionKey(position) === repetitionKey(serverPosition) &&
+    position.halfmoveClock === serverPosition.halfmoveClock &&
+    position.fullmoveNumber === serverPosition.fullmoveNumber;
+}
+
 // הסבר: שולחת הודעה לשרת. לפני השליחה בודקים שהחיבור באמת פתוח
 // (readyState === OPEN). אם לא — מציגים הודעת שגיאה במקום לקרוס.
 // JSON.stringify הופך את האובייקט לטקסט, כי ברשת שולחים רק טקסט.
@@ -246,7 +254,7 @@ function onOpponentMove(message) {
     col: requested.fromCol
   }).find(m => moveToUci(m) === message.uci);
   // If the move is unknown or the predicted board differs, trust the server.
-  if (!move || toFEN(move.nextPosition) !== message.fen) {
+  if (!move || !matchesServerPosition(move.nextPosition, message.fen)) {
     applyServerState(message);
     if (!move) setStatus("סנכרנתי מחדש את מצב הלוח.");
     return;
@@ -292,7 +300,7 @@ function onServerMessage(event) {
       onOpponentMove(message);
       break;
     case "move_accepted":
-      if (toFEN(game.position) !== message.fen) applyServerState(message);
+      if (!matchesServerPosition(game.position, message.fen)) applyServerState(message);
       else {
         updateClockDisplay();
       }
