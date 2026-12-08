@@ -1552,7 +1552,7 @@ assert.ok(serverResignHandler && serverResignHandler[0].includes("hasNonKingPiec
 
 
 // A flag that has already fallen beats a later draw claim, resignation, or leave.
-const expireIfClockExpiredFunction = serverSource.match(/function expireIfClockExpired\\(room\\) \\{[\\s\\S]*?\\n\\}/);
+const expireIfClockExpiredFunction = serverSource.match(/function expireIfClockExpired\(room\) \{[\s\S]*?\n\}/);
 assert.ok(expireIfClockExpiredFunction, "Missing clock-expiry guard");
 const actualClockExpiry = run(`
 (() => {
@@ -1608,7 +1608,7 @@ assert.equal(actualClockExpiry.runningFinished, false);
 assert.equal(actualClockExpiry.noClockResult, false);
 assert.equal(actualClockExpiry.noClockFinished, false);
 
-const drawClaimFunction = serverSource.match(/function handleDrawClaim\\(ws, room\\) \\{[\\s\\S]*?\\n\\}/);
+const drawClaimFunction = serverSource.match(/function handleDrawClaim\(ws, room\) \{[\s\S]*?\n\}/);
 assert.ok(drawClaimFunction);
 const expiredDrawClaim = run(`
 (() => {
@@ -1627,7 +1627,7 @@ const expiredDrawClaim = run(`
 `);
 assert.deepEqual(expiredDrawClaim, { guardCalls: 1, drawChecks: 0, finishes: 0 });
 
-const leaveRoomGuardFunction = serverSource.match(/function leaveRoom\\(ws, room\\) \\{[\\s\\S]*?\\n\\}/);
+const leaveRoomGuardFunction = serverSource.match(/function leaveRoom\(ws, room\) \{[\s\S]*?\n\}/);
 assert.ok(leaveRoomGuardFunction);
 const leaveAfterFlagfall = run(`
 (() => {
@@ -1650,7 +1650,7 @@ assert.ok(serverResignHandler[0].indexOf("expireIfClockExpired(room)") <
   serverResignHandler[0].indexOf("const resigningColor"),
   "A prior flag fall must be resolved before processing resignation");
 
-const notifyRoomPlayerLeftFunction = serverSource.match(/function notifyRoomPlayerLeft\\(room, color, seatFreed = false\\) \\{[\\s\\S]*?\\n\\}/);
+const notifyRoomPlayerLeftFunction = serverSource.match(/function notifyRoomPlayerLeft\(room, color, seatFreed = false\) \{[\s\S]*?\n\}/);
 assert.ok(notifyRoomPlayerLeftFunction);
 const finishedDepartureNotice = run(`
 (() => {
