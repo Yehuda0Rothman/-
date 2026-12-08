@@ -51,5 +51,5 @@
 
 - Release CTest: **3/3 עברו**.
 - AddressSanitizer + UndefinedBehaviorSanitizer: **3/3 עברו**.
-- ריצת CI: [V32 repetition and history tests](https://github.com/Yehuda0Rothman/-/actions/runs/47985866100).
+- ריצת CI: [V32 repetition and history tests](https://github.com/Yehuda0Rothman/-/actions/runs/47986179726).
 - הקוד שנבדק כולל את תיקוני היסטוריית החזרות, את ניקוי ProbCut ואת הסרת מאגר המהלכים החיצוני.
