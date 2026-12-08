@@ -329,6 +329,8 @@ function startOnlineGame(action, room) {
   socket = thisSocket;
 
   thisSocket.addEventListener("open", () => {
+    // אירוע מחיבור ישן לא יוכל לשלוח פקודה דרך החיבור החדש.
+    if (socket !== thisSocket) return;
     let token = null;
     if (action === "join") {
       try {
@@ -345,7 +347,10 @@ function startOnlineGame(action, room) {
       incrementMs: game.clock.incrementMs
     });
   });
-  thisSocket.addEventListener("message", onServerMessage);
+  thisSocket.addEventListener("message", event => {
+    // מתעלמים מהודעות שהגיעו מחיבור שכבר הוחלף.
+    if (socket === thisSocket) onServerMessage(event);
+  });
   thisSocket.addEventListener("close", () => {
     // Ignore old sockets we closed ourselves.
     if (socket === thisSocket && online.active) {
@@ -353,7 +358,9 @@ function startOnlineGame(action, room) {
     }
   });
   thisSocket.addEventListener("error", () => {
-    setStatus("שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב.");
+    if (socket === thisSocket) {
+      setStatus("שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב.");
+    }
   });
 }
 
