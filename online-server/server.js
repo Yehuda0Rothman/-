@@ -182,7 +182,6 @@ function finishGame(room, message) {
 
 function expireClock(room, side) {
   room.clock.remainingMs[side] = 0;
-  room.clock.startedAt = null;
 
   const loser = side === 0 ? "הלבן" : "השחור";
   const winner = side === 0 ? "השחור" : "הלבן";
