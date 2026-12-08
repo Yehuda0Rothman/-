@@ -459,7 +459,8 @@ assert.ok(connectedPlayersFunction && clockSnapshotFunction && sendRoomStatusFun
 const clockStartResult = run(`
 (() => {
   const WebSocket = { OPEN: 1 };
-  function send() {}
+  const sent = [];
+  function send(ws, message) { sent.push(message); }
   ${connectedPlayersFunction[0]}
   ${clockSnapshotFunction[0]}
   ${sendRoomStatusFunction[0]}
@@ -473,18 +474,45 @@ const clockStartResult = run(`
   const onePlayerStart = room.clock.startedAt;
   room.players[1] = { ws: { readyState: 1 } };
   const twoPlayerCount = sendRoomStatus(room);
-  return { onePlayerCount, onePlayerStart, twoPlayerCount, twoPlayerStart: room.clock.startedAt };
+  return { onePlayerCount, onePlayerStart, twoPlayerCount, twoPlayerStart: room.clock.startedAt,
+    status: sent[sent.length - 1] };
 })()
 `);
 assert.equal(clockStartResult.onePlayerCount, 1);
 assert.equal(clockStartResult.onePlayerStart, null);
 assert.equal(clockStartResult.twoPlayerCount, 2);
 assert.ok(Number.isFinite(clockStartResult.twoPlayerStart), "The clock starts when the second player connects");
+assert.equal(clockStartResult.status.type, "room_status");
+assert.equal(clockStartResult.status.ready, true);
+assert.ok(!("connectedPlayers" in clockStartResult.status), "Do not send an unused connectedPlayers field");
 
 const expireClockFunction = serverSource.match(/function expireClock\(room, side\) \{[\s\S]*?\n\}/);
 assert.ok(expireClockFunction, "Missing clock expiration function");
 assert.ok(!expireClockFunction[0].includes("if (room.finished) return;"),
   "Callers already reject finished games before expiring the clock");
+
+// Error messages only need the message text; neither client applies their snapshots.
+const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, room, message\) \{[\s\S]*?\n\}/);
+assert.ok(sendRoomErrorFunction);
+const roomErrorPayload = run(`
+(() => {
+  const sent = [];
+  function send(ws, message) { sent.push(message); }
+  ${sendRoomErrorFunction[0]}
+  sendRoomError({}, { id: "ABC123" }, "bad move");
+  return sent[0];
+})()
+`);
+assert.deepEqual(Object.keys(roomErrorPayload), ["type", "message"]);
+assert.equal(roomErrorPayload.type, "room_error");
+assert.equal(roomErrorPayload.message, "bad move");
+
+// The opponent-move colour is redundant: the position turn and UCI already identify it.
+const opponentMoveSend = moveHandler.match(/send\(opponent\.ws, \{ type: "opponent_move"[\s\S]*?\}\);/);
+assert.ok(opponentMoveSend, "Missing opponent-move message");
+assert.ok(!opponentMoveSend[0].includes("color:"), "Do not send an unused opponent-move color field");
+const opponentMoveClient = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
+assert.ok(opponentMoveClient && !opponentMoveClient[0].includes("message.color"));
 assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
   "Move handler must guard finished games before expiring the clock");
 const clockMonitorStart = serverSource.indexOf("const clockMonitor = setInterval(() => {");
