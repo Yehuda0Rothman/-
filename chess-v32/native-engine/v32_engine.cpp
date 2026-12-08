@@ -322,11 +322,8 @@ std::string Position::fen() const {
 }
 
 bool Position::isSquareAttacked(int square, int bySide) const {
-    Bitboard pawns = pieces_[bySide][PAWN];
-    while (pawns) {
-        const int from = popLsb(pawns);
-        if (pawnAttacks(from, bySide) & bit(square)) return true;
-    }
+    // Reverse pawn attacks: find attacking pawns directly from the target square.
+    if (pawnAttacks(square, bySide ^ 1) & pieces_[bySide][PAWN]) return true;
     if (knightAttacks(square) & pieces_[bySide][KNIGHT]) return true;
     if (kingAttacks(square) & pieces_[bySide][KING]) return true;
     const Bitboard occ = occupied();
