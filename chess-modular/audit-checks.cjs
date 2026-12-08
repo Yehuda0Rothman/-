@@ -562,6 +562,37 @@ assert.deepEqual(JSON.parse(JSON.stringify(castlingSafety)), [
   { name: "clear-queenside", expected: true, actual: true }
 ]);
 
+// Mirror the attacked-square castling cases for black as well as white.
+const blackCastlingSafety = run(`
+(() => {
+  const cases = [
+    { name: "black-out-of-check", fen: "4k2r/8/8/8/8/8/8/4R1K1 b k - 0 1", target: 6, allowed: false },
+    { name: "black-through-check-kingside", fen: "4k2r/5R2/8/8/8/8/8/4K3 b k - 0 1", target: 6, allowed: false },
+    { name: "black-into-check-kingside", fen: "4k2r/8/8/8/8/8/8/4K1R1 b k - 0 1", target: 6, allowed: false },
+    { name: "black-through-check-queenside", fen: "r3k3/8/8/8/8/8/3R4/4K3 b q - 0 1", target: 2, allowed: false },
+    { name: "black-into-check-queenside", fen: "r3k3/8/8/8/8/8/8/2R1K3 b q - 0 1", target: 2, allowed: false },
+    { name: "black-clear-kingside", fen: "4k2r/8/8/8/8/8/8/4K3 b k - 0 1", target: 6, allowed: true },
+    { name: "black-clear-queenside", fen: "r3k3/8/8/8/8/8/8/4K3 b q - 0 1", target: 2, allowed: true }
+  ];
+  return cases.map(({ name, fen, target, allowed }) => {
+    const position = parseFEN(fen);
+    const hasCastle = generateLegalMoves(position).some(move =>
+      move.fromRow === 0 && move.fromCol === 4 && move.toRow === 0 && move.toCol === target
+    );
+    return { name, expected: allowed, actual: hasCastle };
+  });
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(blackCastlingSafety)), [
+  { name: "black-out-of-check", expected: false, actual: false },
+  { name: "black-through-check-kingside", expected: false, actual: false },
+  { name: "black-into-check-kingside", expected: false, actual: false },
+  { name: "black-through-check-queenside", expected: false, actual: false },
+  { name: "black-into-check-queenside", expected: false, actual: false },
+  { name: "black-clear-kingside", expected: true, actual: true },
+  { name: "black-clear-queenside", expected: true, actual: true }
+]);
+
 // Moving a rook away from its home corner, or capturing it there, removes that castling right.
 const castlingRightChanges = run(`
 (() => {
