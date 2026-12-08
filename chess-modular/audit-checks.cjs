@@ -94,62 +94,24 @@ assert.equal(run('hasLegalMove(parseFEN("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))'), fa
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
-const endGameFunction = gameSource.match(/function endGame\(message, winnerColor = null\) \{[\s\S]*?\n\}/);
-const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message, winnerColor = null\) \{[\s\S]*?\n\}/);
+const endGameFunction = gameSource.match(/function endGame\(message\) \{[\s\S]*?\n\}/);
+const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message\) \{[\s\S]*?\n\}/);
 assert.ok(endGameFunction && endGameAndRenderFunction, "Missing shared end-and-render helper");
 assert.equal((gameSource.match(/endGameAndRender\(/g) || []).length, 5,
   "The four local UI endings share one immediate-render path");
 const immediateEndBehavior = run(`
 (() => {
-  const game = { finished: false, winner: null, clock: { startedAt: 123 } };
+  const game = { finished: false, clock: { startedAt: 123 } };
   let status = "", renders = 0;
   function setStatus(message) { status = message; }
   function render() { renders++; }
   ${endGameFunction[0]}
   ${endGameAndRenderFunction[0]}
   endGameAndRender("finished");
-  return [game.finished, game.clock.startedAt, game.winner, status, renders];
+  return [game.finished, game.clock.startedAt, status, renders];
 })()
 `);
-assert.deepEqual(Array.from(immediateEndBehavior), [true, null, null, "finished", 1]);
-
-// Checkmate records the winner; a draw leaves the winner unset.
-const checkGameEndWinnerFunction = gameSource.match(/function checkGameEnd\(\) \{[\s\S]*?\n\}/);
-assert.ok(checkGameEndWinnerFunction, "Missing checkGameEnd function");
-const checkmateWinnerResults = run(`
-(() => {
-  function winnerAfter(turn) {
-    const game = { position: { turn, halfmoveClock: 0, board: [] }, history: [] };
-    let result = null;
-    function hasLegalMove() { return false; }
-    function isInCheck() { return true; }
-    function endGame(message, winnerColor = null) { result = { message, winnerColor }; return result; }
-    ${checkGameEndWinnerFunction[0]}
-    checkGameEnd();
-    return result;
-  }
-  return [winnerAfter("w"), winnerAfter("b")].map(result => result.winnerColor);
-})()
-`);
-assert.deepEqual(Array.from(checkmateWinnerResults), ["b", "w"]);
-
-const finishOnTimeWinnerFunction = gameSource.match(/function finishOnTime\(color\) \{[\s\S]*?\n\}/);
-assert.ok(finishOnTimeWinnerFunction, "Missing finishOnTime function");
-const flagFallWinner = run(`
-(() => {
-  const game = { clock: { remainingMs: [5000, 5000] }, position: { board: [] } };
-  function clockIndex(color) { return color === "w" ? 0 : 1; }
-  function insufficientMaterial() { return false; }
-  function hasNonKingPiece() { return true; }
-  let result = null;
-  function endGameAndRender(message, winnerColor = null) { result = { message, winnerColor }; }
-  ${finishOnTimeWinnerFunction[0]}
-  finishOnTime("w");
-  return result.winnerColor;
-})()
-`);
-assert.equal(flagFallWinner, "b");
-
+assert.deepEqual(Array.from(immediateEndBehavior), [true, null, "finished", 1]);
 
 // Local and online clocks must use a monotonic source, not the adjustable system clock.
 const clockNowStart = gameSource.indexOf("function clockNow() {");
