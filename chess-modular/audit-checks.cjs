@@ -348,7 +348,7 @@ assert.equal(passedPawnEvaluation.adjacentPawnBonus, 0, "An enemy pawn on an adj
 // A checkmated root returns no move, the mate score, and no completed depth.
 const checkmatedSearch = run(`
 (() => {
-  const result = findBestMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"), 1);
+  const result = findBestMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"), 1, []);
   return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), score: result.score, depth: result.depth};
 })()
 `);
