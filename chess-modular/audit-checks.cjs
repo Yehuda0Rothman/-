@@ -647,6 +647,27 @@ const setupVisibility = run(`
 assert.deepEqual(Array.from(setupVisibility.computer), [false, false]);
 assert.deepEqual(Array.from(setupVisibility.online), [true, true]);
 
+// The clock increment selector is synchronized both at startup and after time changes.
+const setupClockOptionsFunction = gameSource.match(/function updateSetupClockOptions\(\) \{[\s\S]*?\n\}/);
+assert.ok(setupClockOptionsFunction, "Missing setup clock options helper");
+assert.ok(gameSource.includes('ui.setupTime.addEventListener("change", updateSetupClockOptions);'));
+assert.ok(gameSource.includes("updateSetupClockOptions();"));
+const setupClockOptions = run(`
+(() => {
+  const ui = { setupTime: { value: "0" }, setupIncrement: { value: "3", disabled: false } };
+  ${setupClockOptionsFunction[0]}
+  updateSetupClockOptions();
+  const unlimited = [ui.setupIncrement.disabled, ui.setupIncrement.value];
+  ui.setupTime.value = "5";
+  updateSetupClockOptions();
+  const timed = [ui.setupIncrement.disabled, ui.setupIncrement.value];
+  ui.setupIncrement.value = "5";
+  updateSetupClockOptions();
+  return [...unlimited, ...timed, ui.setupIncrement.disabled, ui.setupIncrement.value];
+})()
+`);
+assert.deepEqual(Array.from(setupClockOptions), [true, "0", false, "3", false, "5"]);
+
 // The same online-turn rule gates both legal moves and draw claims.
 const isOnlinePlayerTurnFunction = gameSource.match(/function isOnlinePlayerTurn\(\) \{[\s\S]*?\n\}/);
 const myColorFunction = gameSource.match(/function myColor\(\) \{[\s\S]*?\n\}/);

@@ -729,6 +729,14 @@ function updateSetupOptions() {
   ui.setupDepthRow.hidden = ui.setupColorRow.hidden = !computerMode;
 }
 
+// שומרת על הגדרות תוספת הזמן בהתאם לבחירת הזמן הכולל.
+function updateSetupClockOptions() {
+  const unlimited = Number(ui.setupTime.value) === 0;
+  if (unlimited) ui.setupIncrement.value = "0";
+  ui.setupIncrement.disabled = unlimited;
+  if (!unlimited && ui.setupIncrement.value === "0") ui.setupIncrement.value = "3";
+}
+
 // בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
 function returnToSetup() {
   // מאונליין חוזרים לברירת המחדל של משחק נגד המחשב; בשאר המצבים
@@ -816,12 +824,7 @@ ui.flip.addEventListener("click", () => {
 
 ui.setupMode.addEventListener("change", updateSetupOptions);
 
-ui.setupTime.addEventListener("change", () => {
-  const unlimited = Number(ui.setupTime.value) === 0;
-  if (unlimited) ui.setupIncrement.value = "0";
-  ui.setupIncrement.disabled = unlimited;
-  if (!unlimited && ui.setupIncrement.value === "0") ui.setupIncrement.value = "3";
-});
+ui.setupTime.addEventListener("change", updateSetupClockOptions);
 
 function startConfiguredGame() {
   game.mode = ui.setupMode.value;
@@ -842,6 +845,6 @@ function startConfiguredGame() {
 
 ui.startGame.addEventListener("click", startConfiguredGame);
 updateSetupOptions();
-ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
+updateSetupClockOptions();
 
 render();
