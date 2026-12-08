@@ -865,7 +865,6 @@ function startConfiguredGame() {
   game.clock.enabled = game.mode !== "online" && game.clock.initialMs > 0;
   game.flipped = game.mode === "computer" && game.playerColor === "b";
 
-  getSearchDepth();
   ui.gameApp.hidden = false;
   ui.setupScreen.hidden = true;
   resetGameState();
