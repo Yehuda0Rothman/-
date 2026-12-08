@@ -161,7 +161,6 @@ private:
         std::uint64_t key = 0;
         std::uint16_t moveCode = 0;
         std::int16_t priority = 0;
-        std::uint32_t samples = 0;
     };
     std::vector<ExperienceEntry> experience_;
     mutable std::uint64_t experienceHits_ = 0;
