@@ -1233,6 +1233,47 @@ for (const message of invalidMessages) {
   assert.equal(message.message, "התקבלה הודעה לא תקינה.");
 }
 
+// An active WebSocket cannot create or join another room: doing so would
+// leave its original room with a live player socket that no longer owns it.
+const roomSwitchAttempts = run(`
+(() => {
+  const creatorSocket = { roomId: "AAAAAA", color: 0 };
+  const joinerSocket = { roomId: "BBBBBB", color: 1 };
+  const creatorRoom = { players: [{ ws: creatorSocket, token: "creator" }, null] };
+  const joinerRoom = { players: [null, { ws: joinerSocket, token: "joiner" }] };
+  const targetRoom = { players: [null, null] };
+  const rooms = new Map([
+    ["AAAAAA", creatorRoom],
+    ["BBBBBB", joinerRoom],
+    ["CCCCCC", targetRoom]
+  ]);
+  const sent = [];
+  const sendRoomError = (ws, message) => sent.push({ type: "room_error", message });
+  ${messageHandler[0]}
+  handleMessage(creatorSocket, { toString: () => JSON.stringify({ type: "create" }) });
+  handleMessage(joinerSocket, { toString: () => JSON.stringify({ type: "join", room: "CCCCCC" }) });
+  return {
+    messages: sent,
+    creatorSeatKept: creatorRoom.players[0].ws === creatorSocket,
+    joinerSeatKept: joinerRoom.players[1].ws === joinerSocket,
+    targetRoomStayedEmpty: targetRoom.players.every(player => player === null),
+    creatorRoomId: creatorSocket.roomId,
+    joinerRoomId: joinerSocket.roomId
+  };
+})()
+`);
+assert.equal(roomSwitchAttempts.messages.length, 2);
+for (const message of roomSwitchAttempts.messages) {
+  assert.equal(message.type, "room_error");
+  assert.match(message.message, /כבר משויך לחדר/);
+}
+assert.equal(roomSwitchAttempts.creatorSeatKept, true);
+assert.equal(roomSwitchAttempts.joinerSeatKept, true);
+assert.equal(roomSwitchAttempts.targetRoomStayedEmpty, true);
+assert.equal(roomSwitchAttempts.creatorRoomId, "AAAAAA");
+assert.equal(roomSwitchAttempts.joinerRoomId, "BBBBBB");
+
+
 // The nonexistent all-in-one text download must not be exposed by the host.
 const hostSource = fs.readFileSync("../server.js", "utf8");
 assert.ok(!hostSource.includes('"/SHACH-ALL-IN-ONE.txt"'), "Do not expose a missing download file");
