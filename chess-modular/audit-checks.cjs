@@ -649,8 +649,8 @@ const httpResponseCases = run(`
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8"
   };
-  ${sendResponseFunction[0]}
-  ${handleRequestFunction[0]}
+  ${sendResponseFunction}
+  ${handleRequestFunction}
   function dispatch(method, url, shouldFail = false) {
     failRead = shouldFail;
     const response = {
