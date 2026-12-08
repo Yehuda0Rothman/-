@@ -1586,7 +1586,7 @@ const disconnectedOpponentMove = run(`
   handleMove(ws, room, { uci: "e2e4" });
   const accepted = {
     messages: sent.map(message => message.type),
-    errors,
+    errors: errors.slice(),
     moves: room.moves,
     turn,
     history: room.history
