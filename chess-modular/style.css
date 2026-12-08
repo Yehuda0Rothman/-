@@ -661,11 +661,7 @@ input:focus-visible {
     margin-top: 0;
   }
 
-  .analysis-black {
-    width: 50%;
-    height: 100%;
-  }
-
+  .analysis-black,
   .analysis-white {
     width: 50%;
     height: 100%;
