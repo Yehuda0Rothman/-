@@ -117,7 +117,6 @@ function positionKey(fen) {
 }
 
 function countPositionOccurrences(history) {
-  if (!history.length) return 0;
   const currentKey = positionKey(history[history.length - 1]);
   let count = 0;
   for (const fen of history) {
@@ -127,7 +126,7 @@ function countPositionOccurrences(history) {
 }
 
 function roomHalfmoveClock(room) {
-  return Number(room.history[room.history.length - 1].split(" ")[4]) || 0;
+  return Number(room.history[room.history.length - 1].split(" ")[4]);
 }
 
 function drawClaimReason(room) {
