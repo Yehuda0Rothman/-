@@ -3350,11 +3350,14 @@ function onOpponentMove(message) {
     setStatus("סנכרנתי מחדש את מצב הלוח.");
     return;
   }
+  // Check the predicted position before changing the local game.
+  if (message.fen && toFEN(move.nextPosition) !== message.fen) {
+    applyServerState(message);
+    return;
+  }
   if (message.clock) setOnlineClock(message.clock);
   playMove(move);
-  // If our board somehow differs from the server's, trust the server.
-  if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);
-  else if (Array.isArray(message.history)) game.history = message.history.slice();
+  if (Array.isArray(message.history)) game.history = message.history.slice();
   afterMove();
 }
 
