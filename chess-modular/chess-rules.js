@@ -220,9 +220,9 @@ function toFEN(position) {
 // שתי עמדות נחשבות זהות לחזרה אם הלוח, התור וזכויות ההצרחה זהים.
 // En Passant נחשב רק אם קיימת ממנו הכאה חוקית בפועל.
 function repetitionKey(position) {
-  const fields = toFEN(position).split(" ");
+  const fields = toFEN(position).split(" ", 4);
   if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
-  return fields.slice(0, 4).join(" ");
+  return fields.join(" ");
 }
 
 // בודקים רק את שני הרגלים הסמוכים למשבצת En Passant.
