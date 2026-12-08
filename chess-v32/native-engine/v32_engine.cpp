@@ -5,7 +5,6 @@
 #include <charconv>
 #include <cmath>
 #include <fstream>
-#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -678,7 +677,7 @@ Engine::Engine(std::size_t hashMegabytes)
     : continuationHistory_(4 * CONTINUATION_TABLE_SIZE, 0),
       continuation2History_(CONTINUATION_TABLE_SIZE, 0),
       continuation4History_(CONTINUATION_TABLE_SIZE, 0),
-      pawnHistory_(2048) {
+      pawnHistory_(PAWN_HISTORY_SIZE) {
     setHashSize(hashMegabytes);
 }
 
@@ -912,7 +911,7 @@ int Engine::continuationContext(bool previousInCheck, bool previousCapture) {
 }
 
 void Engine::preparePawnHistory(const Position& position) {
-    constexpr std::size_t mask = 2047;
+    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
     const std::uint64_t key = position.pawnHash_;
     PawnHistoryBucket& bucket = pawnHistory_[key & mask];
     if (bucket.key != key) {
@@ -923,9 +922,8 @@ void Engine::preparePawnHistory(const Position& position) {
     }
 }
 
-
 int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
-    constexpr std::size_t mask = 2047;
+    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
     const std::size_t index = position.pawnHash_ & mask;
     preparePawnHistory(position);
     // תיקון קטן בלבד; אין לאפשר להיסטוריה להחליף את ההערכה או לקבוע מט.
@@ -935,7 +933,7 @@ int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
 
 void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation,
                                      int searchScore, int depth) {
-    constexpr std::size_t mask = 2047;
+    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
     const std::size_t index = position.pawnHash_ & mask;
     preparePawnHistory(position);
     const int difference = searchScore - rawEvaluation;
@@ -954,17 +952,17 @@ void Engine::updateQuietHistory(const Position& position, const Move& move,
     updateHistoryValue(history_[side][move.from][move.to], bonus);
     updateHistoryValue(pieceHistory_[movingPiece - 1][move.to], bonus);
 
-    constexpr std::size_t pawnMask = 2047;
+    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
     const std::size_t pawnIndex = position.pawnHash_ & pawnMask;
     preparePawnHistory(position);
     updateHistoryValue(pawnHistory_[pawnIndex].values[(movingPiece - 1) * 64 + move.to], bonus);
 
-    if (ply >= 0 && ply < 5)
+    if (ply >= 0 && ply < static_cast<int>(LOW_PLY_HISTORY_SIZE))
         updateHistoryValue(lowPlyHistory_[ply][side][move.from][move.to], bonus);
 
     // Each continuation table learns which move tends to work after an earlier move.
     // Distances 1, 2 and 4 are deliberately separate, as in modern alpha-beta engines.
-    for (const int distance : {0, 1, 3}) {
+    for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
         const int previousPiece = context.pieceCode;
         if (context.move.isNull() || previousPiece <= 0 || previousPiece > 12) continue;
@@ -1027,13 +1025,13 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
 
     int score = history_[position.side_][move.from][move.to];
     score += pieceHistory_[movingPiece - 1][move.to];
-    constexpr std::size_t pawnMask = 2047;
+    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
     const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & pawnMask];
     if (pawnBucket.key == position.pawnHash_)
         score += pawnBucket.values[(movingPiece - 1) * 64 + move.to];
-    if (ply < 5) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
+    if (ply < LOW_PLY_HISTORY_SIZE) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
 
-    for (const int distance : {0, 1, 3}) {
+    for (const int distance : CONTINUATION_DISTANCES) {
         const PreviousMoveContext& context = previous[distance];
         if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
         const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
@@ -1223,7 +1221,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
               + pieceHistory_[movingPiece - 1][move.to]
             : 0;
         if (quiet && movingPiece > 0 && movingPiece <= 12) {
-            for (const int distance : {0, 1, 3}) {
+            for (const int distance : CONTINUATION_DISTANCES) {
                 const PreviousMoveContext& context = previous[distance];
                 if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
                 const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
