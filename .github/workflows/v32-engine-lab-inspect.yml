@@ -1,0 +1,25 @@
+name: V32 engine lab package inspection
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/v32-engine-lab-inspect.yml"
+      - "chess-v32/native-engine/v32_engine.cpp"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract existing V32 overlay
+        run: |
+          mkdir -p "$RUNNER_TEMP/v32-package"
+          unzip -q chess-v32/native-engine/V32-Native-Engine-Overlay.zip -d "$RUNNER_TEMP/v32-package"
+          cp chess-v32/native-engine/v32_engine.cpp "$RUNNER_TEMP/v32-package/V32-Native-Engine-Overlay/chess-v32/native-engine/v32_engine.cpp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v32-package-inspection
+          path: ${{ runner.temp }}/v32-package/
+          retention-days: 2
