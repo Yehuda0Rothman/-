@@ -2465,7 +2465,7 @@ function renderMoveList() {
 //      (סוף משחק או "המחשב חושב"), כדי לא לדרוס אותה.
 //      במשחק מקוון: האם ממתינים ליריב, תורי, או תור היריב.
 //      מול המחשב: תורך או תור המחשב.
-function render() {
+function render(repetitions = null) {
   const gameBusy = game.finished || game.thinking;
   renderBoard();
   renderMoveList();
@@ -2476,7 +2476,7 @@ function render() {
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
-  const drawReason = claimableDrawReason();
+  const drawReason = claimableDrawReason(repetitions);
   const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
   ui.claimDraw.disabled = !canClaimDraw || game.thinking;
@@ -2730,10 +2730,10 @@ function playMove(move) {
 //      מהמחשב לשחק. setTimeout עם 50 מילישניות נותן לדפדפן רגע לצייר
 //      את המהלך שלנו לפני שהמחשב מתחיל לחשוב.
 function afterMove() {
-  checkGameEnd();
-  render();
+  const repetitions = checkGameEnd();
+  render(repetitions);
   if (!game.finished && !online.active && game.mode === "computer" && game.position.turn !== game.playerColor) {
-    setTimeout(computerMove, 50);
+    setTimeout(() => computerMove(repetitions), 50);
   }
 }
 
@@ -2815,7 +2815,7 @@ function getSearchDepth() {
 //   4. בתוך ה-setTimeout בודקים שוב — אולי בינתיים השחקן לחץ "משחק חדש".
 //   5. מריצים את findBestMove, מציגים סטטיסטיקות (עומק, עמדות, זמן),
 //      משחקים את המהלך, וקוראים ל-afterMove.
-function computerMove() {
+function computerMove(repetitions = null) {
   if (!game.started || game.finished || online.active || game.mode !== "computer" ||
       game.position.turn === game.playerColor) return;
   game.thinking = true;
@@ -2845,7 +2845,7 @@ function computerMove() {
     ui.nodes.textContent = result.nodes.toLocaleString("he-IL");
     ui.elapsed.textContent = (result.timeMs / 1000).toFixed(2) + " שניות";
 
-    const drawReason = availableDrawClaimReason();
+    const drawReason = availableDrawClaimReason(repetitions);
     if (drawReason && result.score <= 0) {
       updateAnalysisBar(0);
       endGame("המחשב דרש תיקו לפי " + drawReason + ".");
@@ -2882,18 +2882,18 @@ function countPositionOccurrences(position) {
 }
 
 // תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
-function availableDrawClaimReason() {
+function availableDrawClaimReason(repetitions = null) {
   if (!game.started || game.finished) return null;
   if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
   if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
-  if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
+  if ((repetitions ?? countPositionOccurrences(game.position)) >= 3) return "חזרה משולשת";
   return null;
 }
 
 // במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
-function claimableDrawReason() {
+function claimableDrawReason(repetitions = null) {
   if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
-  return availableDrawClaimReason();
+  return availableDrawClaimReason(repetitions);
 }
 
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
@@ -2921,21 +2921,23 @@ function checkGameEnd() {
   if (!hasLegalMove(position)) {
     if (isInCheck(position)) endGame("מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח."));
     else endGame("פט — תיקו.");
-    return;
+    return null;
   }
   if (position.halfmoveClock >= 150) {
     endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
-    return;
+    return null;
   }
 
   const repetitions = countPositionOccurrences(position);
   if (repetitions >= 5) {
     endGame("תיקו אוטומטי בחזרה חמש פעמים.");
-    return;
+    return null;
   }
   if (insufficientMaterial(position.board)) {
     endGame("תיקו בגלל חומר לא מספיק למט.");
+    return null;
   }
+  return repetitions;
 }
 
 // ---------------------------------------------------------------------
