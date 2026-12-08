@@ -39,7 +39,7 @@ jobs:
         id: bootstrap
         env:
           MOLTBOOK_API_KEY: ${{ secrets.MOLTBOOK_API_KEY }}
-          MOLTBOOK_REGISTER: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Enable encrypted registration bootstrap') }}
+          MOLTBOOK_REGISTER: false
         run: python agent-src/moltbook-agent/bootstrap.py
 
       - name: Upload encrypted registration envelope
