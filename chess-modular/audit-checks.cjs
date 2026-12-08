@@ -2573,11 +2573,16 @@ for (const benchmark of orderingBenchmarks) {
   assert.equal(fullResult.depth, baselineResult.depth);
   assert.equal(fullResult.score, baselineResult.score,
     "Changing only move order must not change the completed search score: " + benchmark.name);
+  const formatBenchMove = move => move
+    ? "abcdefgh"[move.fromCol] + (8 - move.fromRow) +
+      "abcdefgh"[move.toCol] + (8 - move.toRow) +
+      (move.promotion ? move.promotion.toLowerCase() : "")
+    : null;
   console.log("[move-order benchmark]", JSON.stringify({
     name: benchmark.name,
     depth: benchmark.depth,
-    baseline: { nodes: baselineResult.nodes, elapsedMs: Number(baselineMs.toFixed(1)), move: fullResult.move ? moveToUci(fullResult.move) : null },
-    fullEvaluation: { nodes: fullResult.nodes, elapsedMs: Number(fullMs.toFixed(1)), move: fullResult.move ? moveToUci(fullResult.move) : null },
+    baseline: { nodes: baselineResult.nodes, elapsedMs: Number(baselineMs.toFixed(1)), move: formatBenchMove(baselineResult.move) },
+    fullEvaluation: { nodes: fullResult.nodes, elapsedMs: Number(fullMs.toFixed(1)), move: formatBenchMove(fullResult.move) },
     nodeChangePercent: Number(((fullResult.nodes / baselineResult.nodes - 1) * 100).toFixed(1)),
     timeChangePercent: Number(((fullMs / baselineMs - 1) * 100).toFixed(1))
   }));
