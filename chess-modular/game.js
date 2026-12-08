@@ -674,8 +674,9 @@ function checkGameEnd() {
   const position = game.position;
 
   if (!hasLegalMove(position)) {
-    if (isInCheck(position)) endGame("מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח."));
-    else endGame("פט — תיקו.");
+    endGame(isInCheck(position)
+      ? "מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח.")
+      : "פט — תיקו.");
     return;
   }
   if (position.halfmoveClock >= 150) {
