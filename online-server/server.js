@@ -409,6 +409,16 @@ function handleMessage(ws, raw) {
     return;
   }
 
+  // One WebSocket may belong to only one room at a time. A new room
+  // requires a new connection, so an active seat is never orphaned.
+  if (message.type === "create" || message.type === "join") {
+    const currentRoom = rooms.get(ws.roomId);
+    if (currentRoom?.players?.[ws.color]?.ws === ws) {
+      sendRoomError(ws, "החיבור כבר משויך לחדר. צא ממנו לפני מעבר לחדר אחר.");
+      return;
+    }
+  }
+
   if (message.type === "create") {
     createGameRoom(ws, message);
     return;
