@@ -1200,7 +1200,9 @@ const onServerMessageStart = onlineSource.indexOf("function onServerMessage(even
 assert.ok(opponentMoveStart >= 0 && onServerMessageStart > opponentMoveStart);
 const opponentMoveSource = onlineSource.slice(opponentMoveStart, onServerMessageStart);
 assert.equal((opponentMoveSource.match(/setOnlineClock\(message\.clock\)/g) || []).length, 0);
-assert.ok(opponentMoveSource.indexOf("if (!move)") < opponentMoveSource.indexOf("applyServerState(message)"));
+const resyncConditionIndex = opponentMoveSource.indexOf("if (!move || toFEN(move.nextPosition) !== message.fen)");
+const resyncActionIndex = opponentMoveSource.indexOf("applyServerState(message)");
+assert.ok(resyncConditionIndex >= 0 && resyncActionIndex > resyncConditionIndex);
 
 const mediumStart = styleSource.indexOf("@media (max-width: 1200px)");
 const phoneStart = styleSource.indexOf("@media (max-width: 800px)", mediumStart);
