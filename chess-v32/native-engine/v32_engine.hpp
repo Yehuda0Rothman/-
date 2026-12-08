@@ -143,6 +143,9 @@ public:
     [[nodiscard]] std::string name() const { return "V32 Native"; }
 
 private:
+    static constexpr std::size_t PAWN_HISTORY_SIZE = 2048;
+    static constexpr std::size_t LOW_PLY_HISTORY_SIZE = 5;
+    static constexpr std::array<int, 3> CONTINUATION_DISTANCES{0, 1, 3};
     enum Bound : std::uint8_t { EXACT = 1, LOWER = 2, UPPER = 3 };
     struct TTEntry {
         std::uint64_t key = 0;
@@ -194,9 +197,9 @@ private:
     };
     std::vector<PawnHistoryBucket> pawnHistory_;
     // תיקון הערכה לפי מבנה הרגלים והצד שמניע.
-    std::array<std::array<std::int16_t, 2048>, 2> correctionHistory_{};
+    std::array<std::array<std::int16_t, PAWN_HISTORY_SIZE>, 2> correctionHistory_{};
     // היסטוריה נפרדת לשכבות הקרובות לשורש החיפוש.
-    std::array<std::array<std::array<std::array<std::int16_t, 64>, 64>, 2>, 5> lowPlyHistory_{};
+    std::array<std::array<std::array<std::array<std::int16_t, 64>, 64>, 2>, LOW_PLY_HISTORY_SIZE> lowPlyHistory_{};
     // מהלך תגובה מוצלח לכל מהלך קודם (Countermove).
     std::array<std::array<Move, 64>, 12> counterMoves_{};
     std::atomic<bool> stop_{false};
