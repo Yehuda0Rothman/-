@@ -236,6 +236,7 @@ function renderMoveList() {
 //      במשחק מקוון: האם ממתינים ליריב, תורי, או תור היריב.
 //      מול המחשב: תורך או תור המחשב.
 function render() {
+  const gameBusy = game.finished || game.thinking;
   renderBoard();
   renderMoveList();
   // ביטול תור זמין רק במשחק נגד המחשב. במשחק אנושי (מקומי או מקוון)
@@ -269,21 +270,21 @@ function render() {
     ui.modeLabel.textContent = online.color === "w"
       ? "אתה בלבן · היריב בשחור"
       : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-    if (game.finished || game.thinking) return;
+    if (gameBusy) return;
     if (!online.ready) setStatus("ממתין לחיבור השחקן השני…");
     else setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
     return;
   }
   if (game.mode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
-    if (game.finished || game.thinking) return;
+    if (gameBusy) return;
     setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.");
     return;
   }
 
   if (game.mode === "online") {
     ui.modeLabel.textContent = "משחק אונליין";
-    if (game.finished || game.thinking) return;
+    if (gameBusy) return;
     setStatus("צור חדר חדש או הצטרף לחדר בעזרת קוד שקיבלת.");
     return;
   }
@@ -291,7 +292,7 @@ function render() {
   ui.modeLabel.textContent = game.playerColor === "b"
     ? "אתה משחק בשחור · המחשב בלבן"
     : "אתה משחק בלבן · המחשב בשחור";
-  if (game.finished || game.thinking) return;
+  if (gameBusy) return;
   setTurnStatus(game.position.turn === game.playerColor
     ? (game.playerColor === "w" ? "תורך — הלבן משחק." : "תורך — השחור משחק.")
     : "תור המחשב.");
