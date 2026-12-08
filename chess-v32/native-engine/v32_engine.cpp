@@ -1202,6 +1202,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     const bool ttAlreadyProvesProbCut = tt && tt->depth >= depth - 3
         && tt->bound == LOWER && scoreFromTT(tt->score, ply) >= probcutBeta;
     if (!check && !pvNode && depth >= 5
+        && beta > -MATE_SCORE + MAX_PLY + PROBCUT_MARGIN
         && beta < MATE_SCORE - MAX_PLY - PROBCUT_MARGIN
         && staticEval >= probcutBeta - PROBCUT_STATIC_MARGIN
         && !ttAlreadyProvesProbCut) {
