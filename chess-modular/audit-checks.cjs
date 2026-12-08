@@ -648,11 +648,46 @@ assert.deepEqual(Array.from(setupVisibility.computer), [false, false]);
 assert.deepEqual(Array.from(setupVisibility.online), [true, true]);
 
 // The same online-turn rule gates both legal moves and draw claims.
-const isOnlinePlayerTurnFunction = gameSource.match(/function isOnlinePlayerTurn\(\) \{[\\s\\S]*?\n\}/);
-const myColorFunction = gameSource.match(/function myColor\(\) \{[\\s\\S]*?\n\}/);
-const canPlayerMoveFunction = gameSource.match(/function canPlayerMove\(\) \{[\\s\\S]*?\n\}/);
+const isOnlinePlayerTurnFunction = gameSource.match(/function isOnlinePlayerTurn\(\) \{[\s\S]*?\n\}/);
+const myColorFunction = gameSource.match(/function myColor\(\) \{[\s\S]*?\n\}/);
+const canPlayerMoveFunction = gameSource.match(/function canPlayerMove\(\) \{[\s\S]*?\n\}/);
 assert.ok(isOnlinePlayerTurnFunction && myColorFunction && canPlayerMoveFunction);
 assert.ok(canPlayerMoveFunction[0].includes("if (online.active) return isOnlinePlayerTurn();"));
+
+
+const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
+assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
+
+// The computer-turn predicate is shared by move scheduling and the async search guard.
+const isComputerTurnFunction = gameSource.match(/function isComputerTurn\(\) \{[\s\S]*?\n\}/);
+assert.ok(isComputerTurnFunction, "Missing computer-turn predicate");
+const computerTurnCases = run(`
+(() => {
+  const game = { started: true, finished: false, mode: "computer", position: { turn: "b" }, playerColor: "w" };
+  const online = { active: false };
+  ${isComputerTurnFunction[0]}
+  const computer = isComputerTurn();
+  game.position.turn = "w";
+  const human = isComputerTurn();
+  game.position.turn = "b";
+  game.finished = true;
+  const finished = isComputerTurn();
+  game.finished = false;
+  online.active = true;
+  const onlineGame = isComputerTurn();
+  online.active = false;
+  game.mode = "local";
+  const localGame = isComputerTurn();
+  game.mode = "computer";
+  game.started = false;
+  const setup = isComputerTurn();
+  return [computer, human, finished, onlineGame, localGame, setup];
+})()
+`);
+assert.deepEqual(Array.from(computerTurnCases), [true, false, false, false, false, false]);
+const claimableDrawFunction = gameSource.match(/function claimableDrawReason\(repetitions\) \{[\s\S]*?\n\}/);
+const availableDrawFunction = gameSource.match(/function availableDrawClaimReason\(repetitions\) \{[\s\S]*?\n\}/);
+assert.ok(claimableDrawFunction && availableDrawFunction);
 assert.ok(availableDrawFunction[0].includes("online.active && !isOnlinePlayerTurn()"));
 const onlineMoveCases = run(`
 (() => {
@@ -689,40 +724,6 @@ const onlineDrawCases = run(`
 })()
 `);
 assert.deepEqual(Array.from(onlineDrawCases), [null, null, "כלל 50 המהלכים"]);
-
-const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
-assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
-
-// The computer-turn predicate is shared by move scheduling and the async search guard.
-const isComputerTurnFunction = gameSource.match(/function isComputerTurn\(\) \{[\s\S]*?\n\}/);
-assert.ok(isComputerTurnFunction, "Missing computer-turn predicate");
-const computerTurnCases = run(`
-(() => {
-  const game = { started: true, finished: false, mode: "computer", position: { turn: "b" }, playerColor: "w" };
-  const online = { active: false };
-  ${isComputerTurnFunction[0]}
-  const computer = isComputerTurn();
-  game.position.turn = "w";
-  const human = isComputerTurn();
-  game.position.turn = "b";
-  game.finished = true;
-  const finished = isComputerTurn();
-  game.finished = false;
-  online.active = true;
-  const onlineGame = isComputerTurn();
-  online.active = false;
-  game.mode = "local";
-  const localGame = isComputerTurn();
-  game.mode = "computer";
-  game.started = false;
-  const setup = isComputerTurn();
-  return [computer, human, finished, onlineGame, localGame, setup];
-})()
-`);
-assert.deepEqual(Array.from(computerTurnCases), [true, false, false, false, false, false]);
-const claimableDrawFunction = gameSource.match(/function claimableDrawReason\(repetitions\) \{[\s\S]*?\n\}/);
-const availableDrawFunction = gameSource.match(/function availableDrawClaimReason\(repetitions\) \{[\s\S]*?\n\}/);
-assert.ok(claimableDrawFunction && availableDrawFunction);
 const claimableDrawCases = run(`
 (() => {
   const game = {
