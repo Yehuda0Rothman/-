@@ -724,7 +724,6 @@ function resetGamePosition(started) {
   game.thinking = false;
   game.finished = false;
   game.started = started;
-  game.clock.startedAt = null;
   game.clock.onlineSnapshot = null;
   clearSelection();
   clearStats();
@@ -745,6 +744,7 @@ function returnToSetup() {
   const nextMode = game.mode === "online" ? "computer" : game.mode;
   game.mode = nextMode;
   resetGamePosition(false);
+  game.clock.startedAt = null;
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
   ui.setupDepthRow.hidden = ui.setupColorRow.hidden = nextMode !== "computer";
