@@ -798,6 +798,77 @@ assert.equal(localClockSideResults.whiteTurn.black, 7000);
 assert.equal(localClockSideResults.blackTurn.white, 5000);
 assert.equal(localClockSideResults.blackTurn.black, 6500);
 
+// Undo is allowed only when it is the human's turn, and it must not erase elapsed clock time.
+const undoTurnFunction = gameSource.match(/function undoTurn\(\) \{[\s\S]*?\n\}/);
+assert.ok(undoTurnFunction, "Missing undoTurn function");
+assert.ok(gameSource.includes("!game.finished && game.position.turn !== game.playerColor"),
+  "Undo is unavailable during the computer's turn, including the brief pre-search window");
+const undoClockResults = run(`
+(() => {
+  function makeCase({ turn = "w", finished = false, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
+    const game = {
+      mode: "computer", playerColor, thinking: false, finished,
+      position: { turn }, moveList: moves.slice(), history: history.slice(),
+      clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
+    };
+    const online = { active: false };
+    function clockNow() { return now; }
+    function clockIndex(color) { return color === "w" ? 0 : 1; }
+    function clockValue(color) {
+      const index = clockIndex(color);
+      const elapsed = game.clock.startedAt !== null && game.position.turn === color
+        ? clockNow() - game.clock.startedAt : 0;
+      return Math.max(0, game.clock.remainingMs[index] - elapsed);
+    }
+    function parseFEN(fen) { return { fen, turn: "w" }; }
+    let timeLoss = null;
+    function finishOnTime(color) {
+      timeLoss = color;
+      game.finished = true;
+      game.clock.startedAt = null;
+    }
+    function clearSelection() {}
+    function clearStats() {}
+    function render() {}
+    ${undoTurnFunction[0]}
+    undoTurn();
+    return {
+      remainingMs: game.clock.remainingMs,
+      startedAt: game.clock.startedAt,
+      moves: game.moveList,
+      history: game.history,
+      position: game.position,
+      finished: game.finished,
+      timeLoss
+    };
+  }
+  return {
+    normal: makeCase({}),
+    computerTurn: makeCase({ turn: "b", moves: ["e2e4"], history: ["start", "one"] }),
+    expired: makeCase({ now: 7000 }),
+    finished: makeCase({ turn: "b", finished: true, startedAt: null, moves: ["e2e4"], history: ["start", "one"] })
+  };
+})()
+`);
+assert.equal(undoClockResults.normal.remainingMs[0], 4400,
+  "Undo must debit the human's elapsed time before restarting the clock");
+assert.equal(undoClockResults.normal.remainingMs[1], 7000);
+assert.equal(undoClockResults.normal.startedAt, 1600);
+assert.deepEqual(Array.from(undoClockResults.normal.moves), []);
+assert.deepEqual(Array.from(undoClockResults.normal.history), ["start"]);
+assert.deepEqual(Array.from(undoClockResults.computerTurn.moves), ["e2e4"],
+  "Undo must not remove only the human's move before the computer replies");
+assert.deepEqual(Array.from(undoClockResults.computerTurn.history), ["start", "one"]);
+assert.equal(undoClockResults.computerTurn.startedAt, 1000);
+assert.equal(undoClockResults.expired.timeLoss, "w",
+  "An expired clock must be declared before any undo changes the position");
+assert.deepEqual(Array.from(undoClockResults.expired.moves), ["e2e4", "e7e5"]);
+assert.equal(undoClockResults.expired.finished, true);
+assert.deepEqual(Array.from(undoClockResults.finished.moves), []);
+assert.equal(undoClockResults.finished.startedAt, 1600,
+  "Undo remains available after a finished game and restarts the clock");
+
+
 // Room snapshots share one implementation and one consistent server timestamp.
 const clockSnapshotStart = serverSource.indexOf("function clockSnapshot(room)");
 const clockSnapshotEnd = serverSource.indexOf("\n}\n", clockSnapshotStart) + 2;
