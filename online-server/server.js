@@ -384,9 +384,7 @@ function handleMove(ws, room, message) {
       to: uci.slice(2, 4),
       ...(uci.length === 5 ? { promotion: uci[4] } : {})
     });
-  } catch (_) {
-    result = null;
-  }
+  } catch {}
 
   if (!result) {
     sendRoomError(ws, room, "המהלך אינו חוקי לפי חוקי השחמט.");
