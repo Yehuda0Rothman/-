@@ -153,23 +153,53 @@ for (const branch of [disconnectPeerBranch[0], disconnectSocketBranch]) {
 const onlineDisconnectBehavior = run(`
 (() => {
   const online = { ready: true };
-  let renders = 0, status = "";
+  const game = {
+    clock: {
+      onlineSnapshot: {
+        initialMs: 300000, incrementMs: 0, remaining: [10000, 12000],
+        activeColor: "w", running: true, receivedAt: 1000
+      }
+    }
+  };
+  let now = 1500, renders = 0, status = "";
+  function clockNow() { return now; }
+  function clockIndex(color) { return color === "w" ? 0 : 1; }
   function render() { renders++; }
   function setStatus(message) { status = message; }
   ${onlineDisconnectHandler[0]}
   handleOnlineDisconnect("peer disconnected");
-  const peer = { ready: online.ready, renders, status };
-  online.ready = true; renders = 0; status = "";
+  const peer = {
+    ready: online.ready, renders, status,
+    clock: game.clock.onlineSnapshot
+  };
+
+  online.ready = true;
+  renders = 0;
+  status = "";
+  now = 2500;
+  game.clock.onlineSnapshot = {
+    initialMs: 300000, incrementMs: 0, remaining: [10000, 12000],
+    activeColor: "b", running: true, receivedAt: 2000
+  };
   handleOnlineDisconnect("socket closed");
-  return { peer, socket: { ready: online.ready, renders, status } };
+  return {
+    peer,
+    socket: { ready: online.ready, renders, status, clock: game.clock.onlineSnapshot }
+  };
 })()
 `);
 assert.equal(onlineDisconnectBehavior.peer.ready, false);
 assert.equal(onlineDisconnectBehavior.peer.renders, 1);
 assert.equal(onlineDisconnectBehavior.peer.status, "peer disconnected");
+assert.equal(onlineDisconnectBehavior.peer.clock.running, false);
+assert.deepEqual(Array.from(onlineDisconnectBehavior.peer.clock.remaining), [9500, 12000]);
+assert.equal(onlineDisconnectBehavior.peer.clock.receivedAt, 1500);
 assert.equal(onlineDisconnectBehavior.socket.ready, false);
 assert.equal(onlineDisconnectBehavior.socket.renders, 1);
 assert.equal(onlineDisconnectBehavior.socket.status, "socket closed");
+assert.equal(onlineDisconnectBehavior.socket.clock.running, false);
+assert.deepEqual(Array.from(onlineDisconnectBehavior.socket.clock.remaining), [10000, 11500]);
+assert.equal(onlineDisconnectBehavior.socket.clock.receivedAt, 2500);
 
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
