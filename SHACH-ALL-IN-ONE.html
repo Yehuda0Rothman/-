@@ -1858,6 +1858,26 @@ function evaluate(position) {
 // הסידור משפיע על סדר הבדיקה בלבד; החיפוש המלא קובע את התוצאה.
 // ---------------------------------------------------------------------
 
+// בודקים פעם אחת בתחילת החיפוש אם אחד הצדדים נשאר עם מלך בלבד.
+// במצב כזה בונוס הסיום של evaluate() עשוי להשתנות מאוד בעקבות מהלך,
+// ולכן כדאי למיין לפי ההערכה המלאה במקום לפי שינוי חומר ומיקום בלבד.
+function hasLoneKingEndgameMaterial(position) {
+  let whiteMaterial = 0;
+  let blackMaterial = 0;
+
+  for (const row of position.board) {
+    for (const piece of row) {
+      if (!piece) continue;
+      const value = PIECE_VALUES[typeOf(piece)];
+      if (piece === piece.toUpperCase()) whiteMaterial += value;
+      else blackMaterial += value;
+    }
+  }
+
+  return (whiteMaterial >= PIECE_VALUES.R && blackMaterial === 0) ||
+    (blackMaterial >= PIECE_VALUES.R && whiteMaterial === 0);
+}
+
 // הסבר: ציון הסידור של מהלך הוא הערכת העמדה מיד לאחר ביצועו,
 // מנקודת המבט של השחקן שביצע את המהלך.
 // evaluate() מסתכלת מנקודת המבט של הצד שתורו בעמדה החדשה (היריב),
@@ -1897,8 +1917,18 @@ function moveOrderScore(position, move) {
 //   2. sort — המהלך עם הציון הגבוה ביותר עובר לראש הרשימה.
 //   3. map — מחזירים רק את המהלכים, בלי ציון העזר.
 // את הציון מחשבים פעם אחת לכל מהלך, ולא בכל השוואת מיון.
-function orderMoves(position, moves) {
+function orderMoves(position, moves, useFullEvaluation = false) {
   if (moves.length < 2) return moves;
+
+  if (useFullEvaluation) {
+    // evaluate() מסתכלת מנקודת המבט של מי שתורו אחרי המהלך (היריב).
+    // לכן הציון הנמוך ביותר הוא הטוב ביותר לשחקן שעומד לבצע את המהלך.
+    return moves
+      .map(move => ({ move, score: evaluate(move.nextPosition) }))
+      .sort((a, b) => a.score - b.score)
+      .map(item => item.move);
+  }
+
   return moves
     .map(move => ({ move, score: moveOrderScore(position, move) }))
     .sort((a, b) => b.score - a.score)
@@ -1980,7 +2010,7 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
 
   // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
   if (isSearchDraw(position, search, positionKey)) return 0;
-  if (inCheck) moves = orderMoves(position, moves);
+  if (inCheck) moves = orderMoves(position, moves, search.useFullMoveOrdering);
 
   // גם חזרה שלישית מאפשרת לשחקן לבחור בתיקו, אפילו כשהוא בשח.
   if (canClaimDraw && alpha < 0) alpha = 0;
@@ -2026,7 +2056,7 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
     if (standPat > alpha) alpha = standPat;
 
     // ללא שח בודקים רק הכאות והכתרות.
-    moves = orderMoves(position, generateLegalMoves(position, true));
+    moves = orderMoves(position, generateLegalMoves(position, true), search.useFullMoveOrdering);
     if (moves.length === 0 && !hasLegalMove(position)) return 0;
   }
 
@@ -2094,7 +2124,7 @@ function alphaBeta(position, alpha, beta, ply, search, positionKey) {
   if (canClaimDraw && alpha < 0) alpha = 0;
   if (alpha >= beta) return alpha;
 
-  for (const move of orderMoves(position, moves)) {
+  for (const move of orderMoves(position, moves, search.useFullMoveOrdering)) {
     const child = move.nextPosition;
     const score = -withSearchPosition(child, search, childKey =>
       alphaBeta(child, -beta, -alpha, ply + 1, search, childKey)
@@ -2159,13 +2189,14 @@ function findBestMove(position, maxDepth, history) {
   // עומק החיפוש כבר נבדק במסך ההגדרות לפני הקריאה לכאן.
   const startTime = performance.now();
   const search = createSearchState(position, history);
+  search.useFullMoveOrdering = hasLoneKingEndgameMaterial(position);
 
   let rootMoves = generateLegalMoves(position);
   if (rootMoves.length === 0 || isSearchDraw(position, search, search.rootKey)) {
     const score = rootMoves.length === 0 && isInCheck(position) ? -MATE_SCORE : 0;
     return { move: null, score, depth: 0, nodes: 0, timeMs: 0 };
   }
-  rootMoves = orderMoves(position, rootMoves);
+  rootMoves = orderMoves(position, rootMoves, search.useFullMoveOrdering);
 
   let bestMove = rootMoves[0];
   let bestScore = 0;
