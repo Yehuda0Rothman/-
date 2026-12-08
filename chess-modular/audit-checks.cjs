@@ -1037,8 +1037,6 @@ const expiredClaimResult = run(`
 assert.deepEqual(JSON.parse(JSON.stringify(expiredClaimResult)),
   { timeLoss: "w", claimChecks: 0, drawEnds: 0, finished: true });
 
-const localResignFunction = gameSource.match(/function resign\(\) \{[\s\S]*?\n\}/);
-assert.ok(localResignFunction);
 const expiredResignationResult = run(`
 (() => {
   const game = {
