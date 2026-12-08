@@ -147,5 +147,41 @@ int main() {
     }
     std::cout << "PASS isLegalMove validates input moves safely\n";
 
+
+    // UCI promotion suffixes must be one of q/r/b/n; an unknown suffix
+    // must not silently turn an ordinary move into a valid four-character move.
+    bool parseOk = false;
+    const Move regularUci = Position::parseUciMove("e2e4", start, &parseOk);
+    if (!parseOk || Position::moveToUci(regularUci) != "e2e4") {
+        std::cerr << "FAIL valid ordinary UCI move was rejected\n";
+        return 1;
+    }
+    parseOk = true;
+    Position::parseUciMove("e2e4x", start, &parseOk);
+    if (parseOk) {
+        std::cerr << "FAIL invalid suffix was accepted on an ordinary UCI move\n";
+        return 1;
+    }
+
+    Position promotionPosition("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+    const Move validPromotion = Position::parseUciMove("a7a8q", promotionPosition, &parseOk);
+    if (!parseOk || Position::moveToUci(validPromotion) != "a7a8q") {
+        std::cerr << "FAIL valid UCI promotion was rejected\n";
+        return 1;
+    }
+    parseOk = true;
+    Position::parseUciMove("a7a8x", promotionPosition, &parseOk);
+    if (parseOk) {
+        std::cerr << "FAIL invalid suffix was accepted on a promotion UCI move\n";
+        return 1;
+    }
+    parseOk = true;
+    Position::parseUciMove("a7a8", promotionPosition, &parseOk);
+    if (parseOk) {
+        std::cerr << "FAIL promotion without a suffix was accepted\n";
+        return 1;
+    }
+    std::cout << "PASS UCI parser rejects invalid promotion suffixes\n";
+
     return 0;
 }
