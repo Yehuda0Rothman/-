@@ -324,28 +324,24 @@ function joinGameRoom(ws, message) {
     return;
   }
 
-  let color = -1;
   let token = String(message.token || "");
+  let color;
 
   if (token) {
     color = room.players.findIndex(player => player?.token === token);
-  }
-
-  if (color < 0) {
-    if (token) {
+    if (color < 0) {
       send(ws, {
         type: "room_error",
         message: "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי."
       });
       return;
     }
-
+  } else {
     color = room.players[0] === null ? 0 : room.players[1] === null ? 1 : -1;
     if (color < 0) {
       send(ws, { type: "room_error", message: "החדר מלא. אפשר להצטרף רק שני שחקנים." });
       return;
     }
-
     token = createToken();
   }
 
