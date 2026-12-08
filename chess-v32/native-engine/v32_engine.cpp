@@ -9,6 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace v32 {
 namespace {
@@ -154,12 +155,6 @@ int promotionType(char c) {
     }
 }
 
-int parseInt(std::string_view text, int fallback) {
-    int value = fallback;
-    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    return result.ec == std::errc{} ? value : fallback;
-}
-
 bool hasLegalMove(Position& position) {
     const int movingSide = position.sideToMove();
     for (const Move& move : position.pseudoMoves(false)) {
@@ -233,34 +228,48 @@ void Position::recomputeHash() {
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
+    // Parse into this position, but restore the original state on any failure.
+    // FEN loading is infrequent, so the one-time snapshot is worth the safety.
+    Position previous = *this;
+    const auto fail = [&](const char* message) {
+        *this = std::move(previous);
+        if (error) *error = message;
+        return false;
+    };
+
     clear();
     std::istringstream input(fenText);
     std::string placement, active, castling, ep, half, full;
-    if (!(input >> placement >> active >> castling >> ep >> half >> full)) {
-        if (error) *error = "FEN must contain six fields";
-        return false;
-    }
+    if (!(input >> placement >> active >> castling >> ep >> half >> full))
+        return fail("FEN must contain six fields");
 
     int rank = 7, file = 0;
     for (char c : placement) {
         if (c == '/') {
-            if (file != 8 || rank == 0) { if (error) *error = "Invalid FEN rank"; return false; }
-            --rank; file = 0; continue;
+            if (file != 8 || rank == 0) return fail("Invalid FEN rank");
+            --rank;
+            file = 0;
+            continue;
         }
-        if (c >= '1' && c <= '8') { file += c - '0'; if (file > 8) { if (error) *error = "FEN rank too wide"; return false; } continue; }
+        if (c >= '1' && c <= '8') {
+            file += c - '0';
+            if (file > 8) return fail("FEN rank too wide");
+            continue;
+        }
         const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
-        if (found == PIECE_CHARS.end() || file >= 8 || rank < 0) { if (error) *error = "Invalid FEN piece placement"; return false; }
+        if (found == PIECE_CHARS.end() || file >= 8 || rank < 0)
+            return fail("Invalid FEN piece placement");
         const int type = static_cast<int>(found - PIECE_CHARS.begin());
         const int side = std::isupper(static_cast<unsigned char>(c)) ? WHITE : BLACK;
         addPiece(rank * 8 + file, encodePiece(side, type));
         ++file;
     }
-    if (rank != 0 || file != 8) { if (error) *error = "FEN does not describe eight complete ranks"; return false; }
+    if (rank != 0 || file != 8) return fail("FEN does not describe eight complete ranks");
 
     if (active == "w") side_ = WHITE;
     else if (active == "b") side_ = BLACK;
-    else { if (error) *error = "Invalid active color in FEN"; return false; }
+    else return fail("Invalid active color in FEN");
 
     castling_ = 0;
     if (castling != "-") {
@@ -270,18 +279,23 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
                 case 'Q': castling_ |= 2; break;
                 case 'k': castling_ |= 4; break;
                 case 'q': castling_ |= 8; break;
-                default: if (error) *error = "Invalid castling field in FEN"; return false;
+                default: return fail("Invalid castling field in FEN");
             }
         }
     }
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
-    if (ep != "-" && epSquare_ == NO_SQUARE) { if (error) *error = "Invalid en-passant square in FEN"; return false; }
-    halfmove_ = std::max(0, parseInt(half, 0));
-    fullmove_ = std::max(1, parseInt(full, 1));
-    if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1) {
-        if (error) *error = "FEN must contain exactly one king per side";
-        return false;
-    }
+    if (ep != "-" && epSquare_ == NO_SQUARE) return fail("Invalid en-passant square in FEN");
+
+    const auto parseCounter = [](const std::string& value, int minimum, int& parsed) {
+        const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+        return result.ec == std::errc{} && result.ptr == value.data() + value.size() && parsed >= minimum;
+    };
+    if (!parseCounter(half, 0, halfmove_) || !parseCounter(full, 1, fullmove_))
+        return fail("Invalid move counters in FEN");
+
+    if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1)
+        return fail("FEN must contain exactly one king per side");
+
     recomputeHash();
     history_.push_back(hash_);
     return true;
