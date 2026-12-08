@@ -2634,14 +2634,19 @@ function finishOnTime(color) {
   endGameAndRender(message);
 }
 
+// מבצעת בדיקת נפילת זמן מיידית, גם כשפעולה של המשתמש מגיעה לפני setInterval.
+function expireLocalClockIfNeeded() {
+  if (!game.started || game.finished || online.active || !game.clock.enabled) return false;
+
+  const activeColor = game.position.turn;
+  if (clockValue(activeColor) > 0) return false;
+
+  finishOnTime(activeColor);
+  return true;
+}
+
 function refreshClock() {
-  if (
-    game.started && !game.finished && !online.active &&
-    game.clock.enabled && clockValue(game.position.turn) <= 0
-  ) {
-    finishOnTime(game.position.turn);
-    return;
-  }
+  if (expireLocalClockIfNeeded()) return;
   updateClockDisplay();
 }
 
@@ -3015,6 +3020,7 @@ function undoTurn() {
 // מול המחשב — פשוט מסיימים את המשחק עם הודעה.
 function resign() {
   if (game.thinking || game.finished) return;
+  if (expireLocalClockIfNeeded()) return;
   if (online.active) {
     resignOnlineGame();
     return;
@@ -3045,7 +3051,9 @@ ui.board.addEventListener("click", onBoardClick);
 ui.newGame.addEventListener("click", newGame);
 ui.undo.addEventListener("click", undoTurn);
 ui.resign.addEventListener("click", resign);
-ui.claimDraw.addEventListener("click", () => {
+function claimDraw() {
+  if (expireLocalClockIfNeeded()) return;
+
   const reason = claimableDrawReason();
   if (!reason) return;
   if (online.active) {
@@ -3053,7 +3061,9 @@ ui.claimDraw.addEventListener("click", () => {
     return;
   }
   endGameAndRender("תיקו נדרש לפי " + reason + ".");
-});
+}
+
+ui.claimDraw.addEventListener("click", claimDraw);
 ui.searchDepth.addEventListener("change", getSearchDepth);
 ui.flip.addEventListener("click", () => {
   game.flipped = !game.flipped;
