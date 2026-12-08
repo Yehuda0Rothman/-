@@ -1,0 +1,25 @@
+name: V32 native engine PR checks
+
+'on':
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "chess-v32/native-engine/**"
+      - ".github/workflows/v32-native-engine-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+      - name: Configure Release build
+        run: cmake -S chess-v32/native-engine -B "$RUNNER_TEMP/v32-build" -DCMAKE_BUILD_TYPE=Release
+      - name: Build native engine and tests
+        run: cmake --build "$RUNNER_TEMP/v32-build" --parallel 2
+      - name: Run all CTest suites
+        run: ctest --test-dir "$RUNNER_TEMP/v32-build" --output-on-failure
