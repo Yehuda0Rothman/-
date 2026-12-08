@@ -2688,6 +2688,11 @@ function myColor() {
   return game.mode === "local" ? game.position.turn : game.playerColor;
 }
 
+// תור השחקן המקוון: החדר מוכן, והגיע תור הצבע שהוקצה לחיבור שלנו.
+function isOnlinePlayerTurn() {
+  return online.ready && game.position.turn === online.color;
+}
+
 // הסבר: האם מותר לשחקן ללחוץ ולזוז עכשיו? בודקים את כל הסיבות שלא:
 //   • המחשב חושב, או שהמשחק נגמר → לא.
 //   • במשחק מקוון והיריב עוד לא התחבר → לא.
@@ -2696,7 +2701,7 @@ function canPlayerMove() {
   if (!game.started || game.thinking || game.finished) return false;
   // במצב אונליין לא משחקים על הלוח המקומי לפני יצירת חדר או הצטרפות אליו.
   if (game.mode === "online" && !online.active) return false;
-  if (online.active && !online.ready) return false;
+  if (online.active) return isOnlinePlayerTurn();
   return game.position.turn === myColor();
 }
 
@@ -2826,7 +2831,7 @@ function countPositionOccurrences(position) {
 // תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
 function availableDrawClaimReason(repetitions) {
   if (!game.started || game.finished) return null;
-  if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
+  if (online.active && !isOnlinePlayerTurn()) return null;
   if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
   if (repetitions === undefined) repetitions = countPositionOccurrences(game.position);
   if (repetitions >= 3) return "חזרה משולשת";
