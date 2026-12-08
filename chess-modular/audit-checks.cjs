@@ -8,9 +8,10 @@ let mockedClockTime = 1000;
 const context = vm.createContext({ console, Math, Date, performance: { now: () => mockedClockTime } });
 const run = (source) => vm.runInContext(source, context);
 
-for (const file of ["chess-rules.js", "ai.js"]) {
-  run(fs.readFileSync(file, "utf8"));
-}
+const rulesSource = fs.readFileSync("chess-rules.js", "utf8");
+const aiSource = fs.readFileSync("ai.js", "utf8");
+run(rulesSource);
+run(aiSource);
 
 // Perft: standard opening-position counts.
 run(`
