@@ -1888,7 +1888,7 @@ assert.ok(leaveOnlineGameFunction, "Missing leaveOnlineGame function");
 const leaveRoomTokenResults = run(`
 (() => {
   function makeCase(readyState) {
-    const sent = [], removed = [], closeCalls = [];
+    const sent = [], removed = [], closeCalls = [], addressUpdates = [];
     const oldSocket = {
       readyState,
       send(raw) { sent.push(JSON.parse(raw)); },
@@ -1913,10 +1913,14 @@ const leaveRoomTokenResults = run(`
         this.searchParams = { delete() {} };
       }
     }
-    function setAddress() {}
+    function setAddress(address) { addressUpdates.push(address); }
     ${leaveOnlineGameFunction[0]}
     leaveOnlineGame();
-    return { sent, removed, closeCalls, socket, active: online.active, roomCode: onlineUi.roomCode.value };
+    return {
+      sent, removed, closeCalls, socket, active: online.active,
+      roomCode: onlineUi.roomCode.value, inviteLink: onlineUi.inviteLink.value,
+      infoHidden: onlineUi.info.hidden, addressUpdates: addressUpdates.length
+    };
   }
   return { open: makeCase(1), closed: makeCase(3) };
 })()
@@ -1927,7 +1931,16 @@ assert.deepEqual(Array.from(leaveRoomTokenResults.closed.sent), []);
 assert.deepEqual(Array.from(leaveRoomTokenResults.closed.removed), [],
   "Do not discard the only reconnect token when the socket is already closed");
 assert.equal(leaveRoomTokenResults.closed.active, false);
-assert.equal(leaveRoomTokenResults.closed.roomCode, "");
+assert.equal(leaveRoomTokenResults.closed.roomCode, "ABC123",
+  "Keep the room code so a disconnected player can reconnect and release the seat");
+assert.equal(leaveRoomTokenResults.closed.inviteLink, "invite");
+assert.equal(leaveRoomTokenResults.closed.infoHidden, false);
+assert.equal(leaveRoomTokenResults.closed.addressUpdates, 0,
+  "Keep the room query parameter when the server was not notified");
+assert.equal(leaveRoomTokenResults.open.roomCode, "");
+assert.equal(leaveRoomTokenResults.open.inviteLink, "");
+assert.equal(leaveRoomTokenResults.open.infoHidden, true);
+assert.equal(leaveRoomTokenResults.open.addressUpdates, 1);
 
 
 // Closing/error events after game_over must not overwrite the confirmed result.
