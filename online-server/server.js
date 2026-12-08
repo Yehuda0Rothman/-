@@ -99,6 +99,7 @@ function roomSnapshot(room, finished = room.finished) {
     history: room.history,
     moves: room.moves,
     finished,
+    endMessage: finished ? (room.endMessage || null) : null,
     clock: clockSnapshot(room)
   };
 }
@@ -177,6 +178,7 @@ function handleDrawClaim(ws, room) {
 function finishGame(room, message) {
   if (room.finished) return;
 
+  room.endMessage = message;
   pauseRoomClock(room);
   room.finished = true;
 
@@ -280,6 +282,7 @@ function createGameRoom(ws, message) {
     moves: [],
     history: [game.fen()],
     finished: false,
+    endMessage: null,
     clock: {
       initialMs,
       incrementMs,
@@ -383,6 +386,7 @@ function handleMove(ws, room, message) {
 
   // Mate and stalemate are checked before automatic draw conditions.
   const endMessage = automaticEndMessage(room);
+  if (endMessage) room.endMessage = endMessage;
 
   if (hasClock) room.clock.startedAt = endMessage ? null : performance.now();
 

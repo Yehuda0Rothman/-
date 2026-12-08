@@ -205,7 +205,11 @@ function onRoomEntered(message) {
   showOnlineInfo("קוד החדר: " + message.room + " · זמן בחדר: " + clockDescription + " · " + clockNote, shareLink.href);
 
   applyServerState(message);
-  setStatus(online.color === "w" ? "החדר נוצר. ממתין לשחקן השני…" : "הצטרפת לחדר. ממתין לשחקן השני…");
+  if (message.finished) {
+    setStatus(message.endMessage || "המשחק כבר הסתיים.");
+  } else {
+    setStatus(online.color === "w" ? "החדר נוצר. ממתין לשחקן השני…" : "הצטרפת לחדר. ממתין לשחקן השני…");
+  }
 }
 
 // הסבר: היריב שיחק מהלך! מה עושים?
