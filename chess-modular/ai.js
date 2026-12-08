@@ -253,12 +253,8 @@ function createSearchState(position, history = []) {
   const positionCounts = new Map();
 
   for (const fen of history) {
-    try {
-      const key = repetitionKey(parseFEN(fen));
-      positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
-    } catch {
-      // מתעלמים מרשומת FEN פגומה; שאר ההיסטוריה עדיין שימושית.
-    }
+    const key = repetitionKey(parseFEN(fen));
+    positionCounts.set(key, (positionCounts.get(key) || 0) + 1);
   }
 
   const currentKey = repetitionKey(position);
