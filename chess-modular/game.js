@@ -378,7 +378,6 @@ function clockNow() {
 }
 
 function setOnlineClock(snapshot) {
-  if (!snapshot) return;
   game.clock.onlineSnapshot = { ...snapshot, receivedAt: clockNow() };
 }
 
