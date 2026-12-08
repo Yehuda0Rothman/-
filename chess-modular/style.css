@@ -578,23 +578,10 @@ input:focus-visible {
     gap: 7px;
   }
 
-  .actions-sidebar,
-  .moves-sidebar {
-    height: 100%;
-    min-height: 0;
-  }
-
-  .play-area {
-    align-self: center;
-  }
-
   .analysis-column {
     right: -14px;
   }
 
-  .moves-sidebar .moves-card {
-    min-height: 0;
-  }
 }
 
 /* ---------- טלפון: הלוח תחילה, ואז מידע ומהלכים ---------- */
