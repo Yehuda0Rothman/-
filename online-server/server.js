@@ -91,8 +91,8 @@ function roomSnapshot(room, finished = room.finished) {
   return {
     // Room history starts with the initial FEN and is updated after every move.
     fen: room.history[room.history.length - 1],
-    history: room.history.slice(),
-    moves: room.moves.slice(),
+    history: room.history,
+    moves: room.moves,
     finished,
     clock: clockSnapshot(room)
   };
