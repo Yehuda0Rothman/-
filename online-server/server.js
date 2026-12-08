@@ -316,7 +316,7 @@ function joinGameRoom(ws, message) {
       return;
     }
   } else {
-    color = room.players[0] === null ? 0 : room.players[1] === null ? 1 : -1;
+    color = room.players.indexOf(null);
     if (color < 0) {
       sendRoomError(ws, "החדר מלא. אפשר להצטרף רק שני שחקנים.");
       return;
