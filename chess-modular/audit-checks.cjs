@@ -931,8 +931,10 @@ const peerDisconnectResults = run(`
 (() => {
   const sent = [];
   const deleted = [];
+  let pauseCount = 0;
   function send(ws, message) { sent.push(message); }
   function sendRoomStatus() { return 1; }
+  function pauseRoomClock() { pauseCount++; }
   const rooms = { delete: id => deleted.push(id) };
   ${notifyRoomPlayerLeftFunction[0]}
   const opponent = { ws: {} };
@@ -941,7 +943,7 @@ const peerDisconnectResults = run(`
   const explicitLeave = sent.pop();
   notifyRoomPlayerLeft(room, 0);
   const disconnect = sent.pop();
-  return { explicitLeave, disconnect, deleted };
+  return { explicitLeave, disconnect, deleted, pauseCount };
 })()
 `);
 assert.equal(peerDisconnectResults.explicitLeave.type, "peer_disconnected");
@@ -949,12 +951,20 @@ assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
 assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
 assert.equal(peerDisconnectResults.deleted.length, 0);
+assert.equal(peerDisconnectResults.pauseCount, 2,
+  "Both intentional leave and unexpected disconnect must pause the room clock");
+assert.ok(notifyRoomPlayerLeftFunction[0].indexOf("pauseRoomClock(room);") < notifyRoomPlayerLeftFunction[0].indexOf("const opponent"),
+  "Every room departure pauses the clock before notifying the remaining player");
+assert.ok(!leaveRoomFunction[0].includes("pauseRoomClock("),
+  "The shared departure handler owns clock pausing");
 assert.ok(leaveRoomFunction[0].includes("notifyRoomPlayerLeft(room, color, true)"));
 const closeHandlerStart = serverSource.indexOf('ws.on("close", () => {');
 const closeHandlerEnd = serverSource.indexOf("\n    });", closeHandlerStart);
 const closeHandler = serverSource.slice(closeHandlerStart, closeHandlerEnd);
 assert.ok(closeHandler.includes("notifyRoomPlayerLeft(room, color);"));
 assert.ok(!closeHandler.includes("notifyRoomPlayerLeft(room, color, true)"));
+assert.ok(!closeHandler.includes("pauseRoomClock("),
+  "Unexpected disconnects use the same shared clock-pause path");
 assert.ok(onlineClockChecksSource.includes('message.seatFreed'));
 
 assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
