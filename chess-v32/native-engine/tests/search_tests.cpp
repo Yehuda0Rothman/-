@@ -1,5 +1,6 @@
 #include "v32_engine.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -66,12 +67,19 @@ int main() {
     const std::string preservedFen = preserved.fen();
     const std::uint64_t preservedHash = preserved.hash();
     const int preservedRepetitions = preserved.repetitionCount();
-    const std::array<const char*, 5> invalidFens{
+    const std::array<const char*, 12> invalidFens{
         "4k3/8/8/8/8/8/8/4K3 x - - 0 1",
         "4k3/8/8/8/8/8/8/4K3 w - - invalid 1",
         "4k3/8/8/8/8/8/8/4K3 w - - 12oops 1",
         "4k3/8/8/8/8/8/8/4K3 w - - 0 0",
-        "8/8/8/8/8/8/8/4K3 w - - 0 1"
+        "8/8/8/8/8/8/8/4K3 w - - 0 1",
+        "4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra",
+        "4k3/44/8/8/8/8/8/4K3 w - - 0 1",
+        "4k3/8/8/4p3/8/8/8/4K3 w - e4 0 1",
+        "4k3/8/8/3Pn3/8/8/8/4K3 w - e6 0 1",
+        "4k3/8/8/3P4/8/8/8/4K3 w - e6 0 1",
+        "4k3/8/4P3/3Pp3/8/8/8/4K3 w - e6 0 1",
+        "4k3/4r3/8/3Pp3/8/8/8/4K3 w - e6 0 1"
     };
     for (const char* invalidFen : invalidFens) {
         std::string error;
@@ -83,6 +91,40 @@ int main() {
         }
     }
     std::cout << "PASS invalid FEN preserves the previous position and history\n";
+
+    // A double-pawn FEN target is valid even when no enemy pawn can capture.
+    const std::string noCaptureEpFen = "4k3/8/8/4p3/8/8/8/4K3 w - e6 0 1";
+    Position noCaptureEp;
+    std::string epError;
+    if (!noCaptureEp.setFen(noCaptureEpFen, &epError) || noCaptureEp.fen() != noCaptureEpFen) {
+        std::cerr << "FAIL valid en-passant target without an available capture: " << epError << '\n';
+        return 1;
+    }
+
+    // When a capturing pawn exists, en-passant removes only the just-advanced pawn.
+    const std::string captureEpFen = "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1";
+    Position captureEp(captureEpFen);
+    const auto epMoves = captureEp.legalMoves();
+    const auto epMove = std::find_if(epMoves.begin(), epMoves.end(), [](const Move& candidate) {
+        return Position::moveToUci(candidate) == "d5e6";
+    });
+    if (epMove == epMoves.end()) {
+        std::cerr << "FAIL valid en-passant capture was not generated\n";
+        return 1;
+    }
+    const Position::Undo epUndo = captureEp.makeMove(*epMove);
+    const std::string afterEpFen = "4k3/8/4P3/8/8/8/8/4K3 b - - 0 1";
+    if (captureEp.fen() != afterEpFen) {
+        std::cerr << "FAIL en-passant capture produced the wrong position: " << captureEp.fen() << '\n';
+        return 1;
+    }
+    captureEp.unmakeMove(*epMove, epUndo);
+    if (captureEp.fen() != captureEpFen) {
+        std::cerr << "FAIL en-passant undo did not restore the original position\n";
+        return 1;
+    }
+    std::cout << "PASS FEN en-passant validation and legal capture\n";
+
 
 
     // isLegalMove accepts canonical coordinates, rejects impossible moves,

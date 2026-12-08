@@ -242,20 +242,27 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
     std::string placement, active, castling, ep, half, full;
     if (!(input >> placement >> active >> castling >> ep >> half >> full))
         return fail("FEN must contain six fields");
+    std::string extraField;
+    if (input >> extraField) return fail("FEN must contain exactly six fields");
 
     int rank = 7, file = 0;
+    bool previousWasDigit = false;
     for (char c : placement) {
         if (c == '/') {
             if (file != 8 || rank == 0) return fail("Invalid FEN rank");
             --rank;
             file = 0;
+            previousWasDigit = false;
             continue;
         }
         if (c >= '1' && c <= '8') {
+            if (previousWasDigit) return fail("Adjacent empty-square counts in FEN");
             file += c - '0';
             if (file > 8) return fail("FEN rank too wide");
+            previousWasDigit = true;
             continue;
         }
+        previousWasDigit = false;
         const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         const auto found = std::find(PIECE_CHARS.begin(), PIECE_CHARS.end(), lower);
         if (found == PIECE_CHARS.end() || file >= 8 || rank < 0)
@@ -284,7 +291,17 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         }
     }
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
-    if (ep != "-" && epSquare_ == NO_SQUARE) return fail("Invalid en-passant square in FEN");
+    if (ep != "-") {
+        if (epSquare_ == NO_SQUARE) return fail("Invalid en-passant square in FEN");
+        const int targetRank = side_ == WHITE ? 5 : 2;
+        const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+        const int originSquare = epSquare_ + (side_ == WHITE ? 8 : -8);
+        const int previousPawn = encodePiece(side_ ^ 1, PAWN);
+        if (rankOf(epSquare_) != targetRank || board_[epSquare_] != 0
+            || board_[capturedSquare] != previousPawn || board_[originSquare] != 0) {
+            return fail("Invalid en-passant position in FEN");
+        }
+    }
 
     const auto parseCounter = [](const std::string& value, int minimum, int& parsed) {
         const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
