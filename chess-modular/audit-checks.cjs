@@ -153,23 +153,35 @@ for (const branch of [disconnectPeerBranch[0], disconnectSocketBranch]) {
 const onlineDisconnectBehavior = run(`
 (() => {
   const online = { ready: true };
+  const snapshot = {
+    initialMs: 300000, incrementMs: 0, remaining: [10000, 12000],
+    activeColor: "w", running: true, receivedAt: 1000
+  };
+  const game = { clock: { onlineSnapshot: snapshot } };
   let renders = 0, status = "";
   function render() { renders++; }
   function setStatus(message) { status = message; }
   ${onlineDisconnectHandler[0]}
   handleOnlineDisconnect("peer disconnected");
-  const peer = { ready: online.ready, renders, status };
-  online.ready = true; renders = 0; status = "";
-  handleOnlineDisconnect("socket closed");
-  return { peer, socket: { ready: online.ready, renders, status } };
+  return {
+    ready: online.ready,
+    renders,
+    status,
+    sameSnapshot: game.clock.onlineSnapshot === snapshot,
+    running: game.clock.onlineSnapshot.running,
+    remaining: game.clock.onlineSnapshot.remaining,
+    receivedAt: game.clock.onlineSnapshot.receivedAt
+  };
 })()
 `);
-assert.equal(onlineDisconnectBehavior.peer.ready, false);
-assert.equal(onlineDisconnectBehavior.peer.renders, 1);
-assert.equal(onlineDisconnectBehavior.peer.status, "peer disconnected");
-assert.equal(onlineDisconnectBehavior.socket.ready, false);
-assert.equal(onlineDisconnectBehavior.socket.renders, 1);
-assert.equal(onlineDisconnectBehavior.socket.status, "socket closed");
+assert.equal(onlineDisconnectBehavior.ready, false);
+assert.equal(onlineDisconnectBehavior.renders, 1);
+assert.equal(onlineDisconnectBehavior.status, "peer disconnected");
+assert.equal(onlineDisconnectBehavior.sameSnapshot, true);
+assert.equal(onlineDisconnectBehavior.running, true,
+  "A client disconnect must not freeze the server's online clock");
+assert.deepEqual(Array.from(onlineDisconnectBehavior.remaining), [10000, 12000]);
+assert.equal(onlineDisconnectBehavior.receivedAt, 1000);
 
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
@@ -1354,16 +1366,28 @@ const peerDisconnectResults = run(`
   let pauseCount = 0;
   function send(ws, message) { sent.push(message); }
   function sendRoomStatus() { return 1; }
-  function pauseRoomClock() { pauseCount++; }
+  function pauseRoomClock(room) {
+    pauseCount++;
+    room.clock.startedAt = null;
+  }
   const rooms = { delete: id => deleted.push(id) };
   ${notifyRoomPlayerLeftFunction[0]}
   const opponent = { ws: {} };
-  const room = { id: "ABC123", players: [null, opponent] };
+  const room = {
+    id: "ABC123",
+    players: [null, opponent],
+    clock: { startedAt: 1000 }
+  };
   notifyRoomPlayerLeft(room, 0, true);
   const explicitLeave = sent.pop();
+  const explicitLeaveClock = room.clock.startedAt;
+  room.clock.startedAt = 2000;
   notifyRoomPlayerLeft(room, 0);
   const disconnect = sent.pop();
-  return { explicitLeave, disconnect, deleted, pauseCount };
+  return {
+    explicitLeave, disconnect, deleted, pauseCount,
+    explicitLeaveClock, disconnectClock: room.clock.startedAt
+  };
 })()
 `);
 assert.equal(peerDisconnectResults.explicitLeave.type, "peer_disconnected");
@@ -1371,10 +1395,13 @@ assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
 assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
 assert.equal(peerDisconnectResults.deleted.length, 0);
-assert.equal(peerDisconnectResults.pauseCount, 2,
-  "Both intentional leave and unexpected disconnect must pause the room clock");
-assert.ok(notifyRoomPlayerLeftFunction[0].indexOf("pauseRoomClock(room);") < notifyRoomPlayerLeftFunction[0].indexOf("const opponent"),
-  "Every room departure pauses the clock before notifying the remaining player");
+assert.equal(peerDisconnectResults.pauseCount, 1,
+  "Only an intentional leave pauses the clock while waiting for a replacement player");
+assert.equal(peerDisconnectResults.explicitLeaveClock, null);
+assert.equal(peerDisconnectResults.disconnectClock, 2000,
+  "An unexpected disconnect must leave the active server clock running");
+assert.ok(notifyRoomPlayerLeftFunction[0].includes("if (seatFreed) pauseRoomClock(room);"),
+  "Only a seat-freed intentional leave may pause the room clock");
 assert.ok(!leaveRoomFunction[0].includes("pauseRoomClock("),
   "The shared departure handler owns clock pausing");
 assert.ok(leaveRoomFunction[0].includes("notifyRoomPlayerLeft(room, color, true)"));

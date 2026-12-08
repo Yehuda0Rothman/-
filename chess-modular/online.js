@@ -59,7 +59,7 @@ function showOnlineInfo(message, link = "") {
   onlineUi.inviteLink.value = link;
 }
 
-// Both peer and socket disconnects make the room unready; only their message differs.
+// A connection loss does not pause the server's clock.
 function handleOnlineDisconnect(message) {
   online.ready = false;
   render();

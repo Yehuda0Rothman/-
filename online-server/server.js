@@ -231,8 +231,9 @@ function pauseRoomClock(room) {
 }
 
 function notifyRoomPlayerLeft(room, color, seatFreed = false) {
-  // בכל יציאה מהחדר עוצרים את השעון לפני עדכון מצב החיבור.
-  pauseRoomClock(room);
+  // יציאה יזומה מפנה כיסא ועוצרת את השעון עד שחקן חלופי.
+  // בניתוק לא צפוי השעון ממשיך לרוץ — השחקן אחראי לזמנו.
+  if (seatFreed) pauseRoomClock(room);
   const opponent = room.players[1 - color];
   send(opponent?.ws, { type: "peer_disconnected", seatFreed });
   const count = sendRoomStatus(room);
