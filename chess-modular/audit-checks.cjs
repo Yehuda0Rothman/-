@@ -631,6 +631,7 @@ const handleRequestFunction = handleRequestStart >= 0 && handleRequestEnd > 1
   ? httpHostSource.slice(handleRequestStart, handleRequestEnd)
   : null;
 assert.ok(sendResponseFunction && handleRequestFunction, "Missing testable HTTP request handlers");
+context.URL = URL;
 const httpResponseCases = run(`
 (() => {
   let failRead = false;
