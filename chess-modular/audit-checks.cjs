@@ -921,8 +921,8 @@ assert.ok(moveHandlerStart >= 0 && messageHandlerStart > moveHandlerStart, "Coul
 const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
 assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
 assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
-assert.ok(moveHandler.includes("const elapsed = now - room.clock.startedAt;"),
-  "Two connected players guarantee the room clock has started before move timing");
+assert.ok(moveHandler.includes("roomClockRemaining(room, side, now)"),
+  "Two connected players use the shared remaining-time calculation before move timing");
 
 // Two connected players start a clock before handleMove can pass its entry guard.
 const connectedPlayersFunction = serverSource.match(/function connectedPlayers\(room\) \{[\s\S]*?\n\}/);
