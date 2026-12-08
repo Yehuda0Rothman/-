@@ -357,6 +357,11 @@ function joinGameRoom(ws, message) {
       : "החדר מלא. אפשר להצטרף רק שני שחקנים.");
     return;
   }
+  // A finished room accepts only a returning player with their original token.
+  if (room.finished && !hasToken) {
+    sendRoomError(ws, "המשחק בחדר הזה כבר הסתיים. צור חדר חדש כדי להתחיל משחק נוסף.");
+    return;
+  }
   if (!hasToken) token = createToken();
 
   attachPlayer(room, color, ws, token);
