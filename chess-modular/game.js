@@ -732,10 +732,7 @@ function resetGameState() {
   game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
   game.clock.activeColor = "w";
   game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? clockNow() : null;
-  setStatus(game.mode === "local" ? "משחק חדש — הלבן מתחיל."
-    : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
-    : game.playerColor === "b" ? "משחק חדש — המחשב פותח בלבן."
-    : "משחק חדש — אתה פותח בלבן.");
+
 }
 
 // בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
