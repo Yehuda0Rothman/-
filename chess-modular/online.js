@@ -278,8 +278,7 @@ function onServerMessage(event) {
       break;
     case "game_over":
       game.thinking = false;
-      endGame(message.message);
-      render();
+      endGameAndRender(message.message);
       break;
     case "peer_disconnected":
       handleOnlineDisconnect(message.seatFreed
