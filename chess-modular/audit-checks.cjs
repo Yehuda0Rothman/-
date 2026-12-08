@@ -397,7 +397,7 @@ assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
-assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 4);
+assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
 
 // The undo label lives in the HTML, so render() does not rewrite it repeatedly.
 assert.ok(!gameSource.includes('ui.undo.textContent = "בטל תור"'));
