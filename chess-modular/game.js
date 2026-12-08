@@ -364,8 +364,13 @@ function setOnlineClock(snapshot) {
   game.clock.onlineSnapshot = { ...snapshot, receivedAt: clockNow() };
 }
 
+// Maps a chess color to its index in the two-player clock arrays.
+function clockIndex(color) {
+  return color === "w" ? 0 : 1;
+}
+
 function clockValue(color) {
-  const index = color === "w" ? 0 : 1;
+  const index = clockIndex(color);
 
   if (online.active) {
     const snapshot = game.clock.onlineSnapshot;
@@ -405,7 +410,7 @@ function updateClockDisplay() {
 
 function finishOnTime(color) {
   const isWhite = color === "w";
-  const index = isWhite ? 0 : 1;
+  const index = clockIndex(color);
   game.clock.remainingMs[index] = 0;
 
   const loser = isWhite ? "הלבן" : "השחור";
@@ -452,7 +457,7 @@ function playMove(move) {
   const hasLocalClock = !online.active && game.clock.enabled;
 
   if (hasLocalClock) {
-    const index = movingColor === "w" ? 0 : 1;
+    const index = clockIndex(movingColor);
     game.clock.remainingMs[index] = clockValue(movingColor);
 
     if (game.clock.remainingMs[index] <= 0) {
