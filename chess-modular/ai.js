@@ -514,8 +514,11 @@ function findBestMove(position, maxDepth, history = []) {
   const startTime = Date.now();
   const search = createSearchState(position, history);
 
+  if (isSearchDraw(position, search, search.rootKey)) {
+    return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
+  }
   let rootMoves = generateLegalMoves(position);
-  if (rootMoves.length === 0 || isSearchDraw(position, search, search.rootKey)) {
+  if (rootMoves.length === 0) {
     return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
   }
   rootMoves = orderMoves(position, rootMoves);
