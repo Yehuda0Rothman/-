@@ -2603,6 +2603,13 @@ function updateClockDisplay() {
   ui.blackClockCard.classList.toggle("low", blackMs <= 10000);
 }
 
+// האם לצד מסוים יש כלי מלבד המלך? מלך לבדו אינו יכול לתת מט.
+function hasNonKingPiece(board, color) {
+  return board.some(row => row.some(piece =>
+    piece && colorOf(piece) === color && typeOf(piece) !== "K"
+  ));
+}
+
 function finishOnTime(color) {
   const isWhite = color === "w";
   const index = clockIndex(color);
@@ -2610,7 +2617,10 @@ function finishOnTime(color) {
 
   const loser = isWhite ? "הלבן" : "השחור";
   const winner = isWhite ? "השחור" : "הלבן";
-  const message = insufficientMaterial(game.position.board)
+  const winnerColor = isWhite ? "b" : "w";
+  const cannotMate = insufficientMaterial(game.position.board) ||
+    !hasNonKingPiece(game.position.board, winnerColor);
+  const message = cannotMate
     ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
     : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
   endGameAndRender(message);
@@ -3001,9 +3011,20 @@ function resign() {
     resignOnlineGame();
     return;
   }
-  const message = game.mode === "local"
-    ? (game.position.turn === "w" ? "הלבן נכנע — השחור ניצח." : "השחור נכנע — הלבן ניצח.")
-    : "נכנעת — המחשב ניצח.";
+
+  const resigningColor = game.mode === "local" ? game.position.turn : game.playerColor;
+  const winnerColor = resigningColor === "w" ? "b" : "w";
+  const loser = resigningColor === "w" ? "הלבן" : "השחור";
+  const winner = winnerColor === "w" ? "הלבן" : "השחור";
+  const cannotMate = insufficientMaterial(game.position.board) ||
+    !hasNonKingPiece(game.position.board, winnerColor);
+  const message = cannotMate
+    ? (game.mode === "local"
+        ? loser + " נכנע — תיקו בגלל חומר לא מספיק למט."
+        : "נכנעת — תיקו בגלל חומר לא מספיק למט.")
+    : (game.mode === "local"
+        ? loser + " נכנע — " + winner + " ניצח."
+        : "נכנעת — המחשב ניצח.");
   endGameAndRender(message);
 }
 
