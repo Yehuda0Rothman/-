@@ -369,6 +369,30 @@ const finishGameFunction = serverSource.match(/function finishGame\(room, messag
 assert.ok(finishGameFunction);
 assert.ok(finishGameFunction[0].indexOf("pauseRoomClock(room)") < finishGameFunction[0].indexOf("room.finished = true;"),
   "Finishing a game must pause its clock before marking it finished");
+const gameOverPayloads = run(`
+(() => {
+  const sent = [];
+  const room = { finished: false, players: [{ ws: {} }, { ws: {} }], clock: { startedAt: 100 } };
+  function pauseRoomClock(target) { target.clock.startedAt = null; }
+  function clockSnapshot() { return { running: false, remaining: [0, 5000] }; }
+  function send(ws, message) { sent.push(message); }
+  ${finishGameFunction[0]}
+  finishGame(room, "המשחק הסתיים.");
+  return { sent, finished: room.finished };
+})()
+`);
+assert.equal(gameOverPayloads.finished, true);
+assert.equal(gameOverPayloads.sent.length, 2);
+for (const payload of gameOverPayloads.sent) {
+  assert.deepEqual(Object.keys(payload).sort(), ["clock", "message", "type"]);
+  assert.equal(payload.type, "game_over");
+  assert.equal(payload.message, "המשחק הסתיים.");
+  assert.equal(payload.clock.running, false);
+}
+const gameOverClient = onlineClockChecksSource.match(/case "game_over":[\\s\\S]*?break;/);
+assert.ok(gameOverClient && gameOverClient[0].includes("message.message") && gameOverClient[0].includes("message.clock"));
+assert.ok(!/message\\.(?:fen|history|moves|finished)/.test(gameOverClient[0]),
+  "The client does not consume a full final room snapshot");
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
