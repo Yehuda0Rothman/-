@@ -358,7 +358,7 @@ assert.equal(clockDispatchResult.gameOver.renders, 4);
 
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
 assert.ok(acceptedMoveBranch &&
-  acceptedMoveBranch[0].includes("if (toFEN(game.position) !== message.fen) applyServerState(message);") &&
+  acceptedMoveBranch[0].includes("if (!matchesServerPosition(game.position, message.fen)) applyServerState(message);") &&
   !acceptedMoveBranch[0].includes("setOnlineClock(") &&
   acceptedMoveBranch[0].includes("updateClockDisplay();"),
   "Accepted moves rely on the central clock update and refresh the clock directly when positions match");
@@ -366,9 +366,74 @@ assert.ok(!acceptedMoveBranch[0].includes("if (message.fen") &&
   !acceptedMoveBranch[0].includes("if (message.clock)"),
   "Accepted-move snapshots always include FEN and clock");
 
+const matchesServerPositionFunction = onlineClockChecksSource.match(/function matchesServerPosition\(position, fen\) \{[\s\S]*?\n\}/);
+assert.ok(matchesServerPositionFunction, "Missing canonical server-position comparison");
+const positionComparisonCases = run(`
+(() => {
+  const cases = [
+    {
+      name: "unused-en-passant-square",
+      local: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+      server: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+      expected: true
+    },
+    {
+      name: "pinned-en-passant-square",
+      local: "k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+      server: "k3r3/8/8/3pP3/8/8/8/4K3 w - - 0 1",
+      expected: true
+    },
+    {
+      name: "legal-en-passant-square",
+      local: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      server: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      expected: true
+    },
+    {
+      name: "missing-legal-en-passant-square",
+      local: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      server: "4k3/8/8/8/3pP3/8/8/4K3 b - - 0 1",
+      expected: false
+    },
+    {
+      name: "halfmove-counter-differs",
+      local: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      server: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 1 1",
+      expected: false
+    },
+    {
+      name: "fullmove-counter-differs",
+      local: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      server: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 2",
+      expected: false
+    },
+    {
+      name: "board-differs",
+      local: "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1",
+      server: "4k3/8/8/8/3p4/8/8/4K3 b - e3 0 1",
+      expected: false
+    }
+  ];
+  return cases.map(({ name, local, server, expected }) => ({
+    name,
+    expected,
+    actual: matchesServerPosition(parseFEN(local), server)
+  }));
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(positionComparisonCases)), [
+  { name: "unused-en-passant-square", expected: true, actual: true },
+  { name: "pinned-en-passant-square", expected: true, actual: true },
+  { name: "legal-en-passant-square", expected: true, actual: true },
+  { name: "missing-legal-en-passant-square", expected: false, actual: false },
+  { name: "halfmove-counter-differs", expected: false, actual: false },
+  { name: "fullmove-counter-differs", expected: false, actual: false },
+  { name: "board-differs", expected: false, actual: false }
+]);
+
 const opponentMoveHandler = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
 assert.ok(opponentMoveHandler &&
-  opponentMoveHandler[0].includes("if (!move || toFEN(move.nextPosition) !== message.fen)") &&
+  opponentMoveHandler[0].includes("if (!move || !matchesServerPosition(move.nextPosition, message.fen))") &&
   opponentMoveHandler[0].includes('if (!move) setStatus("סנכרנתי מחדש את מצב הלוח.");') &&
   !opponentMoveHandler[0].includes("setOnlineClock(") &&
   opponentMoveHandler[0].includes("game.history = message.history;") &&
@@ -388,6 +453,7 @@ const opponentResyncCases = run(`
   }
   function moveToUci() { return "e2e4"; }
   function toFEN(position) { return position.fen; }
+  function matchesServerPosition(position, fen) { return position.fen === fen; }
   function applyServerState(message) { applied.push(message.fen); game.position = { fen: message.fen }; }
   function setStatus(message) { statuses.push(message); }
   function playMove(move) { played.push(move); return true; }
@@ -2664,7 +2730,7 @@ const onServerMessageStart = onlineSource.indexOf("function onServerMessage(even
 assert.ok(opponentMoveStart >= 0 && onServerMessageStart > opponentMoveStart);
 const opponentMoveSource = onlineSource.slice(opponentMoveStart, onServerMessageStart);
 assert.equal((opponentMoveSource.match(/setOnlineClock\(message\.clock\)/g) || []).length, 0);
-const resyncConditionIndex = opponentMoveSource.indexOf("if (!move || toFEN(move.nextPosition) !== message.fen)");
+const resyncConditionIndex = opponentMoveSource.indexOf("if (!move || !matchesServerPosition(move.nextPosition, message.fen))");
 const resyncActionIndex = opponentMoveSource.indexOf("applyServerState(message)");
 assert.ok(resyncConditionIndex >= 0 && resyncActionIndex > resyncConditionIndex);
 
