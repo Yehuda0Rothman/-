@@ -84,5 +84,26 @@ int main() {
     }
     std::cout << "PASS invalid FEN preserves the previous position and history\n";
 
+
+    // isLegalMove accepts canonical coordinates, rejects impossible moves,
+    // and never indexes the board using caller-supplied out-of-range squares.
+    Position moveValidation;
+    const std::string moveValidationFen = moveValidation.fen();
+    const std::uint64_t moveValidationHash = moveValidation.hash();
+    const Move coordinateOnlyE2E4{12, 28, 0, 0};
+    const Move impossibleE2E5{12, 36, 0, 0};
+    const Move fromEmptySquare{20, 28, 0, 0};
+    const Move outOfRangeSquare{255, 28, 0, 0};
+    if (!moveValidation.isLegalMove(coordinateOnlyE2E4)
+        || moveValidation.isLegalMove(impossibleE2E5)
+        || moveValidation.isLegalMove(fromEmptySquare)
+        || moveValidation.isLegalMove(outOfRangeSquare)
+        || moveValidation.fen() != moveValidationFen
+        || moveValidation.hash() != moveValidationHash) {
+        std::cerr << "FAIL isLegalMove did not validate and preserve an input move\\n";
+        return 1;
+    }
+    std::cout << "PASS isLegalMove validates input moves safely\\n";
+
     return 0;
 }
