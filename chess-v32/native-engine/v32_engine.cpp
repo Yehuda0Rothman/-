@@ -538,10 +538,19 @@ std::vector<Move> Position::legalMoves() {
 }
 
 bool Position::isLegalMove(const Move& move) {
+    const auto candidates = pseudoMoves(false);
+    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const Move& candidate) {
+        return candidate.from == move.from && candidate.to == move.to
+            && candidate.promotion == move.promotion;
+    });
+    if (found == candidates.end()) return false;
+
+    // Use the generated move so internal flags (double pawn, en-passant, castling)
+    // cannot be omitted or forged by a caller.
     const int movingSide = side_;
-    const Undo undo = makeMove(move);
+    const Undo undo = makeMove(*found);
     const bool valid = !inCheck(movingSide);
-    unmakeMove(move, undo);
+    unmakeMove(*found, undo);
     return valid;
 }
 
