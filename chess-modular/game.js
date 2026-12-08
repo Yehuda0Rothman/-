@@ -99,7 +99,6 @@ const game = {
     initialMs: 0,
     incrementMs: 0,
     remainingMs: [0, 0],
-    activeColor: "w",
     startedAt: null,
     enabled: false,
     onlineSnapshot: null
@@ -378,7 +377,7 @@ function clockValue(color) {
   }
 
   if (!game.clock.enabled) return null;
-  const elapsed = game.clock.startedAt !== null && game.clock.activeColor === color
+  const elapsed = game.clock.startedAt !== null && game.position.turn === color
     ? clockNow() - game.clock.startedAt
     : 0;
   return Math.max(0, game.clock.remainingMs[index] - elapsed);
@@ -396,7 +395,7 @@ function updateClockDisplay() {
 
   const activeColor = online.active
     ? game.clock.onlineSnapshot.activeColor
-    : game.clock.activeColor;
+    : game.position.turn;
 
   ui.whiteClockCard.classList.toggle("active", !game.finished && activeColor === "w");
   ui.whiteClockCard.classList.toggle("low", whiteMs <= 10000);
@@ -422,9 +421,9 @@ function finishOnTime(color) {
 function refreshClock() {
   if (
     game.started && !game.finished && !online.active &&
-    game.clock.enabled && clockValue(game.clock.activeColor) <= 0
+    game.clock.enabled && clockValue(game.position.turn) <= 0
   ) {
-    finishOnTime(game.clock.activeColor);
+    finishOnTime(game.position.turn);
     return;
   }
   updateClockDisplay();
@@ -473,7 +472,6 @@ function playMove(move) {
   clearSelection();
 
   if (hasLocalClock) {
-    game.clock.activeColor = game.position.turn;
     game.clock.startedAt = clockNow();
   }
   return true;
@@ -720,7 +718,6 @@ function resetGamePosition(started) {
 function resetGameState() {
   resetGamePosition(true);
   game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
-  game.clock.activeColor = "w";
   game.clock.startedAt = game.clock.enabled ? clockNow() : null;
 }
 
@@ -761,7 +758,6 @@ function undoTurn() {
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
   if (game.clock.enabled) {
-    game.clock.activeColor = game.position.turn;
     game.clock.startedAt = clockNow();
   }
   clearSelection();
