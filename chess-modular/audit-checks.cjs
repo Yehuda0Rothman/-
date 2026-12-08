@@ -1882,6 +1882,54 @@ assert.deepEqual(Array.from(staleSocketEvents.received), ["current-message"]);
 assert.deepEqual(Array.from(staleSocketEvents.statuses), ["שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב."]);
 assert.equal(staleSocketEvents.currentSocketIsActive, true);
 
+// Leaving a live room clears its token; leaving after a disconnect preserves it.
+const leaveOnlineGameFunction = onlineSource.match(/function leaveOnlineGame\(\) \{[\s\S]*?\n\}/);
+assert.ok(leaveOnlineGameFunction, "Missing leaveOnlineGame function");
+const leaveRoomTokenResults = run(`
+(() => {
+  function makeCase(readyState) {
+    const sent = [], removed = [], closeCalls = [];
+    const oldSocket = {
+      readyState,
+      send(raw) { sent.push(JSON.parse(raw)); },
+      close(code, reason) { closeCalls.push([code, reason]); this.readyState = 2; }
+    };
+    let socket = oldSocket;
+    const online = { active: true, ready: true, color: "w" };
+    const onlineUi = {
+      roomCode: { value: " abc123 " },
+      info: { hidden: false },
+      inviteLink: { value: "invite" }
+    };
+    const WebSocket = { OPEN: 1, CLOSING: 2 };
+    const sessionStorage = { removeItem(key) { removed.push(key); } };
+    const location = { href: "https://shach.onrender.com/?room=ABC123" };
+    class URL {
+      constructor(href) {
+        this.href = href;
+        this.pathname = "/";
+        this.search = "";
+        this.hash = "";
+        this.searchParams = { delete() {} };
+      }
+    }
+    function setAddress() {}
+    ${leaveOnlineGameFunction[0]}
+    leaveOnlineGame();
+    return { sent, removed, closeCalls, socket, active: online.active, roomCode: onlineUi.roomCode.value };
+  }
+  return { open: makeCase(1), closed: makeCase(3) };
+})()
+`);
+assert.deepEqual(Array.from(leaveRoomTokenResults.open.sent).map(message => message.type), ["leave"]);
+assert.deepEqual(Array.from(leaveRoomTokenResults.open.removed), ["chess-room-token:ABC123"]);
+assert.deepEqual(Array.from(leaveRoomTokenResults.closed.sent), []);
+assert.deepEqual(Array.from(leaveRoomTokenResults.closed.removed), [],
+  "Do not discard the only reconnect token when the socket is already closed");
+assert.equal(leaveRoomTokenResults.closed.active, false);
+assert.equal(leaveRoomTokenResults.closed.roomCode, "");
+
+
 // Closing/error events after game_over must not overwrite the confirmed result.
 const finalResultSocketEvents = run(`
 (() => {
