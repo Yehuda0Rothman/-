@@ -255,15 +255,30 @@ function hasLegalEnPassant(position) {
 // תיקו בגלל חומר לא מספיק — לפי אותה בדיקה שבה משתמש ממשק המשחק.
 function insufficientMaterial(board) {
   let minorPieces = 0;
-  for (const row of board) {
-    for (const piece of row) {
+  let onlyBishops = true;
+  let bishopColor = null;
+  let bishopsShareColor = true;
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const piece = board[row][col];
       if (!piece) continue;
+
       const type = typeOf(piece);
       if (type === "P" || type === "R" || type === "Q") return false;
-      if ((type === "N" || type === "B") && ++minorPieces > 1) return false;
+      if (type === "N") {
+        minorPieces++;
+        onlyBishops = false;
+      } else if (type === "B") {
+        minorPieces++;
+        const squareColor = (row + col) & 1;
+        if (bishopColor === null) bishopColor = squareColor;
+        else if (squareColor !== bishopColor) bishopsShareColor = false;
+      }
     }
   }
-  return true;
+
+  return minorPieces <= 1 || (onlyBishops && bishopsShareColor);
 }
 
 // ---------------------------------------------------------------------
