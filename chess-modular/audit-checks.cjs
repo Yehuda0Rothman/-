@@ -1145,7 +1145,7 @@ assert.match(localMatePossibleResult, /השחור ניצח/);
 
 // When the human flags against the computer, offer one five-minute extension.
 // Accepting resumes the same position; declining ends the game and locks undo.
-const flagfallUndoFunction = gameSource.match(/function canUndoTurn\(\) \{[\\s\\S]*?\\n\}/);
+const flagfallUndoFunction = gameSource.match(/function canUndoTurn\(\) \{[\s\S]*?\n\}/);
 assert.ok(flagfallUndoFunction, "Missing undo-availability helper for flagfall checks");
 const flagfallChoiceResults = run(`
 (() => {
