@@ -237,8 +237,10 @@ function notifyRoomPlayerLeft(room, color, seatFreed = false) {
   // בניתוק לא צפוי השעון ממשיך לרוץ — השחקן אחראי לזמנו.
   if (seatFreed) pauseRoomClock(room);
   const opponent = room.players[1 - color];
-  send(opponent?.ws, { type: "peer_disconnected", seatFreed });
   const count = sendRoomStatus(room);
+  // The detailed departure message comes last so the generic room status
+  // cannot overwrite it in the other player's interface.
+  send(opponent?.ws, { type: "peer_disconnected", seatFreed });
 
   // כשאף שחקן לא מחובר, החדר נמחק מיד וקודו פנוי לשימוש חוזר.
   if (count === 0) rooms.delete(room.id);
