@@ -1245,10 +1245,13 @@ assert.deepEqual(JSON.parse(JSON.stringify(expiredResignationResult)),
 
 
 // Undo is allowed only when it is the human's turn, and it must not erase elapsed clock time.
+const canUndoTurnFunction = gameSource.match(/function canUndoTurn\(\) \{[\s\S]*?\n\}/);
 const undoTurnFunction = gameSource.match(/function undoTurn\(\) \{[\s\S]*?\n\}/);
-assert.ok(undoTurnFunction, "Missing undoTurn function");
-assert.ok(gameSource.includes("!game.finished && game.position.turn !== game.playerColor"),
-  "Undo is unavailable during the computer's turn, including the brief pre-search window");
+assert.ok(canUndoTurnFunction && undoTurnFunction, "Missing undo availability or action function");
+assert.ok(canUndoTurnFunction[0].includes("game.position.turn === game.playerColor"),
+  "The side to move determines whether the computer or the human has lost");
+assert.ok(gameSource.includes("ui.undo.disabled = !canUndoTurn()"),
+  "The undo button and undo action must use the same availability check");
 const undoClockResults = run(`
 (() => {
   function makeCase({ turn = "w", finished = false, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
@@ -1276,6 +1279,7 @@ const undoClockResults = run(`
     function clearSelection() {}
     function clearStats() {}
     function render() {}
+    ${canUndoTurnFunction[0]}
     ${undoTurnFunction[0]}
     undoTurn();
     return {
@@ -1306,6 +1310,11 @@ const undoClockResults = run(`
       turn: "w", finished: true, startedAt: null,
       moves: ["e2e4", "e7e5", "d2d4", "d7d5"],
       history: ["start", "one", "two", "three", "four"]
+    }),
+    finishedComputerWinBlack: makeCase({
+      turn: "b", finished: true, startedAt: null, playerColor: "b",
+      moves: ["e2e4", "e7e5", "d2d4", "d7d5", "c2c4"],
+      history: ["start", "one", "two", "three", "four", "five"]
     })
   };
 })()
@@ -1324,18 +1333,21 @@ assert.equal(undoClockResults.expired.timeLoss, "w",
   "An expired clock must be declared before any undo changes the position");
 assert.deepEqual(Array.from(undoClockResults.expired.moves), ["e2e4", "e7e5"]);
 assert.equal(undoClockResults.expired.finished, true);
-assert.deepEqual(Array.from(undoClockResults.finished.moves), []);
-assert.equal(undoClockResults.finished.startedAt, 1600,
-  "Undo remains available after a finished game and restarts the clock");
-assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.moves), ["e2e4", "e7e5"],
-  "A terminal human move is undone alone; no nonexistent computer reply is removed");
-assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.history), ["start", "one", "two"]);
-assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.moves), ["e2e4", "e7e5", "d2d4"],
-  "Undo after Black's terminal human move preserves the computer's opening and reply");
-assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.history), ["start", "one", "two", "three"]);
+assert.deepEqual(Array.from(undoClockResults.finished.moves), ["e2e4"]);
+assert.equal(undoClockResults.finished.startedAt, null,
+  "Undo remains unavailable after the human wins");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.moves), ["e2e4", "e7e5", "d2d4"],
+  "Undo is disabled after a White human win, when Black is to move");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.history), ["start", "one", "two", "three"]);
+assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.moves), ["e2e4", "e7e5", "d2d4", "d7d5"],
+  "Undo is disabled after a Black human win, when White is to move");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.history), ["start", "one", "two", "three", "four"]);
 assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.moves), ["e2e4", "e7e5"],
   "A terminal computer reply still undoes the human move and computer reply together");
 assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.history), ["start", "one", "two"]);
+assert.deepEqual(Array.from(undoClockResults.finishedComputerWinBlack.moves), ["e2e4", "e7e5", "d2d4"],
+  "After the computer wins as White, Black can undo the final turn without removing the opening move");
+assert.deepEqual(Array.from(undoClockResults.finishedComputerWinBlack.history), ["start", "one", "two", "three"]);
 
 
 // Room snapshots share one implementation and one consistent server timestamp.

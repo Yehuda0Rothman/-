@@ -238,10 +238,7 @@ function render(repetitions) {
   const computerMode = selectedMode === "computer";
   const undoAllowed = !online.active && computerMode;
   ui.undo.hidden = !undoAllowed;
-  const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
-  ui.undo.disabled = game.thinking ||
-    (!game.finished && game.position.turn !== game.playerColor) ||
-    game.moveList.length < minimumUndoMoves;
+  ui.undo.disabled = !canUndoTurn();
   const drawReason = claimableDrawReason(repetitions);
   const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
@@ -787,6 +784,13 @@ function newGame() {
   returnToSetup();
 }
 
+function canUndoTurn() {
+  const minimumUndoMoves = game.playerColor === "b" ? 2 : 1;
+  return !online.active && game.mode === "computer" && !game.thinking &&
+    game.position.turn === game.playerColor &&
+    game.moveList.length >= minimumUndoMoves;
+}
+
 /** Takes back the player's last move and the computer's reply (computer mode only). */
 // הסבר: ביטול תור זמין רק נגד המחשב. מוחקים את מהלך השחקן ואת
 // תשובת המחשב, כדי להחזיר את התור אל השחקן. במשחקים נגד אדם
@@ -794,9 +798,7 @@ function newGame() {
 // הטריק היפה: כי שמרנו את כל העמדות בהיסטוריה, אין צורך "לחשב אחורה".
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
-  if (online.active || game.mode !== "computer" || game.thinking ||
-      (!game.finished && game.position.turn !== game.playerColor) ||
-      game.moveList.length === 0) return;
+  if (!canUndoTurn()) return;
   // If the human's move ended the game, the computer has no reply to undo.
   // Otherwise undo the human move and the computer's reply together.
   const movesToUndo = game.position.turn === game.playerColor ? 2 : 1;
