@@ -929,6 +929,7 @@ const localBareKingResults = run(`
   let finalMessage = "";
   function endGameAndRender(message) { finalMessage = message; }
   function resignOnlineGame() {}
+  function expireLocalClockIfNeeded() { return false; }
   ${localBareKingHelper[0]}
   ${localFlagfallFunction[0]}
   finishOnTime("w");
@@ -962,6 +963,106 @@ const localMatePossibleResult = run(`
 })()
 `);
 assert.match(localMatePossibleResult, /השחור ניצח/);
+
+// Local draw claims and resignations must resolve an elapsed clock immediately,
+// not wait for the next 100 ms display-refresh interval.
+const expireLocalClockFunction = gameSource.match(/function expireLocalClockIfNeeded\(\) \{[\s\S]*?\n\}/);
+const localClaimFunction = gameSource.match(/function claimDraw\(\) \{[\s\S]*?\n\}/);
+assert.ok(expireLocalClockFunction && localClaimFunction);
+const localActionClockResults = run(`
+(() => {
+  function makeCase({ turn = "w", started = true, finished = false, enabled = true, onlineActive = false, remaining = [1000, 2000], startedAt = 100, now = 1100 }) {
+    const game = {
+      started, finished, position: { turn },
+      clock: { enabled, remainingMs: remaining.slice(), startedAt }
+    };
+    const online = { active: onlineActive };
+    let timeLoss = null;
+    function clockValue(color) {
+      const index = color === "w" ? 0 : 1;
+      const elapsed = game.clock.startedAt !== null && game.position.turn === color
+        ? now - game.clock.startedAt : 0;
+      return Math.max(0, game.clock.remainingMs[index] - elapsed);
+    }
+    function finishOnTime(color) { timeLoss = color; game.finished = true; }
+    ${expireLocalClockFunction[0]}
+    const expired = expireLocalClockIfNeeded();
+    return { expired, timeLoss, finished: game.finished };
+  }
+  return {
+    expired: makeCase({}),
+    active: makeCase({ now: 500 }),
+    blackExpired: makeCase({ turn: "b", remaining: [1000, 500], now: 700 }),
+    online: makeCase({ onlineActive: true }),
+    disabled: makeCase({ enabled: false }),
+    notStarted: makeCase({ started: false }),
+    finished: makeCase({ finished: true })
+  };
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.expired)),
+  { expired: true, timeLoss: "w", finished: true });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.active)),
+  { expired: false, timeLoss: null, finished: false });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.blackExpired)),
+  { expired: true, timeLoss: "b", finished: true });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.online)),
+  { expired: false, timeLoss: null, finished: false });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.disabled)),
+  { expired: false, timeLoss: null, finished: false });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.notStarted)),
+  { expired: false, timeLoss: null, finished: false });
+assert.deepEqual(JSON.parse(JSON.stringify(localActionClockResults.finished)),
+  { expired: false, timeLoss: null, finished: true });
+
+const expiredClaimResult = run(`
+(() => {
+  const game = {
+    started: true, finished: false, thinking: false, mode: "local", playerColor: "w",
+    position: { turn: "w", board: [] },
+    clock: { enabled: true, remainingMs: [1000, 1000], startedAt: 100 }
+  };
+  const online = { active: false };
+  let now = 1100, timeLoss = null, claimChecks = 0, drawEnds = 0;
+  function clockValue() { return Math.max(0, game.clock.remainingMs[0] - (now - game.clock.startedAt)); }
+  function finishOnTime(color) { timeLoss = color; game.finished = true; }
+  function claimableDrawReason() { claimChecks++; return "כלל 50 המהלכים"; }
+  function claimOnlineDraw() {}
+  function endGameAndRender() { drawEnds++; }
+  ${expireLocalClockFunction[0]}
+  ${localClaimFunction[0]}
+  claimDraw();
+  return { timeLoss, claimChecks, drawEnds, finished: game.finished };
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(expiredClaimResult)),
+  { timeLoss: "w", claimChecks: 0, drawEnds: 0, finished: true });
+
+const expiredResignationResult = run(`
+(() => {
+  const game = {
+    started: true, finished: false, thinking: false, mode: "local", playerColor: "w",
+    position: { turn: "b", board: [] },
+    clock: { enabled: true, remainingMs: [1000, 500], startedAt: 100 }
+  };
+  const online = { active: false };
+  let now = 700, timeLoss = null, resignationEnds = 0;
+  function clockValue(color) {
+    return Math.max(0, game.clock.remainingMs[color === "w" ? 0 : 1] - (now - game.clock.startedAt));
+  }
+  function finishOnTime(color) { timeLoss = color; game.finished = true; }
+  function resignOnlineGame() {}
+  function insufficientMaterial() { return false; }
+  function hasNonKingPiece() { return true; }
+  function endGameAndRender() { resignationEnds++; }
+  ${expireLocalClockFunction[0]}
+  ${localResignFunction[0]}
+  resign();
+  return { timeLoss, resignationEnds, finished: game.finished };
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(expiredResignationResult)),
+  { timeLoss: "b", resignationEnds: 0, finished: true });
 
 
 // Undo is allowed only when it is the human's turn, and it must not erase elapsed clock time.
