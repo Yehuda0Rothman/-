@@ -316,7 +316,6 @@ std::string Position::fen() const {
 }
 
 bool Position::isSquareAttacked(int square, int bySide) const {
-    Bitboard attackers = 0;
     Bitboard pawns = pieces_[bySide][PAWN];
     while (pawns) {
         const int from = popLsb(pawns);
@@ -327,7 +326,6 @@ bool Position::isSquareAttacked(int square, int bySide) const {
     const Bitboard occ = occupied();
     if (slidingAttacks(square, occ, true, false) & (pieces_[bySide][BISHOP] | pieces_[bySide][QUEEN])) return true;
     if (slidingAttacks(square, occ, false, true) & (pieces_[bySide][ROOK] | pieces_[bySide][QUEEN])) return true;
-    (void)attackers;
     return false;
 }
 
@@ -552,7 +550,9 @@ bool Position::isInsufficientMaterial() const {
         Bitboard remaining = bishops;
         while (remaining) {
             const int square = popLsb(remaining);
-            if (((fileOf(square) + rankOf(square)) & 1) != color) return false;
+            const int squareColor = (fileOf(square) + rankOf(square)) & 1;
+            if (color == -1) color = squareColor;
+            else if (squareColor != color) return false;
         }
         return true;
     }
