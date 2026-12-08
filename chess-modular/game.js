@@ -233,7 +233,7 @@ function renderMoveList() {
 //      (סוף משחק או "המחשב חושב"), כדי לא לדרוס אותה.
 //      במשחק מקוון: האם ממתינים ליריב, תורי, או תור היריב.
 //      מול המחשב: תורך או תור המחשב.
-function render() {
+function render(repetitions) {
   const gameBusy = game.finished || game.thinking;
   renderBoard();
   renderMoveList();
@@ -244,7 +244,7 @@ function render() {
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
-  const drawReason = claimableDrawReason();
+  const drawReason = claimableDrawReason(repetitions);
   const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
   ui.claimDraw.disabled = !canClaimDraw || game.thinking;
@@ -498,8 +498,8 @@ function playMove(move) {
 //      מהמחשב לשחק. setTimeout עם 50 מילישניות נותן לדפדפן רגע לצייר
 //      את המהלך שלנו לפני שהמחשב מתחיל לחשוב.
 function afterMove() {
-  checkGameEnd();
-  render();
+  const repetitions = checkGameEnd();
+  render(repetitions);
   if (!game.finished && !online.active && game.mode === "computer" && game.position.turn !== game.playerColor) {
     setTimeout(computerMove, 50);
   }
@@ -650,18 +650,19 @@ function countPositionOccurrences(position) {
 }
 
 // תיקו אחרי 50 מהלכים או שלוש חזרות ניתן לדרישה, אך אינו אוטומטי.
-function availableDrawClaimReason() {
+function availableDrawClaimReason(repetitions) {
   if (!game.started || game.finished) return null;
   if (online.active && (!online.ready || game.position.turn !== online.color)) return null;
   if (game.position.halfmoveClock >= 100) return "כלל 50 המהלכים";
-  if (countPositionOccurrences(game.position) >= 3) return "חזרה משולשת";
+  if (repetitions === undefined) repetitions = countPositionOccurrences(game.position);
+  if (repetitions >= 3) return "חזרה משולשת";
   return null;
 }
 
 // במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
-function claimableDrawReason() {
+function claimableDrawReason(repetitions) {
   if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
-  return availableDrawClaimReason();
+  return availableDrawClaimReason(repetitions);
 }
 
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
@@ -703,7 +704,9 @@ function checkGameEnd() {
   }
   if (insufficientMaterial(position.board)) {
     endGame("תיקו בגלל חומר לא מספיק למט.");
+    return;
   }
+  return repetitions;
 }
 
 // ---------------------------------------------------------------------
