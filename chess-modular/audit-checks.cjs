@@ -1546,9 +1546,127 @@ const serverFlagfallResults = run(`
 `);
 assert.match(serverFlagfallResults.bareKing, /תיקו/);
 assert.match(serverFlagfallResults.rookAgainstKing, /השחור ניצח/);
-const serverResignHandler = serverSource.match(/} else if \(message.type === "resign"\) \{[\s\S]*?\n  \}/);
+const serverResignHandler = serverSource.match(/} else if \\(message\\.type === "resign"\\) \\{[\\s\\S]*?\\n  \\}/);
 assert.ok(serverResignHandler && serverResignHandler[0].includes("hasNonKingPiece"),
   "Online resignation must apply the same bare-king draw rule");
+
+
+// A flag that has already fallen beats a later draw claim, resignation, or leave.
+const expireIfClockExpiredFunction = serverSource.match(/function expireIfClockExpired\\(room\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(expireIfClockExpiredFunction, "Missing clock-expiry guard");
+const actualClockExpiry = run(`
+(() => {
+  const performance = { now: () => 1500 };
+  function playerIndex(color) { return color === "w" ? 0 : 1; }
+  function roomClockRemaining(room, side, now = performance.now()) {
+    return room.clock.remainingMs[side] - (now - room.clock.startedAt);
+  }
+  function hasNonKingPiece() { return true; }
+  function finishGame(room, message) { room.finished = true; room.endMessage = message; }
+  ${expireClockFunction[0]}
+  ${expireIfClockExpiredFunction[0]}
+  const expired = {
+    finished: false,
+    game: {
+      turn: () => "w",
+      isInsufficientMaterial: () => false,
+      board: () => [[{type:"k",color:"w"},{type:"k",color:"b"},{type:"r",color:"b"}]]
+    },
+    clock: { initialMs: 300000, remainingMs: [1000, 2000], startedAt: 500 }
+  };
+  const stillRunning = {
+    ...expired,
+    finished: false,
+    endMessage: null,
+    clock: { initialMs: 300000, remainingMs: [1000, 2000], startedAt: 1000 }
+  };
+  const noClock = {
+    ...expired,
+    finished: false,
+    endMessage: null,
+    clock: { initialMs: 0, remainingMs: [0, 0], startedAt: null }
+  };
+  const expiredResult = expireIfClockExpired(expired);
+  return {
+    expiredResult,
+    expiredFinished: expired.finished,
+    expiredMessage: expired.endMessage,
+    expiredRemaining: expired.clock.remainingMs[0],
+    runningResult: expireIfClockExpired(stillRunning),
+    runningFinished: stillRunning.finished,
+    noClockResult: expireIfClockExpired(noClock),
+    noClockFinished: noClock.finished
+  };
+})()
+`);
+assert.equal(actualClockExpiry.expiredResult, true);
+assert.equal(actualClockExpiry.expiredFinished, true);
+assert.match(actualClockExpiry.expiredMessage, /הזמן של הלבן אזל/);
+assert.equal(actualClockExpiry.expiredRemaining, 0);
+assert.equal(actualClockExpiry.runningResult, false);
+assert.equal(actualClockExpiry.runningFinished, false);
+assert.equal(actualClockExpiry.noClockResult, false);
+assert.equal(actualClockExpiry.noClockFinished, false);
+
+const drawClaimFunction = serverSource.match(/function handleDrawClaim\\(ws, room\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(drawClaimFunction);
+const expiredDrawClaim = run(`
+(() => {
+  let guardCalls = 0, drawChecks = 0, finishes = 0;
+  const room = { finished: false };
+  const ws = { color: 0 };
+  function expireIfClockExpired() { guardCalls++; return true; }
+  function playerIndex() { return 0; }
+  function drawClaimReason() { drawChecks++; return "כלל 50 המהלכים"; }
+  function finishGame() { finishes++; }
+  function sendRoomError() {}
+  ${drawClaimFunction[0]}
+  handleDrawClaim(ws, room);
+  return { guardCalls, drawChecks, finishes };
+})()
+`);
+assert.deepEqual(expiredDrawClaim, { guardCalls: 1, drawChecks: 0, finishes: 0 });
+
+const leaveRoomGuardFunction = serverSource.match(/function leaveRoom\\(ws, room\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(leaveRoomGuardFunction);
+const leaveAfterFlagfall = run(`
+(() => {
+  const events = [];
+  const ws = { roomId: "ABC123", color: 0 };
+  const room = { players: [{ ws }, null] };
+  function expireIfClockExpired() { events.push("clock"); return true; }
+  function notifyRoomPlayerLeft() { events.push("leave"); }
+  ${leaveRoomGuardFunction[0]}
+  leaveRoom(ws, room);
+  return { events, seatFreed: room.players[0] === null, roomId: ws.roomId, color: ws.color };
+})()
+`);
+assert.deepEqual(Array.from(leaveAfterFlagfall.events), ["clock", "leave"]);
+assert.equal(leaveAfterFlagfall.seatFreed, true);
+assert.equal(leaveAfterFlagfall.roomId, null);
+assert.equal(leaveAfterFlagfall.color, null);
+
+assert.ok(serverResignHandler[0].indexOf("expireIfClockExpired(room)") <
+  serverResignHandler[0].indexOf("const resigningColor"),
+  "A prior flag fall must be resolved before processing resignation");
+
+const notifyRoomPlayerLeftFunction = serverSource.match(/function notifyRoomPlayerLeft\\(room, color, seatFreed = false\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(notifyRoomPlayerLeftFunction);
+const finishedDepartureNotice = run(`
+(() => {
+  const sent = [];
+  const room = { id: "ABC123", finished: true, players: [null, { ws: {} }] };
+  function send(ws, message) { sent.push(message); }
+  function pauseRoomClock() {}
+  function sendRoomStatus() { return 1; }
+  const rooms = { delete() {} };
+  ${notifyRoomPlayerLeftFunction[0]}
+  notifyRoomPlayerLeft(room, 0, true);
+  return sent.map(message => message.type);
+})()
+`);
+assert.ok(!Array.from(finishedDepartureNotice).includes("peer_disconnected"),
+  "A disconnect notice must not replace an already confirmed result");
 
 
 // Error messages only need the message text; neither client applies their snapshots.
