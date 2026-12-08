@@ -3219,16 +3219,24 @@ function leaveOnlineGame() {
   const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
 
   // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
+  // אם החיבור כבר נסגר, אי אפשר להודיע לשרת על יציאה מכוונת.
+  let leaveSent = false;
   if (oldSocket?.readyState === WebSocket.OPEN) {
-    oldSocket.send(JSON.stringify({ type: "leave" }));
+    try {
+      oldSocket.send(JSON.stringify({ type: "leave" }));
+      leaveSent = true;
+    } catch {
+      // אם השליחה נכשלה, משאירים את אסימון החזרה כדי לא לאבד את הכיסא.
+    }
   }
   socket = null;
   if (oldSocket?.readyState < WebSocket.CLOSING) {
     oldSocket.close(1000, "Player left the room");
   }
 
-  // אסימון של יציאה מכוונת נמחק כדי לאפשר לשחקן אחר להשתמש במקום.
-  if (roomCode) {
+  // מוחקים את האסימון רק אחרי שהודעת היציאה נשלחה בהצלחה.
+  // בניתוק קודם משאירים אותו, כדי שאפשר יהיה להתחבר שוב ולשחרר את הכיסא.
+  if (roomCode && leaveSent) {
     try {
       sessionStorage.removeItem("chess-room-token:" + roomCode);
     } catch {
