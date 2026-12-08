@@ -971,7 +971,7 @@ assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
   "The client begins room creation in the not-ready state");
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
 
-// Joining without a token takes the first free seat and rejects a full room.
+// Room joining shares one invalid-seat guard while preserving reconnect and full-room errors.
 const joinGameRoomFunction = serverSource.match(/function joinGameRoom\(ws, message\) \{[\s\S]*?\n\}/);
 assert.ok(joinGameRoomFunction, "Missing joinGameRoom function");
 const roomJoinResults = run(`
@@ -979,7 +979,9 @@ const roomJoinResults = run(`
   const rooms = new Map([
     ["AAAAAA", { players: [null, null] }],
     ["BBBBBB", { players: [{ token: "first" }, null] }],
-    ["CCCCCC", { players: [{ token: "first" }, { token: "second" }] }]
+    ["CCCCCC", { players: [{ token: "first" }, { token: "second" }] }],
+    ["DDDDDD", { players: [{ token: "resume-me" }, null] }],
+    ["EEEEEE", { players: [{ token: "someone-else" }, null] }]
   ]);
   const sent = [];
   let tokenNumber = 0;
@@ -990,22 +992,30 @@ const roomJoinResults = run(`
   function sendRoomError(ws, message) { sent.push({ type: "room_error", message }); }
   const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
   ${joinGameRoomFunction[0]}
-  const first = {}, second = {}, third = {};
+  const first = {}, second = {}, third = {}, resumed = {}, invalidToken = {};
   joinGameRoom(first, { room: "AAAAAA" });
   joinGameRoom(second, { room: "BBBBBB" });
   joinGameRoom(third, { room: "CCCCCC" });
+  joinGameRoom(resumed, { room: "DDDDDD", token: "resume-me" });
+  joinGameRoom(invalidToken, { room: "EEEEEE", token: "wrong-token" });
   return {
     firstColor: first.color,
+    firstToken: rooms.get("AAAAAA").players[0].token,
     secondColor: second.color,
+    resumedColor: resumed.color,
+    resumedToken: rooms.get("DDDDDD").players[0].token,
     thirdMessages: sent.filter(message => message.type === "room_error")
   };
 })()
 `);
 assert.equal(roomJoinResults.firstColor, 0);
+assert.equal(roomJoinResults.firstToken, "new-token-1");
 assert.equal(roomJoinResults.secondColor, 1);
-assert.equal(roomJoinResults.thirdMessages.length, 1);
-assert.equal(roomJoinResults.thirdMessages[0].type, "room_error");
+assert.equal(roomJoinResults.resumedColor, 0);
+assert.equal(roomJoinResults.resumedToken, "resume-me");
+assert.equal(roomJoinResults.thirdMessages.length, 2);
 assert.match(roomJoinResults.thirdMessages[0].message, /החדר מלא/);
+assert.match(roomJoinResults.thirdMessages[1].message, /מפתח החיבור אינו תואם/);
 
 
 assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
