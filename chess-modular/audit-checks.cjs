@@ -567,7 +567,7 @@ assert.equal(peerDisconnectResults.explicitLeave.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
 assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
-assert.deepEqual(peerDisconnectResults.deleted, []);
+assert.equal(peerDisconnectResults.deleted.length, 0);
 assert.ok(leaveRoomFunction[0].includes("notifyRoomPlayerLeft(room, color, true)"));
 const closeHandlerStart = serverSource.indexOf('ws.on("close", () => {');
 const closeHandlerEnd = serverSource.indexOf("\n    });", closeHandlerStart);
