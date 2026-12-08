@@ -293,12 +293,15 @@ assert.equal((serverMessageHandler[0].match(/setOnlineClock\(message\.clock\)/g)
 const clockDispatchResult = run(`
 (() => {
   const online = { ready: false, opponentDisconnected: false, color: "w" };
-  const game = { thinking: true, finished: false, position: { turn: "w" } };
+  const game = { thinking: true, finished: false, position: { turn: "w" }, history: [], moveList: [] };
   let clock = null, clockUpdates = 0, renderCount = 0, endClock = null;
+  function parseFEN(fen) { return { fen }; }
+  function clearSelection() {}
   function setOnlineClock(snapshot) { clock = snapshot; clockUpdates++; }
   function render() { renderCount++; }
   function setStatus() {}
   function endGame() { game.finished = true; endClock = clock; }
+  ${applyServerState[0]}
   ${endGameAndRenderFunction[0]}
   ${onlineDisconnectHandler[0]}
   ${serverMessageHandler[0]}
@@ -311,7 +314,11 @@ const clockDispatchResult = run(`
     ready: online.ready, opponentDisconnected: online.opponentDisconnected, renders: renderCount
   };
   const finalClock = { running: false };
-  onServerMessage({ data: JSON.stringify({ type: "game_over", message: "done", clock: finalClock }) });
+  onServerMessage({ data: JSON.stringify({
+    type: "game_over", message: "done",
+    fen: "authoritative-fen", history: ["initial-fen", "authoritative-fen"],
+    moves: ["d2d4"], finished: true, endMessage: "done", clock: finalClock
+  }) });
   return {
     roomStatus,
     noClock,
@@ -321,6 +328,9 @@ const clockDispatchResult = run(`
       clockUpdates,
       thinking: game.thinking,
       finished: game.finished,
+      fen: game.position.fen,
+      history: game.history,
+      moves: game.moveList,
       renders: renderCount
     }
   };
@@ -341,7 +351,10 @@ assert.equal(clockDispatchResult.gameOver.updatedBeforeEnd, true);
 assert.equal(clockDispatchResult.gameOver.clockUpdates, 2);
 assert.equal(clockDispatchResult.gameOver.thinking, false);
 assert.equal(clockDispatchResult.gameOver.finished, true);
-assert.equal(clockDispatchResult.gameOver.renders, 3);
+assert.equal(clockDispatchResult.gameOver.fen, "authoritative-fen");
+assert.deepEqual(Array.from(clockDispatchResult.gameOver.history), ["initial-fen", "authoritative-fen"]);
+assert.deepEqual(Array.from(clockDispatchResult.gameOver.moves), ["d2d4"]);
+assert.equal(clockDispatchResult.gameOver.renders, 4);
 
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
 assert.ok(acceptedMoveBranch &&
@@ -1453,13 +1466,22 @@ const finishGameFunction = serverSource.match(/function finishGame\(room, messag
 assert.ok(finishGameFunction);
 assert.ok(finishGameFunction[0].indexOf("pauseRoomClock(room)") < finishGameFunction[0].indexOf("room.finished = true;"),
   "Finishing a game must pause its clock before marking it finished");
+const roomSnapshotFunction = serverSource.match(/function roomSnapshot\(room, finished = room.finished\) \{[\s\S]*?\n\}/);
+assert.ok(roomSnapshotFunction, "Missing shared room snapshot");
 const gameOverPayloads = run(`
 (() => {
   const sent = [];
-  const room = { finished: false, players: [{ ws: {} }, { ws: {} }], clock: { startedAt: 100 } };
+  const room = {
+    finished: false, endMessage: null,
+    players: [{ ws: {} }, { ws: {} }],
+    clock: { startedAt: 100 },
+    history: ["initial-fen", "authoritative-fen"],
+    moves: ["d2d4"]
+  };
   function pauseRoomClock(target) { target.clock.startedAt = null; }
   function clockSnapshot() { return { running: false, remaining: [0, 5000] }; }
   function send(ws, message) { sent.push(message); }
+  ${roomSnapshotFunction[0]}
   ${finishGameFunction[0]}
   finishGame(room, "המשחק הסתיים.");
   return { sent, finished: room.finished, endMessage: room.endMessage };
@@ -1470,19 +1492,24 @@ assert.equal(gameOverPayloads.endMessage, "המשחק הסתיים.",
   "The room must retain the result for players who reconnect later");
 assert.equal(gameOverPayloads.sent.length, 2);
 for (const payload of gameOverPayloads.sent) {
-  assert.deepEqual(Object.keys(payload).sort(), ["clock", "message", "type"]);
+  assert.deepEqual(Object.keys(payload).sort(),
+    ["clock", "endMessage", "fen", "finished", "history", "message", "moves", "type"]);
   assert.equal(payload.type, "game_over");
   assert.equal(payload.message, "המשחק הסתיים.");
+  assert.equal(payload.endMessage, "המשחק הסתיים.");
+  assert.equal(payload.fen, "authoritative-fen");
+  assert.deepEqual(Array.from(payload.history), ["initial-fen", "authoritative-fen"]);
+  assert.deepEqual(Array.from(payload.moves), ["d2d4"]);
+  assert.equal(payload.finished, true);
   assert.equal(payload.clock.running, false);
 }
 const gameOverStart = onlineClockChecksSource.indexOf('case "game_over":');
 const gameOverEnd = onlineClockChecksSource.indexOf("break;", gameOverStart);
 assert.ok(gameOverStart >= 0 && gameOverEnd > gameOverStart);
 const gameOverClient = onlineClockChecksSource.slice(gameOverStart, gameOverEnd + 6);
-assert.ok(gameOverClient.includes("message.message") && !gameOverClient.includes("message.clock"));
-for (const field of ["fen", "history", "moves", "finished"]) {
-  assert.ok(!gameOverClient.includes("message." + field), "Game-over client must not read " + field);
-}
+assert.ok(gameOverClient.includes("message.message") &&
+  gameOverClient.includes("applyServerState(message)"),
+  "A game-over message must restore the server's authoritative position before showing its result");
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));

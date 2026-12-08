@@ -299,6 +299,8 @@ function onServerMessage(event) {
       break;
     case "game_over":
       game.thinking = false;
+      // The player may have optimistically displayed a move the server rejected.
+      applyServerState(message);
       endGameAndRender(message.message);
       break;
     case "peer_disconnected":
