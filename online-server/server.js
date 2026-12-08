@@ -183,10 +183,10 @@ function finishGame(room, message) {
   pauseRoomClock(room);
   room.finished = true;
 
-  const clock = clockSnapshot(room);
+  const snapshot = roomSnapshot(room);
 
   for (const player of room.players) {
-    send(player?.ws, { type: "game_over", message, clock });
+    send(player?.ws, { type: "game_over", message, ...snapshot });
   }
 }
 
