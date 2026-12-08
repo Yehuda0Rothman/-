@@ -3412,6 +3412,13 @@ function onServerMessage(event) {
       !message.seatFreed);
       break;
     case "room_error":
+      if (typeof message.fen === "string") {
+        applyServerState(message);
+        if (message.finished && message.endMessage) {
+          endGameAndRender(message.endMessage);
+          break;
+        }
+      }
       setStatus(message.message);
       showOnlineInfo(message.message);
       break;
