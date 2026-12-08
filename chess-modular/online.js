@@ -277,7 +277,7 @@ function onServerMessage(event) {
     case "game_over":
       setOnlineClock(message.clock);
       game.thinking = false;
-      endGame(message.message || "המשחק הסתיים.");
+      endGame(message.message);
       render();
       break;
     case "peer_disconnected":
@@ -288,8 +288,8 @@ function onServerMessage(event) {
         : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
       break;
     case "room_error":
-      setStatus(message.message || "לא ניתן להצטרף לחדר.");
-      showOnlineInfo(message.message || "שגיאה בחדר.");
+      setStatus(message.message);
+      showOnlineInfo(message.message);
       break;
   }
 }
