@@ -749,8 +749,7 @@ function returnToSetup() {
   resetGamePosition(false);
   ui.setupMode.value = nextMode;
   ui.setupColor.value = game.playerColor;
-  ui.setupDepthRow.hidden = nextMode !== "computer";
-  ui.setupColorRow.hidden = nextMode !== "computer";
+  ui.setupDepthRow.hidden = ui.setupColorRow.hidden = nextMode !== "computer";
   ui.gameApp.hidden = true;
   ui.setupScreen.hidden = false;
 }
@@ -831,8 +830,7 @@ ui.flip.addEventListener("click", () => {
 
 ui.setupMode.addEventListener("change", () => {
   const computerMode = ui.setupMode.value === "computer";
-  ui.setupDepthRow.hidden = !computerMode;
-  ui.setupColorRow.hidden = !computerMode;
+  ui.setupDepthRow.hidden = ui.setupColorRow.hidden = !computerMode;
 });
 
 ui.setupTime.addEventListener("change", () => {
@@ -862,8 +860,7 @@ function startConfiguredGame() {
 }
 
 ui.startGame.addEventListener("click", startConfiguredGame);
-ui.setupDepthRow.hidden = ui.setupMode.value !== "computer";
-ui.setupColorRow.hidden = ui.setupMode.value !== "computer";
+ui.setupDepthRow.hidden = ui.setupColorRow.hidden = ui.setupMode.value !== "computer";
 ui.setupIncrement.disabled = Number(ui.setupTime.value) === 0;
 
 game.history = [toFEN(game.position)];
