@@ -604,8 +604,8 @@ function computerMove() {
     } catch (error) {
       // אם החיפוש נכשל, משחררים את הממשק במקום להשאיר את המשחק במצב "חושב".
       game.thinking = false;
-      setStatus("החישוב של המחשב נכשל. אפשר לנסות שוב.");
       render();
+      setStatus("החישוב של המחשב נכשל. אפשר לנסות שוב.");
       return;
     }
 
