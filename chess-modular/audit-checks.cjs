@@ -2740,7 +2740,12 @@ assert.ok(aiSource.includes("orderMoves(position, rootMoves, search.useFullMoveO
 
 // Temporary benchmark: validate lone-king ordering gains across both sides and material types.
 run(`
-var benchmarkOriginalOrderMoves = orderMoves;
+var benchmarkOriginalOrderMoves = function(position, moves) {
+  return moves
+    .map(move => ({ move, score: moveOrderScore(position, move) }))
+    .sort((a, b) => b.score - a.score)
+    .map(item => item.move);
+};
 var benchmarkFullOrderMoves = function(position, moves) {
   return moves
     .map(move => ({ move, score: evaluate(move.nextPosition) }))
