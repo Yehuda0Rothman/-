@@ -491,7 +491,7 @@ function searchRoot(position, rootMoves, search) {
 // בסוף מחזירים את המהלך, העומק שהושלם, מספר העמדות שנבדקו ומשך החיפוש.
 function findBestMove(position, maxDepth, history) {
   // עומק החיפוש כבר נבדק במסך ההגדרות לפני הקריאה לכאן.
-  const startTime = Date.now();
+  const startTime = performance.now();
   const search = createSearchState(position, history);
 
   let rootMoves = generateLegalMoves(position);
@@ -521,5 +521,5 @@ function findBestMove(position, maxDepth, history) {
   }
 
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
-  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
+  return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: performance.now() - startTime };
 }
