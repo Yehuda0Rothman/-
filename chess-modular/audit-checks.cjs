@@ -619,9 +619,9 @@ assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
 // Exercise the actual HTTP handler: method checks happen before /health,
 // and HEAD responses never include bodies for success or error statuses.
-const hostSource = fs.readFileSync("../server.js", "utf8");
-const sendResponseFunction = hostSource.match(/function sendResponse\\(request, response, statusCode, headers, body = ""\\) \\{[\\s\\S]*?\\n\\}/);
-const handleRequestFunction = hostSource.match(/function handleRequest\\(request, response\\) \\{[\\s\\S]*?\\n\\}/);
+const httpHostSource = fs.readFileSync("../server.js", "utf8");
+const sendResponseFunction = httpHostSource.match(/function sendResponse\\(request, response, statusCode, headers, body = ""\\) \\{[\\s\\S]*?\\n\\}/);
+const handleRequestFunction = httpHostSource.match(/function handleRequest\\(request, response\\) \\{[\\s\\S]*?\\n\\}/);
 assert.ok(sendResponseFunction && handleRequestFunction, "Missing testable HTTP request handlers");
 const httpResponseCases = run(`
 (() => {
