@@ -19,6 +19,7 @@ const publicFiles = new Map([
   ["/online.js", "online.js"],
   ["/knight.svg", "knight.svg"],
 ]);
+const plainTextContentType = "text/plain; charset=utf-8";
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -30,7 +31,7 @@ const server = http.createServer((request, response) => {
   const pathname = new URL(request.url || "/", "http://localhost").pathname;
 
   if (pathname === "/health") {
-    response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    response.writeHead(200, { "content-type": plainTextContentType });
     response.end("ok");
     return;
   }
@@ -43,7 +44,7 @@ const server = http.createServer((request, response) => {
 
   const fileName = publicFiles.get(pathname);
   if (!fileName) {
-    response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    response.writeHead(404, { "content-type": plainTextContentType });
     response.end("Not found");
     return;
   }
@@ -51,7 +52,7 @@ const server = http.createServer((request, response) => {
   const filePath = path.join(siteDirectory, fileName);
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+      response.writeHead(500, { "content-type": plainTextContentType });
       response.end("Could not load the game file");
       return;
     }
