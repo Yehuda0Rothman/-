@@ -1881,6 +1881,40 @@ assert.deepEqual(Array.from(staleSocketEvents.sent, item => [item.socketIsCurren
 assert.deepEqual(Array.from(staleSocketEvents.received), ["current-message"]);
 assert.deepEqual(Array.from(staleSocketEvents.statuses), ["שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב."]);
 assert.equal(staleSocketEvents.currentSocketIsActive, true);
+
+// Closing/error events after game_over must not overwrite the confirmed result.
+const finalResultSocketEvents = run(`
+(() => {
+  let socket = null;
+  const online = { active: false, ready: false, color: null };
+  const game = { clock: { initialMs: 300000, incrementMs: 0 }, finished: true };
+  const location = { protocol: "https:", host: "shach.onrender.com" };
+  const sockets = [], statuses = [];
+  class FakeWebSocket {
+    static OPEN = 1;
+    static CLOSING = 2;
+    constructor(url) { this.url = url; this.listeners = {}; sockets.push(this); }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+  }
+  const WebSocket = FakeWebSocket;
+  const sessionStorage = { getItem: () => null };
+  function leaveOnlineGame() { socket = null; online.active = false; }
+  function resetGameState() {}
+  function render() {}
+  function setStatus(message) { statuses.push(message); }
+  function send() {}
+  function onServerMessage() {}
+  function handleOnlineDisconnect(message) { statuses.push(message); }
+  ${startOnlineGameFunction[0]}
+  startOnlineGame("create", "");
+  sockets[0].listeners.error();
+  sockets[0].listeners.close();
+  return statuses;
+})()
+`);
+assert.deepEqual(Array.from(finalResultSocketEvents), [],
+  "Socket error/close events must not replace the final game result");
+
 const gameOverBranch = onlineSource.match(/case "game_over":[\s\S]*?break;/);
 assert.ok(gameOverBranch?.[0].includes("endGameAndRender(message.message);"));
 assert.ok(!gameOverBranch[0].includes("render();"));
