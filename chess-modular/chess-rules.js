@@ -70,6 +70,7 @@ const KING_STEPS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]
 const BISHOP_DIRECTIONS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ROOK_DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const QUEEN_DIRECTIONS = [...BISHOP_DIRECTIONS, ...ROOK_DIRECTIONS];
+const CASTLING_ROOK_COLUMNS = { 2: [0, 3], 6: [7, 5] };
 // הסבר: הכלים שרגלי יכול להפוך אליהם כשהוא מגיע לקצה הלוח.
 const PROMOTION_PIECES = ["Q", "R", "B", "N"];
 
@@ -633,8 +634,7 @@ function makeMove(position, move) {
 
   // Castling: the king moves two squares, so move the rook next to it.
   if (isKing && Math.abs(toCol - fromCol) === 2) {
-    const rookFromCol = toCol === 6 ? 7 : 0;
-    const rookToCol = toCol === 6 ? 5 : 3;
+    const [rookFromCol, rookToCol] = CASTLING_ROOK_COLUMNS[toCol];
     board[fromRow][rookToCol] = board[fromRow][rookFromCol];
     board[fromRow][rookFromCol] = null;
   }
