@@ -1259,7 +1259,7 @@ assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
   "The client begins room creation in the not-ready state");
 
 // A player rejoining a finished room must see the stored result, not a waiting message.
-const onRoomEnteredFunction = onlineClockChecksSource.match(/function onRoomEntered\\(message\\) \\{[\\s\\S]*?\\n\\}/);
+const onRoomEnteredFunction = onlineClockChecksSource.match(/function onRoomEntered\(message\) \{[\s\S]*?\n\}/);
 assert.ok(onRoomEnteredFunction && onRoomEnteredFunction[0].includes("message.endMessage"));
 const reconnectResult = run(`
 (() => {
