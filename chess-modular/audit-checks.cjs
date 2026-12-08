@@ -481,6 +481,38 @@ assert.deepEqual(Array.from(setupVisibility.online), [true, true]);
 const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
 assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
 
+// The computer-turn predicate is shared by move scheduling and the async search guard.
+const isComputerTurnFunction = gameSource.match(/function isComputerTurn\(\) \{[\s\S]*?\n\}/);
+assert.ok(isComputerTurnFunction, "Missing computer-turn predicate");
+const computerTurnCases = run(`
+(() => {
+  const game = { started: true, finished: false, mode: "computer", position: { turn: "b" }, playerColor: "w" };
+  const online = { active: false };
+  ${isComputerTurnFunction[0]}
+  const computer = isComputerTurn();
+  game.position.turn = "w";
+  const human = isComputerTurn();
+  game.position.turn = "b";
+  game.finished = true;
+  const finished = isComputerTurn();
+  game.finished = false;
+  online.active = true;
+  const onlineGame = isComputerTurn();
+  online.active = false;
+  game.mode = "local";
+  const localGame = isComputerTurn();
+  game.mode = "computer";
+  game.started = false;
+  const setup = isComputerTurn();
+  return [computer, human, finished, onlineGame, localGame, setup];
+})()
+`);
+assert.deepEqual(Array.from(computerTurnCases), [true, false, false, false, false, false]);
+const computerMoveFunction = gameSource.match(/function computerMove\(\) \{[\s\S]*?\n\}/);
+assert.ok(computerMoveFunction?.[0].includes("if (!isComputerTurn()) return;"));
+assert.ok(computerMoveFunction[0].includes("if (!game.thinking || !isComputerTurn()) return;"),
+  "The async search must still reject stale scheduled moves");
+
 // The timestamp is the source of truth for whether a server clock is running.
 const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
 const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
