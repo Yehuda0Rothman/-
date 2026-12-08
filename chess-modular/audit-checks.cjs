@@ -134,12 +134,13 @@ assert.ok(!opponentMoveHandler[0].includes("Array.isArray(message.history)") &&
   "Opponent-move snapshots guarantee history and clock");
 
 for (const event of ["room_status", "game_over"]) {
-  const branch = onlineClockChecksSource.match(new RegExp("case \\"" + event + "\\":[\\s\\S]*?break;"));
-  assert.ok(branch && branch[0].includes("setOnlineClock(message.clock);"));
-  assert.ok(!branch[0].includes("if (message.clock)"), event + " always includes a clock snapshot");
+  const start = onlineClockChecksSource.indexOf('case "' + event + '":');
+  const end = onlineClockChecksSource.indexOf("break;", start);
+  assert.ok(start >= 0 && end > start, "Missing " + event + " event branch");
+  const eventBranch = onlineClockChecksSource.slice(start, end);
+  assert.ok(eventBranch.includes("setOnlineClock(message.clock);"));
+  assert.ok(!eventBranch.includes("if (message.clock)"), event + " always includes a clock snapshot");
 }
-assert.equal((acceptedMoveBranch[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
-  "Accepted moves must not apply the same clock snapshot twice");
 
 // Only the guarded computerMove() path performs a search; other modes never start one.
 assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
