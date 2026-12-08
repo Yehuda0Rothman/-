@@ -3,6 +3,12 @@ name: SHACH audit fixes checks
 on:
   push:
     branches: ["main"]
+    paths:
+      - "chess-modular/**"
+      - "SHACH-ALL-IN-ONE.html"
+      - "online-server/**"
+      - "server.js"
+      - ".github/workflows/shach-audit-fixes-checks.yml"
   pull_request:
     branches: ["main"]
     paths:
