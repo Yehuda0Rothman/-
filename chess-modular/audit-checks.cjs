@@ -197,7 +197,7 @@ const localSocketDisconnectBehavior = run(`
   return { ready: online.ready, opponentDisconnected: online.opponentDisconnected, renders };
 })()
 `);
-assert.deepEqual(localSocketDisconnectBehavior, { ready: false, opponentDisconnected: false, renders: 1 });
+assert.deepEqual(JSON.parse(JSON.stringify(localSocketDisconnectBehavior)), { ready: false, opponentDisconnected: false, renders: 1 });
 
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
