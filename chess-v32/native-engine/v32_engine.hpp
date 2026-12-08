@@ -135,7 +135,6 @@ public:
     // Load a large, versioned experience database used only to improve move ordering.
     bool loadExperienceFile(const std::string& path, std::string* error = nullptr);
     [[nodiscard]] std::size_t experienceEntries() const { return experience_.size(); }
-    [[nodiscard]] int experiencePriority(const Position& position, const Move& move) const;
     void requestStop() { stop_.store(true, std::memory_order_relaxed); }
     void resetStop() { stop_.store(false, std::memory_order_relaxed); }
     [[nodiscard]] SearchResult search(Position position, const SearchLimits& limits);
