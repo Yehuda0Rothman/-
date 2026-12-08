@@ -3146,13 +3146,8 @@ function setAddress(url) {
 }
 
 /** Replaces our game with the server's copy (the server is always right). */
-// הסבר: "סנכרון" — מחליפים את מצב המשחק שלנו במה שהשרת שלח.
-// בודקים כל שדה בנפרד, כי לא כל הודעה מכילה את כולם:
-//   • fen — העמדה הנוכחית.
-//   • history — כל העמדות עד כה. אם אין היסטוריה אבל יש fen,
-//     ההיסטוריה היא רק העמדה הזו.
-//   • moves — רשימת המהלכים.
-//   • finished — האם המשחק נגמר.
+// הסבר: מחליפים את מצב המשחק בתמונת מצב מלאה מהשרת.
+// כל תמונה כוללת FEN, היסטוריה, מהלכים, מצב סיום ונתוני שעון.
 // בסוף מבטלים בחירה ומציירים מחדש.
 function applyServerState(message) {
   game.position = parseFEN(message.fen);
@@ -3183,12 +3178,11 @@ function sendOnlineMove(uci) {
 }
 // מציג את הגדרות הזמן שנקבעו לחדר על ידי יוצר החדר.
 function describeRoomClock(clock) {
-  const initialMs = Number(clock?.initialMs) || 0;
-  const incrementMs = Number(clock?.incrementMs) || 0;
+  const { initialMs, incrementMs } = clock;
   if (!initialMs) return "ללא הגבלת זמן";
-  const minutes = Math.round(initialMs / 60000);
+  const minutes = initialMs / 60000;
   const duration = minutes === 1 ? "דקה אחת" : minutes + " דקות";
-  const increment = Math.round(incrementMs / 1000);
+  const increment = incrementMs / 1000;
   return duration + (increment ? " + " + increment + " שניות תוספת" : " ללא תוספת");
 }
 
@@ -3267,8 +3261,8 @@ function onRoomEntered(message) {
   onlineUi.roomCode.value = message.room;
 
   // ההגדרות שנשלחות מהשרת הן הקובעות, גם אם המצטרף בחר זמן אחר.
-  game.clock.initialMs = Number(message.clock.initialMs) || 0;
-  game.clock.incrementMs = Number(message.clock.incrementMs) || 0;
+  game.clock.initialMs = message.clock.initialMs;
+  game.clock.incrementMs = message.clock.incrementMs;
 
   const shareLink = location.protocol === "file:"
     ? new URL("https://shach.onrender.com/")
@@ -3384,7 +3378,7 @@ function onServerMessage(event) {
 
 /** action is "create" (new room) or "join" (existing room code). */
 // הסבר: מתחילה משחק מקוון — יצירת חדר חדש או הצטרפות לחדר קיים.
-//   1. newGame() עוזרת לצאת מחדר פעיל אם יש כזה, ומתחילה מעמדת הפתיחה.
+//   1. אם יש חדר מקוון פעיל, עוזבים אותו ומאפסים את המשחק.
 //   2. החיבור נפתח באותה כתובת שממנה נטען האתר. שרת SHACH מעביר
 //      אותו מבפנים לשרת המשחק המקוון.
 //   3. בוחרים פרוטוקול: אם הדף מאובטח (https) — חייבים חיבור מאובטח
