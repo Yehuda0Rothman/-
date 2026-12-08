@@ -291,10 +291,10 @@ function onServerMessage(event) {
       break;
     case "peer_disconnected":
       online.ready = false;
+      render();
       setStatus(message.seatFreed
         ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
         : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
-      render();
       break;
     case "room_error":
       setStatus(message.message || "לא ניתן להצטרף לחדר.");
@@ -361,8 +361,8 @@ function startOnlineGame(action, room) {
     // Ignore old sockets we closed ourselves.
     if (socket === thisSocket && online.active) {
       online.ready = false;
-      setStatus("החיבור לשרת נסגר. רענן את הדף כדי לנסות שוב.");
       render();
+      setStatus("החיבור לשרת נסגר. רענן את הדף כדי לנסות שוב.");
     }
   });
   thisSocket.addEventListener("error", () => {
