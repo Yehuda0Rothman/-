@@ -382,7 +382,7 @@ assert.ok(
   "Online mode must not unconditionally hide a valid draw-claim button"
 );
 // Repetition-key and material helpers are shared from chess-rules.js.
-const materialDrawResults = run(\`
+const materialDrawResults = run(`
 (() => {
   const sameColorBishops = parseFEN("5b1k/8/8/8/8/8/8/K1B5 w - - 0 1");
   const oppositeColorBishops = parseFEN("7k/5b2/8/8/8/8/8/K1B5 w - - 0 1");
@@ -397,7 +397,7 @@ const materialDrawResults = run(\`
     insufficientMaterial(bishopAndKnight.board)
   ];
 })()
-\`);
+`);
 assert.deepEqual(Array.from(materialDrawResults), [true, false, true, false, false]);
 
 
