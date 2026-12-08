@@ -2013,12 +2013,13 @@ function quiescence(position, alpha, beta, ply, search, qPly, positionKey) {
 
   if (inCheck) {
     // בשח חייבים לבדוק את כל ההתחמקויות החוקיות, גם מהלכים שקטים.
-    moves = orderMoves(position, generateLegalMoves(position));
+    moves = generateLegalMoves(position);
     if (moves.length === 0) return -(MATE_SCORE - ply);
   }
 
   // מט נבדק לפני תיקו אוטומטי, כדי שמט לא יהפוך בטעות לתיקו.
   if (isSearchDraw(position, search, positionKey)) return 0;
+  if (inCheck) moves = orderMoves(position, moves);
 
   // גם חזרה שלישית מאפשרת לשחקן לבחור בתיקו, אפילו כשהוא בשח.
   if (canClaimDraw && alpha < 0) alpha = 0;
@@ -2201,10 +2202,11 @@ function findBestMove(position, maxDepth, history = []) {
   const startTime = Date.now();
   const search = createSearchState(position, history);
 
-  let rootMoves = orderMoves(position, generateLegalMoves(position));
+  let rootMoves = generateLegalMoves(position);
   if (rootMoves.length === 0 || isSearchDraw(position, search, search.rootKey)) {
     return { move: null, score: 0, depth: 0, nodes: 0, timeMs: 0 };
   }
+  rootMoves = orderMoves(position, rootMoves);
 
   let bestMove = rootMoves[0];
   let bestScore = 0;
