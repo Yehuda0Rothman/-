@@ -563,7 +563,7 @@ assert.ok(gameSource.includes("if (drawReason && result.score <= 0)"), "findBest
 
 // Search duration is measurement only and uses the same monotonic clock as the game.
 assert.ok(!aiSource.includes("Date.now()"), "Search timing must not depend on adjustable system time");
-assert.equal((aiSource.match(/performance\\.now\\(\\)/g) || []).length, 2,
+assert.equal((aiSource.match(/performance\.now\(\)/g) || []).length, 2,
   "The search measures elapsed time with exactly one monotonic start/end pair");
 
 // The engine still returns a legal move using iterative maxPly.
