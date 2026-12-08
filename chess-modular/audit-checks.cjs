@@ -389,10 +389,14 @@ for (const payload of gameOverPayloads.sent) {
   assert.equal(payload.message, "המשחק הסתיים.");
   assert.equal(payload.clock.running, false);
 }
-const gameOverClient = onlineClockChecksSource.match(/case "game_over":[\\s\\S]*?break;/);
-assert.ok(gameOverClient && gameOverClient[0].includes("message.message") && gameOverClient[0].includes("message.clock"));
-assert.ok(!/message\\.(?:fen|history|moves|finished)/.test(gameOverClient[0]),
-  "The client does not consume a full final room snapshot");
+const gameOverStart = onlineClockChecksSource.indexOf('case "game_over":');
+const gameOverEnd = onlineClockChecksSource.indexOf("break;", gameOverStart);
+assert.ok(gameOverStart >= 0 && gameOverEnd > gameOverStart);
+const gameOverClient = onlineClockChecksSource.slice(gameOverStart, gameOverEnd + 6);
+assert.ok(gameOverClient.includes("message.message") && gameOverClient.includes("message.clock"));
+for (const field of ["fen", "history", "moves", "finished"]) {
+  assert.ok(!gameOverClient.includes("message." + field), "Game-over client must not read " + field);
+}
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
