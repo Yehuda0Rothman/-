@@ -296,16 +296,13 @@ function joinGameRoom(ws, message) {
   const id = String(message.room || "").toUpperCase();
 
   if (!ROOM_CODE_PATTERN.test(id)) {
-    send(ws, { type: "room_error", message: "קוד החדר אינו תקין." });
+    sendRoomError(ws, "קוד החדר אינו תקין.");
     return;
   }
 
   const room = rooms.get(id);
   if (!room) {
-    send(ws, {
-      type: "room_error",
-      message: "החדר לא נמצא. בקש מהמארח ליצור חדר חדש."
-    });
+    sendRoomError(ws, "החדר לא נמצא. בקש מהמארח ליצור חדר חדש.");
     return;
   }
 
@@ -315,16 +312,13 @@ function joinGameRoom(ws, message) {
   if (token) {
     color = room.players.findIndex(player => player?.token === token);
     if (color < 0) {
-      send(ws, {
-        type: "room_error",
-        message: "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי."
-      });
+      sendRoomError(ws, "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי.");
       return;
     }
   } else {
     color = room.players[0] === null ? 0 : room.players[1] === null ? 1 : -1;
     if (color < 0) {
-      send(ws, { type: "room_error", message: "החדר מלא. אפשר להצטרף רק שני שחקנים." });
+      sendRoomError(ws, "החדר מלא. אפשר להצטרף רק שני שחקנים.");
       return;
     }
     token = createToken();
