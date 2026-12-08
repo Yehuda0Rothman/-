@@ -634,10 +634,7 @@ function computerMove() {
 
     // שומרים את צבע המחשב לפני המהלך, כי אחרי ביצועו תור האדם.
     const computerColor = game.position.turn;
-    if (result.move && !playMove(result.move)) {
-      render();
-      return;
-    }
+    if (result.move && !playMove(result.move)) return;
     if (result.move) updateAnalysisBar(computerColor === "w" ? result.score : -result.score);
     afterMove();
   }, 30);
