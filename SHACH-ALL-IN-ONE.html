@@ -3210,7 +3210,7 @@ function applyServerState(message) {
 // (readyState === OPEN). אם לא — מציגים הודעת שגיאה במקום לקרוס.
 // JSON.stringify הופך את האובייקט לטקסט, כי ברשת שולחים רק טקסט.
 function send(payload) {
-  if (!socket || socket.readyState !== WebSocket.OPEN) {
+  if (socket?.readyState !== WebSocket.OPEN) {
     setStatus("החיבור נותק. רענן את הדף כדי להתחבר מחדש.");
     return;
   }
@@ -3224,8 +3224,8 @@ function sendOnlineMove(uci) {
 }
 // מציג את הגדרות הזמן שנקבעו לחדר על ידי יוצר החדר.
 function describeRoomClock(clock) {
-  const initialMs = Number(clock && clock.initialMs) || 0;
-  const incrementMs = Number(clock && clock.incrementMs) || 0;
+  const initialMs = Number(clock?.initialMs) || 0;
+  const incrementMs = Number(clock?.incrementMs) || 0;
   if (!initialMs) return "ללא הגבלת זמן";
   const minutes = Math.round(initialMs / 60000);
   const duration = minutes === 1 ? "דקה אחת" : minutes + " דקות";
@@ -3255,11 +3255,11 @@ function leaveOnlineGame() {
   const roomCode = onlineUi.roomCode.value.trim().toUpperCase();
 
   // הודעת leave מפנה את המקום בחדר לפני סגירת החיבור.
-  if (oldSocket && oldSocket.readyState === WebSocket.OPEN) {
+  if (oldSocket?.readyState === WebSocket.OPEN) {
     oldSocket.send(JSON.stringify({ type: "leave" }));
   }
   socket = null;
-  if (oldSocket && oldSocket.readyState < WebSocket.CLOSING) {
+  if (oldSocket?.readyState < WebSocket.CLOSING) {
     oldSocket.close(1000, "Player left the room");
   }
 
