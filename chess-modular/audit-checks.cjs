@@ -8,9 +8,10 @@ let mockedClockTime = 1000;
 const context = vm.createContext({ console, Math, Date, performance: { now: () => mockedClockTime } });
 const run = (source) => vm.runInContext(source, context);
 
-for (const file of ["chess-rules.js", "ai.js"]) {
-  run(fs.readFileSync(file, "utf8"));
-}
+const rulesSource = fs.readFileSync("chess-rules.js", "utf8");
+const aiSource = fs.readFileSync("ai.js", "utf8");
+run(rulesSource);
+run(aiSource);
 
 // Perft: standard opening-position counts.
 run(`
@@ -213,6 +214,37 @@ const castleOrdering = run(`
 })()
 `);
 assert.equal(castleOrdering, 2);
+// The castling rook mapping is shared by move execution and move ordering.
+const castlingColumnMappings = run("[CASTLING_ROOK_COLUMNS[6], CASTLING_ROOK_COLUMNS[2]]");
+assert.deepEqual(Array.from(castlingColumnMappings, columns => Array.from(columns)), [[7, 5], [0, 3]]);
+const castleRookPositions = run(`
+(() => {
+  const cases = [
+    { fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", row: 7, rook: "R" },
+    { fen: "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", row: 0, rook: "r" }
+  ];
+  return cases.map(({ fen, row, rook }) => {
+    const position = parseFEN(fen);
+    return [6, 2].map(kingTarget => {
+      const move = generateLegalMoves(position).find(candidate =>
+        candidate.fromRow === row && candidate.fromCol === 4 && candidate.toCol === kingTarget
+      );
+      const board = move.nextPosition.board[row];
+      const [rookFrom, rookTo] = CASTLING_ROOK_COLUMNS[kingTarget];
+      return [board[rookTo], board[rookFrom], rook];
+    });
+  });
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(castleRookPositions)), [
+  [["R", null, "R"], ["R", null, "R"]],
+  [["r", null, "r"], ["r", null, "r"]]
+]);
+const makeMoveSource = rulesSource.match(/function makeMove\(position, move\) \{[\s\S]*?\n\}/);
+const moveOrderSource = aiSource.match(/function moveOrderScore\(position, move\) \{[\s\S]*?\n\}/);
+assert.ok(makeMoveSource?.[0].includes("CASTLING_ROOK_COLUMNS[toCol]"));
+assert.ok(moveOrderSource?.[0].includes("CASTLING_ROOK_COLUMNS[toCol]"));
+
 // The 50-move rule remains a claim option, not an automatic draw.
 const fiftyMoveSearchScore = run(`
 (() => {
