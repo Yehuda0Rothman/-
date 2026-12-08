@@ -69,8 +69,9 @@ function clockSnapshot(room) {
   const now = Date.now();
   const remaining = room.clock.remainingMs.slice();
   const activeSide = room.game.turn() === "w" ? 0 : 1;
+  const running = room.clock.startedAt !== null && !room.finished;
 
-  if (room.clock.startedAt !== null && !room.finished) {
+  if (running) {
     remaining[activeSide] = Math.max(
       0,
       remaining[activeSide] - (now - room.clock.startedAt)
@@ -82,7 +83,7 @@ function clockSnapshot(room) {
     incrementMs: room.clock.incrementMs,
     remaining,
     activeColor: room.game.turn(),
-    running: room.clock.startedAt !== null && !room.finished,
+    running,
     serverNow: now
   };
 }
