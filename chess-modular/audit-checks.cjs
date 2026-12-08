@@ -2576,4 +2576,67 @@ const mediumStyles = styleSource.slice(mediumStart, phoneStart);
 assert.ok(!mediumStyles.includes("grid-template-columns:"));
 assert.ok(!mediumStyles.includes("grid-template-areas:"));
 
+// A lone-king ending uses full evaluation for move ordering; ordinary middlegames keep the cheap incremental path.
+const loneKingOrderingMode = run(`
+(() => {
+  const cases = [
+    { name: "opening", fen: START_FEN },
+    { name: "passed-pawn", fen: "7k/P7/8/8/8/8/8/4K3 w - - 0 1" },
+    { name: "rook-vs-king-white", fen: "2k5/8/8/8/8/8/8/R3K3 w - - 0 1" },
+    { name: "queen-vs-king-black", fen: "4k3/8/8/8/8/8/8/3QK3 b - - 0 1" },
+    { name: "rook-vs-bishop", fen: "2k5/8/8/8/8/8/8/R3KB2 w - - 0 1" }
+  ];
+  return cases.map(({ name, fen }) => ({
+    name,
+    enabled: hasLoneKingEndgameMaterial(parseFEN(fen))
+  }));
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(loneKingOrderingMode)), [
+  { name: "opening", enabled: false },
+  { name: "passed-pawn", enabled: false },
+  { name: "rook-vs-king-white", enabled: true },
+  { name: "queen-vs-king-black", enabled: true },
+  { name: "rook-vs-bishop", enabled: false }
+]);
+
+// Full child-position scores are from the opponent's perspective, so the best move is sorted first by ascending score.
+const fullEndgameOrdering = run(`
+(() => {
+  const fens = [
+    "2k5/8/8/8/8/8/8/R3K3 w - - 0 1",
+    "2k5/8/8/8/8/8/8/R3K3 b - - 0 1"
+  ];
+  return fens.map(fen => {
+    const position = parseFEN(fen);
+    const moves = generateLegalMoves(position);
+    const ordered = orderMoves(position, moves, true);
+    const scores = ordered.map(move => evaluate(move.nextPosition));
+    return {
+      moveCount: moves.length,
+      sortedAscending: scores.every((score, index) =>
+        index === 0 || scores[index - 1] <= score
+      )
+    };
+  });
+})()
+`);
+assert.ok(fullEndgameOrdering.every(result => result.moveCount > 1 && result.sortedAscending),
+  "Full evaluation ordering must be ascending for both sides in lone-king endings");
+
+// Default ordering remains the fast incremental score outside the special endgame mode.
+const defaultOrderingParity = run(`
+(() => {
+  const position = parseFEN(START_FEN);
+  const moves = generateLegalMoves(position);
+  const ordered = orderMoves(position, moves);
+  const scores = ordered.map(move => moveOrderScore(position, move));
+  return scores.every((score, index) => index === 0 || scores[index - 1] >= score);
+})()
+`);
+assert.equal(defaultOrderingParity, true);
+assert.ok(aiSource.includes("search.useFullMoveOrdering = hasLoneKingEndgameMaterial(position);"));
+assert.ok(aiSource.includes("orderMoves(position, moves, search.useFullMoveOrdering)"));
+assert.ok(aiSource.includes("orderMoves(position, rootMoves, search.useFullMoveOrdering)"));
+
 console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
