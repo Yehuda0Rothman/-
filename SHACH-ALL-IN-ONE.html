@@ -2701,8 +2701,7 @@ function playMove(move) {
 
   if (!online.active && game.clock.enabled) {
     const index = movingColor === "w" ? 0 : 1;
-    const elapsed = game.clock.startedAt === null ? 0 : clockNow() - game.clock.startedAt;
-    game.clock.remainingMs[index] -= elapsed;
+    game.clock.remainingMs[index] = clockValue(movingColor);
 
     if (game.clock.remainingMs[index] <= 0) {
       finishOnTime(movingColor);
