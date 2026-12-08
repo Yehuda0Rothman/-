@@ -530,6 +530,74 @@ assert.deepEqual(JSON.parse(JSON.stringify(castleRookPositions)), [
   [["R", null, "R"], ["R", null, "R"]],
   [["r", null, "r"], ["r", null, "r"]]
 ]);
+
+// Castling is forbidden out of check, through check, or into an attacked square.
+const castlingSafety = run(`
+(() => {
+  const cases = [
+    { name: "out-of-check", fen: "4r1k1/8/8/8/8/8/8/4K2R w K - 0 1", target: 6, allowed: false },
+    { name: "through-check-kingside", fen: "4k3/5r2/8/8/8/8/8/4K2R w K - 0 1", target: 6, allowed: false },
+    { name: "into-check-kingside", fen: "4k1r1/8/8/8/8/8/8/4K2R w K - 0 1", target: 6, allowed: false },
+    { name: "through-check-queenside", fen: "4k3/3r4/8/8/8/8/8/R3K3 w Q - 0 1", target: 2, allowed: false },
+    { name: "into-check-queenside", fen: "2r1k3/8/8/8/8/8/8/R3K3 w Q - 0 1", target: 2, allowed: false },
+    { name: "clear-kingside", fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1", target: 6, allowed: true },
+    { name: "clear-queenside", fen: "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1", target: 2, allowed: true }
+  ];
+  return cases.map(({ name, fen, target, allowed }) => {
+    const position = parseFEN(fen);
+    const hasCastle = generateLegalMoves(position).some(move =>
+      move.fromRow === 7 && move.fromCol === 4 && move.toRow === 7 && move.toCol === target
+    );
+    return { name, expected: allowed, actual: hasCastle };
+  });
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(castlingSafety)), [
+  { name: "out-of-check", expected: false, actual: false },
+  { name: "through-check-kingside", expected: false, actual: false },
+  { name: "into-check-kingside", expected: false, actual: false },
+  { name: "through-check-queenside", expected: false, actual: false },
+  { name: "into-check-queenside", expected: false, actual: false },
+  { name: "clear-kingside", expected: true, actual: true },
+  { name: "clear-queenside", expected: true, actual: true }
+]);
+
+// Moving a rook away from its home corner, or capturing it there, removes that castling right.
+const castlingRightChanges = run(`
+(() => {
+  const cases = [
+    { name: "white-rook-leaves-a1", fen: "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", uci: "a1a2", right: "Q", expected: false, other: "K" },
+    { name: "white-rook-leaves-h1", fen: "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1", uci: "h1h2", right: "K", expected: false, other: "Q" },
+    { name: "white-queenside-rook-captured", fen: "r3k3/8/8/8/8/8/8/R3K2R b KQ - 0 1", uci: "a8a1", right: "Q", expected: false, other: "K" },
+    { name: "white-kingside-rook-captured", fen: "4k2r/8/8/8/8/8/8/R3K2R b KQ - 0 1", uci: "h8h1", right: "K", expected: false, other: "Q" },
+    { name: "black-queenside-rook-leaves", fen: "r3k2r/8/8/8/8/8/8/4K3 b kq - 0 1", uci: "a8a7", right: "q", expected: false, other: "k" },
+    { name: "black-kingside-rook-leaves", fen: "r3k2r/8/8/8/8/8/8/4K3 b kq - 0 1", uci: "h8h7", right: "k", expected: false, other: "q" },
+    { name: "black-queenside-rook-captured", fen: "r3k2r/8/8/8/8/8/8/R3K2R w kq - 0 1", uci: "a1a8", right: "q", expected: false, other: "k" },
+    { name: "black-kingside-rook-captured", fen: "r3k2r/8/8/8/8/8/8/R3K2R w kq - 0 1", uci: "h1h8", right: "k", expected: false, other: "q" }
+  ];
+  return cases.map(({ name, fen, uci, right, expected, other }) => {
+    const position = parseFEN(fen);
+    const move = generateLegalMoves(position).find(candidate => moveToUci(candidate) === uci);
+    if (!move) return { name, found: false };
+    return {
+      name,
+      found: true,
+      changedRight: move.nextPosition.castling[right],
+      otherRight: move.nextPosition.castling[other]
+    };
+  });
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(castlingRightChanges)), [
+  { name: "white-rook-leaves-a1", found: true, changedRight: false, otherRight: true },
+  { name: "white-rook-leaves-h1", found: true, changedRight: false, otherRight: true },
+  { name: "white-queenside-rook-captured", found: true, changedRight: false, otherRight: true },
+  { name: "white-kingside-rook-captured", found: true, changedRight: false, otherRight: true },
+  { name: "black-queenside-rook-leaves", found: true, changedRight: false, otherRight: true },
+  { name: "black-kingside-rook-leaves", found: true, changedRight: false, otherRight: true },
+  { name: "black-queenside-rook-captured", found: true, changedRight: false, otherRight: true },
+  { name: "black-kingside-rook-captured", found: true, changedRight: false, otherRight: true }
+]);
 const makeMoveSource = rulesSource.match(/function makeMove\(position, move\) \{[\s\S]*?\n\}/);
 const moveOrderSource = aiSource.match(/function moveOrderScore\(position, move\) \{[\s\S]*?\n\}/);
 assert.ok(makeMoveSource?.[0].includes("CASTLING_ROOK_COLUMNS[toCol]"));
