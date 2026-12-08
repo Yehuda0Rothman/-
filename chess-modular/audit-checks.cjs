@@ -647,6 +647,49 @@ const setupVisibility = run(`
 assert.deepEqual(Array.from(setupVisibility.computer), [false, false]);
 assert.deepEqual(Array.from(setupVisibility.online), [true, true]);
 
+// The same online-turn rule gates both legal moves and draw claims.
+const isOnlinePlayerTurnFunction = gameSource.match(/function isOnlinePlayerTurn\(\) \{[\\s\\S]*?\n\}/);
+const myColorFunction = gameSource.match(/function myColor\(\) \{[\\s\\S]*?\n\}/);
+const canPlayerMoveFunction = gameSource.match(/function canPlayerMove\(\) \{[\\s\\S]*?\n\}/);
+assert.ok(isOnlinePlayerTurnFunction && myColorFunction && canPlayerMoveFunction);
+assert.ok(canPlayerMoveFunction[0].includes("if (online.active) return isOnlinePlayerTurn();"));
+assert.ok(availableDrawFunction[0].includes("online.active && !isOnlinePlayerTurn()"));
+const onlineMoveCases = run(`
+(() => {
+  const game = { started: true, thinking: false, finished: false, mode: "online", playerColor: "w", position: { turn: "w" } };
+  const online = { active: true, ready: false, color: "w" };
+  ${myColorFunction[0]}
+  ${isOnlinePlayerTurnFunction[0]}
+  ${canPlayerMoveFunction[0]}
+  const waiting = canPlayerMove();
+  online.ready = true;
+  game.position.turn = "b";
+  const opponentTurn = canPlayerMove();
+  game.position.turn = "w";
+  const playerTurn = canPlayerMove();
+  online.active = false;
+  const noRoom = canPlayerMove();
+  return [waiting, opponentTurn, playerTurn, noRoom];
+})()
+`);
+assert.deepEqual(Array.from(onlineMoveCases), [false, false, true, false]);
+const onlineDrawCases = run(`
+(() => {
+  const game = { started: true, finished: false, position: { turn: "w", halfmoveClock: 100 } };
+  const online = { active: true, ready: false, color: "w" };
+  ${isOnlinePlayerTurnFunction[0]}
+  ${availableDrawFunction[0]}
+  const waiting = availableDrawClaimReason(0);
+  online.ready = true;
+  game.position.turn = "b";
+  const opponentTurn = availableDrawClaimReason(0);
+  game.position.turn = "w";
+  const playerTurn = availableDrawClaimReason(0);
+  return [waiting, opponentTurn, playerTurn];
+})()
+`);
+assert.deepEqual(Array.from(onlineDrawCases), [null, null, "כלל 50 המהלכים"]);
+
 const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
 assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
 
