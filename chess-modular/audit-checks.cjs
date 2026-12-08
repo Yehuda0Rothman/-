@@ -711,9 +711,9 @@ assert.ok(v32ArchiveWorkflow.includes('git add "$archive" "$source" "$readme" "$
 const v32PrCiWorkflow = fs.readFileSync("../.github/workflows/v32-native-engine-ci.yml", "utf8");
 assert.ok(v32PrCiWorkflow.includes("pull_request:"), "V32 source changes need PR validation");
 assert.ok(v32PrCiWorkflow.includes('"chess-v32/native-engine/**"'));
-assert.ok(v32PrCiWorkflow.includes("cmake -S chess-v32/native-engine"));
-assert.ok(v32PrCiWorkflow.includes("cmake --build"));
-assert.ok(v32PrCiWorkflow.includes("ctest --test-dir"));
+assert.ok(v32PrCiWorkflow.includes('unzip -q "$package" -d "$tmp"'));
+assert.ok(v32PrCiWorkflow.includes('cp chess-v32/native-engine/v32_engine.cpp "$native/v32_engine.cpp"'));
+assert.ok(v32PrCiWorkflow.includes('cmake -S "$V32_SOURCE_DIR"'));
 
 // Opaque origins must not connect to the room server. The game is served
 // from the official domain or a local HTTP address, not from file:// pages.
