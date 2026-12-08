@@ -2552,6 +2552,23 @@ var benchmarkFullOrderMoves = function(position, moves) {
     .sort((a, b) => a.score - b.score)
     .map(item => item.move);
 };
+var benchmarkSelectiveOrderMoves = function(position, moves) {
+  let whiteMaterial = 0, blackMaterial = 0;
+  for (const row of position.board) {
+    for (const piece of row) {
+      if (!piece) continue;
+      const value = PIECE_VALUES[typeOf(piece)];
+      if (piece === piece.toUpperCase()) whiteMaterial += value;
+      else blackMaterial += value;
+    }
+  }
+  const loneKingEndgame =
+    (whiteMaterial >= PIECE_VALUES.R && blackMaterial === 0) ||
+    (blackMaterial >= PIECE_VALUES.R && whiteMaterial === 0);
+  return loneKingEndgame
+    ? benchmarkFullOrderMoves(position, moves)
+    : benchmarkOriginalOrderMoves(position, moves);
+};
 `);
 const orderingBenchmarks = [
   { name: "starting-position", fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", depth: 4 },
@@ -2570,9 +2587,17 @@ for (const benchmark of orderingBenchmarks) {
   const fullResult = run(expression);
   const fullMs = Number(process.hrtime.bigint() - fullStart) / 1e6;
 
+  run("orderMoves = benchmarkSelectiveOrderMoves;");
+  const selectiveStart = process.hrtime.bigint();
+  const selectiveResult = run(expression);
+  const selectiveMs = Number(process.hrtime.bigint() - selectiveStart) / 1e6;
+
   assert.equal(fullResult.depth, baselineResult.depth);
   assert.equal(fullResult.score, baselineResult.score,
     "Changing only move order must not change the completed search score: " + benchmark.name);
+  assert.equal(selectiveResult.depth, baselineResult.depth);
+  assert.equal(selectiveResult.score, baselineResult.score,
+    "Selective ordering must preserve the completed search score: " + benchmark.name);
   const formatBenchMove = move => move
     ? "abcdefgh"[move.fromCol] + (8 - move.fromRow) +
       "abcdefgh"[move.toCol] + (8 - move.toRow) +
@@ -2583,8 +2608,9 @@ for (const benchmark of orderingBenchmarks) {
     depth: benchmark.depth,
     baseline: { nodes: baselineResult.nodes, elapsedMs: Number(baselineMs.toFixed(1)), move: formatBenchMove(baselineResult.move) },
     fullEvaluation: { nodes: fullResult.nodes, elapsedMs: Number(fullMs.toFixed(1)), move: formatBenchMove(fullResult.move) },
-    nodeChangePercent: Number(((fullResult.nodes / baselineResult.nodes - 1) * 100).toFixed(1)),
-    timeChangePercent: Number(((fullMs / baselineMs - 1) * 100).toFixed(1))
+    selectiveEvaluation: { nodes: selectiveResult.nodes, elapsedMs: Number(selectiveMs.toFixed(1)), move: formatBenchMove(selectiveResult.move) },
+    selectiveNodeChangePercent: Number(((selectiveResult.nodes / baselineResult.nodes - 1) * 100).toFixed(1)),
+    selectiveTimeChangePercent: Number(((selectiveMs / baselineMs - 1) * 100).toFixed(1))
   }));
 }
 run("orderMoves = benchmarkOriginalOrderMoves;");
