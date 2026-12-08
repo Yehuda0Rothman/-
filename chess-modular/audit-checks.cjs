@@ -29,6 +29,10 @@ assert.deepEqual(counts, [20, 400, 8902, 197281]);
 // FEN's halfmove and fullmove counters are explicit numeric fields.
 assert.deepEqual(Array.from(run('(() => { const position = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 42"); return [position.halfmoveClock, position.fullmoveNumber]; })()')), [100, 42]);
 
+// FEN side-to-move and en-passant fields are required and parsed directly.
+const fenMetadata = run('(() => { const position = parseFEN("rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq d6 7 23"); return [position.turn, position.enPassant.row, position.enPassant.col, position.halfmoveClock, position.fullmoveNumber]; })()');
+assert.deepEqual(Array.from(fenMetadata), ["w", 2, 3, 7, 23]);
+
 // hasLegalMove uses its own early-exit path and must agree on terminal positions.
 assert.equal(run('hasLegalMove(parseFEN(START_FEN))'), true);
 assert.equal(run('hasLegalMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"))'), false);
