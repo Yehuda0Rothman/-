@@ -540,6 +540,30 @@ const computerTurnCases = run(`
 })()
 `);
 assert.deepEqual(Array.from(computerTurnCases), [true, false, false, false, false, false]);
+const claimableDrawFunction = gameSource.match(/function claimableDrawReason\(repetitions\) \{[\s\S]*?\n\}/);
+const availableDrawFunction = gameSource.match(/function availableDrawClaimReason\(repetitions\) \{[\s\S]*?\n\}/);
+assert.ok(claimableDrawFunction && availableDrawFunction);
+const claimableDrawCases = run(`
+(() => {
+  const game = {
+    started: true,
+    finished: false,
+    mode: "computer",
+    playerColor: "w",
+    position: { turn: "b", halfmoveClock: 100 }
+  };
+  const online = { active: false, ready: false, color: null };
+  ${isComputerTurnFunction[0]}
+  ${availableDrawFunction[0]}
+  ${claimableDrawFunction[0]}
+  const computerTurn = claimableDrawReason(0);
+  game.position.turn = "w";
+  const humanTurn = claimableDrawReason(0);
+  return [computerTurn, humanTurn];
+})()
+`);
+assert.deepEqual(Array.from(claimableDrawCases), [null, "כלל 50 המהלכים"],
+  "Only the human should be offered a draw claim against the computer");
 const computerMoveFunction = gameSource.match(/function computerMove\(\) \{[\s\S]*?\n\}/);
 assert.ok(computerMoveFunction?.[0].includes("if (!isComputerTurn()) return;"));
 assert.ok(computerMoveFunction[0].includes("if (!game.thinking || !isComputerTurn()) return;"),
