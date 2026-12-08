@@ -235,14 +235,17 @@ function sendRoomStatus(room) {
     room.clock.startedAt = performance.now();
   }
 
-  const status = {
-    type: "room_status",
-    ready: count === 2,
-    clock: clockSnapshot(room)
-  };
-
-  for (const player of room.players) {
-    send(player?.ws, status);
+  const clock = clockSnapshot(room);
+  for (let color = 0; color < 2; color++) {
+    const player = room.players[color];
+    const opponent = room.players[1 - color];
+    send(player?.ws, {
+      type: "room_status",
+      // ready means the opponent's seat is reserved, not necessarily connected.
+      ready: Boolean(opponent),
+      opponentConnected: opponent?.ws?.readyState === WebSocket.OPEN,
+      clock
+    });
   }
   return count;
 }
@@ -358,7 +361,8 @@ function joinGameRoom(ws, message) {
 }
 
 function handleMove(ws, room, message) {
-  if (room.finished || connectedPlayers(room) !== 2) {
+  // A reserved opponent seat remains part of the game while its player reconnects.
+  if (room.finished || !room.players[1 - ws.color]) {
     sendRoomError(ws, "המשחק אינו מוכן לקבל מהלכים.");
     return;
   }
@@ -419,7 +423,7 @@ function handleMove(ws, room, message) {
 
   send(ws, { type: "move_accepted", ...state });
 
-  // The handler already verified that both players are connected.
+  // The opponent may be disconnected; the updated room state is sent on reconnect.
   const opponent = room.players[1 - ws.color];
   send(opponent.ws, { type: "opponent_move", uci, ...state });
 
