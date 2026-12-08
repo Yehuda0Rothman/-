@@ -1788,11 +1788,11 @@ function passedPawnBonus(position, isWhite, row, col) {
   return (pathIsClear ? bonus : Math.floor(bonus / 2)) * (isWhite ? 1 : -1);
 }
 
-// בונוס לסיום שבו לצד אחד יש כלים ולצד השני נשאר רק המלך.
+// בונוס לסיום שבו לצד אחד יש לפחות חומר בשווי צריח ולצד השני נשאר רק המלך.
 // המטרה: לקרב את המלך התוקף ולדחוק את המלך המתגונן אל שפת הלוח.
 function loneKingEndgameBonus(position, whiteMaterial, blackMaterial) {
-  const winnerColor = whiteMaterial >= 500 && blackMaterial === 0 ? "w"
-    : blackMaterial >= 500 && whiteMaterial === 0 ? "b"
+  const winnerColor = whiteMaterial >= PIECE_VALUES.R && blackMaterial === 0 ? "w"
+    : blackMaterial >= PIECE_VALUES.R && whiteMaterial === 0 ? "b"
     : null;
   if (!winnerColor) return 0;
 
