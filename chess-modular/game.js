@@ -794,9 +794,9 @@ function resign() {
     return;
   }
   if (game.mode === "local") {
-    const resigned = game.position.turn === "w" ? "הלבן" : "השחור";
-    const winner = game.position.turn === "w" ? "השחור" : "הלבן";
-    endGame(resigned + " נכנע — " + winner + " ניצח.");
+    endGame(game.position.turn === "w"
+      ? "הלבן נכנע — השחור ניצח."
+      : "השחור נכנע — הלבן ניצח.");
   } else {
     endGame("נכנעת — המחשב ניצח.");
   }
