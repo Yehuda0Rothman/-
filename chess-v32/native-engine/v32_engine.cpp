@@ -739,14 +739,15 @@ bool Engine::loadExperienceFile(const std::string& path, std::string* error) {
     for (std::uint32_t i = 0; i < count; ++i) {
         ExperienceEntry entry{};
         std::uint16_t priorityBits = 0;
+        std::uint32_t samples = 0;
         if (!readU64(entry.key) || !readU16(entry.moveCode) || !readU16(priorityBits)
-            || !readU32(entry.samples))
+            || !readU32(samples))
             return fail("truncated experience entries");
         entry.priority = static_cast<std::int16_t>(priorityBits);
         const int from = entry.moveCode & 63;
         const int to = (entry.moveCode >> 6) & 63;
         const int promotion = (entry.moveCode >> 12) & 7;
-        if (from == to || promotion > 5 || entry.priority < 0 || entry.priority > 16000 || entry.samples == 0)
+        if (from == to || promotion > 5 || entry.priority < 0 || entry.priority > 16000 || samples == 0)
             return fail("invalid experience entry");
         if (havePrevious && (entry.key < previous.key
             || (entry.key == previous.key && entry.moveCode <= previous.moveCode)))
@@ -786,10 +787,6 @@ int Engine::experienceBonusInRange(const Move& move, std::size_t begin, std::siz
         });
     if (it == last || it->moveCode != code) return 0;
     return it->priority;
-}
-
-int Engine::experiencePriority(const Position& position, const Move& move) const {
-    return experienceBonus(position, move);
 }
 
 void Engine::setHashSize(std::size_t hashMegabytes) {
