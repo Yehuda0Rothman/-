@@ -548,11 +548,12 @@ function onBoardClick(event) {
   const row = Number(square.dataset.row);
   const col = Number(square.dataset.col);
 
-  // Did the player click a target of the selected piece?
-  const choices = game.targets.filter(move => move.toRow === row && move.toCol === col);
-  if (choices.length > 0) {
-    // Promotion creates 4 moves to the same square; always choose the queen.
-    const move = choices.find(m => m.promotion === "Q") || choices[0];
+  // Find the clicked move; when promoting, choose the queen.
+  const move = game.targets.find(move =>
+    move.toRow === row && move.toCol === col &&
+    (move.promotion === null || move.promotion === "Q")
+  );
+  if (move) {
     if (!playMove(move)) return;
     if (online.active) sendOnlineMove(moveToUci(move));
     afterMove();
