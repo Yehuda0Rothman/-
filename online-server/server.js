@@ -410,7 +410,7 @@ function handleMessage(ws, raw) {
   }
 
   if (!message || typeof message !== "object") {
-    send(ws, { type: "room_error", message: "התקבלה הודעה לא תקינה." });
+    sendRoomError(ws, "התקבלה הודעה לא תקינה.");
     return;
   }
 
@@ -426,10 +426,7 @@ function handleMessage(ws, raw) {
 
   const room = rooms.get(ws.roomId);
   if (room?.players?.[ws.color]?.ws !== ws) {
-    send(ws, {
-      type: "room_error",
-      message: "החיבור לחדר אינו פעיל. פתח את קישור החדר מחדש."
-    });
+    sendRoomError(ws, "החיבור לחדר אינו פעיל. פתח את קישור החדר מחדש.");
     return;
   }
   if (message.type === "leave") {
