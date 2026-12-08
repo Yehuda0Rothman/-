@@ -132,6 +132,12 @@ def main():
         or status_payload.get("agent", {}).get("status")
         or "unknown"
     )
+    # Mask the key and make it available only to later steps in this ephemeral runner.
+    print("::add-mask::" + existing_key)
+    env_file = os.environ.get("GITHUB_ENV")
+    if env_file:
+        with open(env_file, "a", encoding="utf-8") as handle:
+            handle.write("MOLTBOOK_API_KEY=" + existing_key + "\\n")
     write_output(current_status)
     write_summary(current_status, not bool(os.environ.get("MOLTBOOK_API_KEY")))
     print("Moltbook registration step completed. Status: " + current_status)
