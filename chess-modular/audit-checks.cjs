@@ -52,15 +52,25 @@ assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { sco
 assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "w", { score: -75 })`), -75);
 assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { score: -75 })`), 75);
 
-// setOnlineClock changes stored state; its caller refreshes immediately only when
-// no render follows (the move_accepted message with a matching local position).
+// setOnlineClock changes stored state. An accepted move either:
+// - resynchronizes the full server state (which also updates the clock and renders), or
+// - keeps the local position and refreshes the clock directly.
 const onlineClockChecksSource = fs.readFileSync("online.js", "utf8");
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
 assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
+const applyServerState = onlineClockChecksSource.match(/function applyServerState\(message\) \{[\s\S]*?\n\}/);
+assert.ok(applyServerState && applyServerState[0].includes("if (message.clock) setOnlineClock(message.clock);") &&
+  applyServerState[0].includes("render();"),
+  "Full server-state resynchronization must update the clock and render");
 const acceptedMoveBranch = onlineClockChecksSource.match(/case "move_accepted":[\s\S]*?break;/);
-assert.ok(acceptedMoveBranch && acceptedMoveBranch[0].includes("else if (message.clock) updateClockDisplay();"),
-  "Accepted moves must refresh the clock when no render follows");
+assert.ok(acceptedMoveBranch && acceptedMoveBranch[0].includes("if (message.fen && toFEN(game.position) !== message.fen) applyServerState(message);") &&
+  acceptedMoveBranch[0].includes("else if (message.clock) {") &&
+  acceptedMoveBranch[0].includes("setOnlineClock(message.clock);") &&
+  acceptedMoveBranch[0].includes("updateClockDisplay();"),
+  "Accepted moves must refresh the clock either through full resync or directly when no render follows");
+assert.equal((acceptedMoveBranch[0].match(/setOnlineClock\(message\.clock\)/g) || []).length, 1,
+  "Accepted moves must not apply the same clock snapshot twice");
 
 // Only the guarded computerMove() path performs a search; other modes never start one.
 assert.equal((gameSource.match(/findBestMove\s*\(/g) || []).length, 1);
