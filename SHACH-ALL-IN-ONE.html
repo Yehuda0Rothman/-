@@ -2986,7 +2986,6 @@ function resetGameState() {
     : game.mode === "online" ? "צור חדר או הצטרף לחדר כדי להתחיל."
     : game.playerColor === "b" ? "משחק חדש — המחשב פותח בלבן."
     : "משחק חדש — אתה פותח בלבן.");
-  render();
 }
 
 // בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
@@ -3102,6 +3101,7 @@ function startConfiguredGame() {
   ui.gameApp.hidden = false;
   ui.setupScreen.hidden = true;
   resetGameState();
+  render();
 
   // אם בחרת לשחק בשחור, המחשב מתחיל במהלך הפתיחה בלבן.
   if (game.mode === "computer" && game.position.turn !== game.playerColor) {
