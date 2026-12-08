@@ -195,6 +195,7 @@ void Position::clear() {
     hash_ = 0;
     pawnHash_ = 0;
     history_.clear();
+    nullMoveDepth_ = 0;
 }
 
 int Position::encodePiece(int side, int type) const { return pieceCode(side, type); }
@@ -503,10 +504,11 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldHalfmove = halfmove_;
     undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
+    undo.oldNullMoveDepth = nullMoveDepth_;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
     epSquare_ = NO_SQUARE;
-    ++halfmove_;
-    if (side_ == BLACK) ++fullmove_;
+    // A null move is not a real ply: do not advance the game clocks or repetition history.
+    ++nullMoveDepth_;
     side_ ^= 1;
     hash_ ^= Z.side;
 }
@@ -518,6 +520,7 @@ void Position::unmakeNullMove(const Undo& undo) {
     halfmove_ = undo.oldHalfmove;
     fullmove_ = undo.oldFullmove;
     hash_ = undo.oldHash;
+    nullMoveDepth_ = undo.oldNullMoveDepth;
 }
 
 std::vector<Move> Position::legalMoves() {
@@ -543,6 +546,8 @@ bool Position::isLegalMove(const Move& move) {
 }
 
 int Position::repetitionCount() const {
+    // Repetition has no legal meaning inside a branch created by a synthetic null move.
+    if (nullMoveDepth_ != 0) return 0;
     int count = 0;
     const int reversible = std::min<int>(halfmove_ + 1, static_cast<int>(history_.size()));
     for (int i = 1; i <= reversible; ++i) if (history_[history_.size() - i] == hash_) ++count;
@@ -1091,7 +1096,7 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     ++nodes_;
     checkStop();
     const bool check = position.inCheck(position.side_);
-    if (position.halfmove_ >= 100) {
+    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
         if (!check || hasLegalMove(position)) return 0;
         return -MATE_SCORE + ply;
     }
@@ -1143,7 +1148,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     checkStop();
     const int originalAlpha = alpha;
     const bool check = position.inCheck(position.side_);
-    if (position.halfmove_ >= 100) {
+    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
         if (!check || hasLegalMove(position)) return 0;
         return -MATE_SCORE + ply;
     }
