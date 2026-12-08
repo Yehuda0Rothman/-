@@ -69,6 +69,62 @@ int main() {
     }
     std::cout << "PASS move/hash restoration\n";
 
+    // Repetition inside a speculative search line: makeMove records every node on
+    // the current branch, and unmakeMove must remove it before another branch.
+    Position repetition(start);
+    struct HistoryMove { Move move; Position::Undo undo; };
+    std::vector<HistoryMove> actualLine;
+    std::vector<HistoryMove> speculativeLine;
+    auto playForHistory = [](Position& pos, const char* uci, std::vector<HistoryMove>& line) {
+        bool parsed = false;
+        const Move wanted = Position::parseUciMove(uci, pos, &parsed);
+        if (!parsed) return false;
+        const auto legal = pos.legalMoves();
+        for (const Move& move : legal) {
+            if (move == wanted) {
+                line.push_back({move, pos.makeMove(move)});
+                return true;
+            }
+        }
+        return false;
+    };
+    const char* knightCycle[] = {"g1f3", "g8f6", "f3g1", "f6g8"};
+    for (const char* uci : knightCycle) {
+        if (!playForHistory(repetition, uci, actualLine)) {
+            std::cerr << "FAIL repetition setup: illegal move " << uci << '\\n';
+            return 1;
+        }
+    }
+    if (repetition.repetitionCount() != 2) {
+        std::cerr << "FAIL repetition setup: first return should be occurrence 2, got "
+                  << repetition.repetitionCount() << '\\n';
+        return 1;
+    }
+    for (const char* uci : knightCycle) {
+        if (!playForHistory(repetition, uci, speculativeLine)) {
+            std::cerr << "FAIL speculative repetition line: illegal move " << uci << '\\n';
+            return 1;
+        }
+    }
+    if (repetition.repetitionCount() != 3) {
+        std::cerr << "FAIL speculative line should reach third occurrence, got "
+                  << repetition.repetitionCount() << '\\n';
+        return 1;
+    }
+    for (auto it = speculativeLine.rbegin(); it != speculativeLine.rend(); ++it)
+        repetition.unmakeMove(it->move, it->undo);
+    if (repetition.repetitionCount() != 2) {
+        std::cerr << "FAIL speculative branch history was not removed by unmakeMove\\n";
+        return 1;
+    }
+    for (auto it = actualLine.rbegin(); it != actualLine.rend(); ++it)
+        repetition.unmakeMove(it->move, it->undo);
+    if (repetition.repetitionCount() != 1) {
+        std::cerr << "FAIL repetition history did not return to the initial position\\n";
+        return 1;
+    }
+    std::cout << "PASS threefold repetition in speculative line and history rollback\\n";
+
     Position walk(start);
     struct PlayedMove { Move move; Position::Undo undo; };
     std::vector<PlayedMove> played;
