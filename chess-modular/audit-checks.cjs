@@ -398,6 +398,50 @@ const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
 assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
 assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
 
+// Two connected players start a clock before handleMove can pass its entry guard.
+const connectedPlayersFunction = serverSource.match(/function connectedPlayers\(room\) \{[\s\S]*?\n\}/);
+const clockSnapshotFunction = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
+const sendRoomStatusFunction = serverSource.match(/function sendRoomStatus\(room\) \{[\s\S]*?\n\}/);
+assert.ok(connectedPlayersFunction && clockSnapshotFunction && sendRoomStatusFunction);
+const clockStartResult = run(`
+(() => {
+  const WebSocket = { OPEN: 1 };
+  function send() {}
+  ${connectedPlayersFunction[0]}
+  ${clockSnapshotFunction[0]}
+  ${sendRoomStatusFunction[0]}
+  const room = {
+    players: [{ ws: { readyState: 1 } }, null],
+    game: { turn: () => "w" },
+    finished: false,
+    clock: { initialMs: 300000, incrementMs: 0, remainingMs: [300000, 300000], startedAt: null }
+  };
+  const onePlayerCount = sendRoomStatus(room);
+  const onePlayerStart = room.clock.startedAt;
+  room.players[1] = { ws: { readyState: 1 } };
+  const twoPlayerCount = sendRoomStatus(room);
+  return { onePlayerCount, onePlayerStart, twoPlayerCount, twoPlayerStart: room.clock.startedAt };
+})()
+`);
+assert.equal(clockStartResult.onePlayerCount, 1);
+assert.equal(clockStartResult.onePlayerStart, null);
+assert.equal(clockStartResult.twoPlayerCount, 2);
+assert.ok(Number.isFinite(clockStartResult.twoPlayerStart), "The clock starts when the second player connects");
+
+const expireClockFunction = serverSource.match(/function expireClock\(room, side\) \{[\\s\\S]*?\\n\\}/);
+assert.ok(expireClockFunction, "Missing clock expiration function");
+assert.ok(!expireClockFunction[0].includes("if (room.finished) return;"),
+  "Callers already reject finished games before expiring the clock");
+assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
+  "Move handler must guard finished games before expiring the clock");
+const clockMonitorStart = serverSource.indexOf("const clockMonitor = setInterval(() => {");
+const clockMonitorEnd = serverSource.indexOf("\\n  }, 250);", clockMonitorStart);
+assert.ok(clockMonitorStart >= 0 && clockMonitorEnd > clockMonitorStart, "Missing clock monitor");
+const clockMonitor = serverSource.slice(clockMonitorStart, clockMonitorEnd);
+assert.ok(clockMonitor.indexOf("if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null)") <
+  clockMonitor.indexOf("expireClock(room, side)"),
+  "Clock monitor must guard finished/paused games before expiration");
+
 const messageHandler = serverSource.match(/function handleMessage\(ws, raw\) \{[\s\S]*?\n\}/);
 assert.ok(messageHandler, "Missing WebSocket message handler");
 const invalidMessages = run(`
