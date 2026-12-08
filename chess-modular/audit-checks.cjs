@@ -194,13 +194,55 @@ assert.ok(!acceptedMoveBranch[0].includes("if (message.fen") &&
 
 const opponentMoveHandler = onlineClockChecksSource.match(/function onOpponentMove\(message\) \{[\s\S]*?\n\}/);
 assert.ok(opponentMoveHandler &&
-  opponentMoveHandler[0].includes("if (toFEN(move.nextPosition) !== message.fen)") &&
+  opponentMoveHandler[0].includes("if (!move || toFEN(move.nextPosition) !== message.fen)") &&
+  opponentMoveHandler[0].includes('if (!move) setStatus("סנכרנתי מחדש את מצב הלוח.");') &&
   !opponentMoveHandler[0].includes("setOnlineClock(") &&
-  opponentMoveHandler[0].includes("game.history = message.history;"),
-  "Opponent moves use the dispatcher clock update and keep the complete room snapshot");
+  opponentMoveHandler[0].includes("game.history = message.history;") &&
+  (opponentMoveHandler[0].match(/applyServerState\(message\)/g) || []).length === 1,
+  "Unknown or mismatched opponent moves share one server-resync path");
 assert.ok(!opponentMoveHandler[0].includes("Array.isArray(message.history)") &&
   !opponentMoveHandler[0].includes("if (message.clock)"),
   "Opponent-move snapshots guarantee history and clock");
+const opponentResyncCases = run(`
+(() => {
+  const game = { position: { fen: "before" }, history: [], moveList: [], finished: false, thinking: false };
+  const applied = [], statuses = [], played = [], afterMoves = [];
+  let predictedFen = "server-match";
+  function uciToMove(uci) { return uci === "e2e4" ? { fromRow: 6, fromCol: 4 } : null; }
+  function generateLegalMoves() {
+    return [{ toRow: 4, toCol: 4, nextPosition: { fen: predictedFen } }];
+  }
+  function moveToUci() { return "e2e4"; }
+  function toFEN(position) { return position.fen; }
+  function applyServerState(message) { applied.push(message.fen); game.position = { fen: message.fen }; }
+  function setStatus(message) { statuses.push(message); }
+  function playMove(move) { played.push(move); return true; }
+  function afterMove() { afterMoves.push(true); }
+  ${opponentMoveHandler[0]}
+  onOpponentMove({ uci: "bad", fen: "server-missing", history: [] });
+  const missingMove = { applied: applied.slice(), statuses: statuses.slice(), played: played.length };
+  predictedFen = "local-prediction";
+  onOpponentMove({ uci: "e2e4", fen: "server-mismatch", history: [] });
+  const mismatch = { applied: applied.slice(), statuses: statuses.slice(), played: played.length };
+  predictedFen = "server-match";
+  onOpponentMove({ uci: "e2e4", fen: "server-match", history: ["start", "server-match"] });
+  return {
+    missingMove,
+    mismatch: { applied: applied.slice(), statuses: statuses.slice(), played: played.length },
+    accepted: { applied, statuses, played: played.length, history: game.history, afterMoves: afterMoves.length }
+  };
+})()
+`);
+assert.deepEqual(Array.from(opponentResyncCases.missingMove.applied), ["server-missing"]);
+assert.deepEqual(Array.from(opponentResyncCases.missingMove.statuses), ["סנכרנתי מחדש את מצב הלוח."]);
+assert.equal(opponentResyncCases.missingMove.played, 0);
+assert.deepEqual(Array.from(opponentResyncCases.mismatch.applied), ["server-missing", "server-mismatch"]);
+assert.deepEqual(Array.from(opponentResyncCases.mismatch.statuses), ["סנכרנתי מחדש את מצב הלוח."]);
+assert.equal(opponentResyncCases.mismatch.played, 0);
+assert.deepEqual(Array.from(opponentResyncCases.accepted.applied), ["server-missing", "server-mismatch"]);
+assert.equal(opponentResyncCases.accepted.played, 1);
+assert.equal(opponentResyncCases.accepted.afterMoves, 1);
+assert.deepEqual(Array.from(opponentResyncCases.accepted.history), ["start", "server-match"]);
 
 for (const event of ["room_status", "game_over"]) {
   const start = onlineClockChecksSource.indexOf('case "' + event + '":');
