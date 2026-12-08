@@ -674,25 +674,15 @@ function checkGameEnd() {
   const position = game.position;
 
   if (!hasLegalMove(position)) {
-    endGame(isInCheck(position)
+    return endGame(isInCheck(position)
       ? "מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח.")
       : "פט — תיקו.");
-    return;
   }
-  if (position.halfmoveClock >= 150) {
-    endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
-    return;
-  }
+  if (position.halfmoveClock >= 150) return endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
 
   const repetitions = countPositionOccurrences(position);
-  if (repetitions >= 5) {
-    endGame("תיקו אוטומטי בחזרה חמש פעמים.");
-    return;
-  }
-  if (insufficientMaterial(position.board)) {
-    endGame("תיקו בגלל חומר לא מספיק למט.");
-    return;
-  }
+  if (repetitions >= 5) return endGame("תיקו אוטומטי בחזרה חמש פעמים.");
+  if (insufficientMaterial(position.board)) return endGame("תיקו בגלל חומר לא מספיק למט.");
   return repetitions;
 }
 
