@@ -141,6 +141,11 @@ def main():
             # This is needed only in the first job, when the secret was just created.
             if os.environ.get(SECRET_NAME, "") == "":
                 handle.write(SECRET_NAME + "=" + existing_key + "\n")
+    output_file = os.environ.get("GITHUB_OUTPUT")
+    if output_file:
+        with open(output_file, "a", encoding="utf-8") as handle:
+            handle.write("status=" + agent_status + "\\n")
+
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
