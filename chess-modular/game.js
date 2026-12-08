@@ -92,7 +92,8 @@ const game = {
   flipped: false,  // draw the board from black's side?
   thinking: false, // is the computer searching right now?
   finished: false,
-  started: false,
+  winner: null, // "w", "b", or null for a draw / no result
+  started: false;
   mode: "computer",
   playerColor: "w", // הצבע שבו האדם משחק נגד המחשב
   clock: {
@@ -238,10 +239,7 @@ function render(repetitions) {
   const computerMode = selectedMode === "computer";
   const undoAllowed = !online.active && computerMode;
   ui.undo.hidden = !undoAllowed;
-  const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
-  ui.undo.disabled = game.thinking ||
-    (!game.finished && game.position.turn !== game.playerColor) ||
-    game.moveList.length < minimumUndoMoves;
+  ui.undo.disabled = !canUndoTurn();
   const drawReason = claimableDrawReason(repetitions);
   const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
@@ -438,7 +436,7 @@ function finishOnTime(color) {
   const message = cannotMate
     ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
     : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
-  endGameAndRender(message);
+  endGameAndRender(message, cannotMate ? null : winnerColor);
 }
 
 // מבצעת בדיקת נפילת זמן מיידית, גם כשפעולה של המשתמש מגיעה לפני setInterval.
@@ -688,15 +686,16 @@ function claimableDrawReason(repetitions) {
 }
 
 // הסבר: מסיימת את המשחק — מסמנת שהוא נגמר ומציגה את ההודעה.
-function endGame(message) {
+function endGame(message, winnerColor = null) {
   game.finished = true;
+  game.winner = winnerColor;
   game.clock.startedAt = null;
   setStatus(message);
 }
 
 // מסיימת משחק ומעדכנת מיד את המסך במסלולים שאינם חלק מ-afterMove.
-function endGameAndRender(message) {
-  endGame(message);
+function endGameAndRender(message, winnerColor = null) {
+  endGame(message, winnerColor);
   render();
 }
 
@@ -716,9 +715,10 @@ function checkGameEnd() {
   const position = game.position;
 
   if (!hasLegalMove(position)) {
-    return endGame(isInCheck(position)
-      ? "מט! " + (position.turn === "w" ? "השחור ניצח." : "הלבן ניצח.")
-      : "פט — תיקו.");
+    if (!isInCheck(position)) return endGame("פט — תיקו.");
+    const winnerColor = position.turn === "w" ? "b" : "w";
+    const winner = winnerColor === "w" ? "הלבן" : "השחור";
+    return endGame("מט! " + winner + " ניצח.", winnerColor);
   }
   if (position.halfmoveClock >= 150) return endGame("תיקו אוטומטי לפי כלל 75 המהלכים.");
 
@@ -740,6 +740,7 @@ function resetGamePosition(started) {
   game.moveList = [];
   game.thinking = false;
   game.finished = false;
+  game.winner = null;
   game.started = started;
   game.clock.onlineSnapshot = null;
   clearSelection();
@@ -787,6 +788,14 @@ function newGame() {
   returnToSetup();
 }
 
+function canUndoTurn() {
+  const minimumUndoMoves = game.playerColor === "b" ? 2 : 1;
+  return !online.active && game.mode === "computer" && !game.thinking &&
+    (!game.finished || game.winner !== game.playerColor) &&
+    (game.finished || game.position.turn === game.playerColor) &&
+    game.moveList.length >= minimumUndoMoves;
+}
+
 /** Takes back the player's last move and the computer's reply (computer mode only). */
 // הסבר: ביטול תור זמין רק נגד המחשב. מוחקים את מהלך השחקן ואת
 // תשובת המחשב, כדי להחזיר את התור אל השחקן. במשחקים נגד אדם
@@ -794,9 +803,7 @@ function newGame() {
 // הטריק היפה: כי שמרנו את כל העמדות בהיסטוריה, אין צורך "לחשב אחורה".
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
-  if (online.active || game.mode !== "computer" || game.thinking ||
-      (!game.finished && game.position.turn !== game.playerColor) ||
-      game.moveList.length === 0) return;
+  if (!canUndoTurn()) return;
   // If the human's move ended the game, the computer has no reply to undo.
   // Otherwise undo the human move and the computer's reply together.
   const movesToUndo = game.position.turn === game.playerColor ? 2 : 1;
@@ -819,6 +826,7 @@ function undoTurn() {
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
+  game.winner = null;
   if (game.clock.enabled) game.clock.startedAt = clockNow();
   clearSelection();
   clearStats();
@@ -849,7 +857,7 @@ function resign() {
     : (game.mode === "local"
         ? loser + " נכנע — " + winner + " ניצח."
         : "נכנעת — המחשב ניצח.");
-  endGameAndRender(message);
+  endGameAndRender(message, cannotMate ? null : winnerColor);
 }
 
 // הסבר: כאן "מחברים" כל כפתור לפונקציה שלו (addEventListener).
