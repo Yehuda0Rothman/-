@@ -218,14 +218,10 @@ function onOpponentMove(message) {
     row: requested.fromRow,
     col: requested.fromCol
   }).find(m => moveToUci(m) === message.uci);
-  if (!move) {
+  // If the move is unknown or the predicted board differs, trust the server.
+  if (!move || toFEN(move.nextPosition) !== message.fen) {
     applyServerState(message);
-    setStatus("סנכרנתי מחדש את מצב הלוח.");
-    return;
-  }
-  // Check the predicted position before changing the local game.
-  if (toFEN(move.nextPosition) !== message.fen) {
-    applyServerState(message);
+    if (!move) setStatus("סנכרנתי מחדש את מצב הלוח.");
     return;
   }
   playMove(move);
