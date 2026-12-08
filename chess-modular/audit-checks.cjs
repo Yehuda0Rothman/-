@@ -1292,7 +1292,21 @@ const undoClockResults = run(`
     normal: makeCase({}),
     computerTurn: makeCase({ turn: "b", moves: ["e2e4"], history: ["start", "one"] }),
     expired: makeCase({ now: 7000 }),
-    finished: makeCase({ turn: "b", finished: true, startedAt: null, moves: ["e2e4"], history: ["start", "one"] })
+    finished: makeCase({ turn: "b", finished: true, startedAt: null, moves: ["e2e4"], history: ["start", "one"] }),
+    finishedAfterHumanMove: makeCase({
+      turn: "b", finished: true, startedAt: null,
+      moves: ["e2e4", "e7e5", "d2d4"], history: ["start", "one", "two", "three"]
+    }),
+    finishedAfterBlackHumanMove: makeCase({
+      turn: "w", finished: true, startedAt: null, playerColor: "b",
+      moves: ["e2e4", "e7e5", "d2d4", "d7d5"],
+      history: ["start", "one", "two", "three", "four"]
+    }),
+    finishedAfterComputerReply: makeCase({
+      turn: "w", finished: true, startedAt: null,
+      moves: ["e2e4", "e7e5", "d2d4", "d7d5"],
+      history: ["start", "one", "two", "three", "four"]
+    })
   };
 })()
 `);
@@ -1313,6 +1327,15 @@ assert.equal(undoClockResults.expired.finished, true);
 assert.deepEqual(Array.from(undoClockResults.finished.moves), []);
 assert.equal(undoClockResults.finished.startedAt, 1600,
   "Undo remains available after a finished game and restarts the clock");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.moves), ["e2e4", "e7e5"],
+  "A terminal human move is undone alone; no nonexistent computer reply is removed");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterHumanMove.history), ["start", "one", "two"]);
+assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.moves), ["e2e4", "e7e5", "d2d4"],
+  "Undo after Black's terminal human move preserves the computer's opening and reply");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.history), ["start", "one", "two", "three"]);
+assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.moves), ["e2e4", "e7e5"],
+  "A terminal computer reply still undoes the human move and computer reply together");
+assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.history), ["start", "one", "two"]);
 
 
 // Room snapshots share one implementation and one consistent server timestamp.
