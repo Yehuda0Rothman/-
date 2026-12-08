@@ -101,8 +101,12 @@ const onlineDisconnectBehavior = run(`
   return { peer, socket: { ready: online.ready, renders, status } };
 })()
 `);
-assert.deepEqual(onlineDisconnectBehavior.peer, { ready: false, renders: 1, status: "peer disconnected" });
-assert.deepEqual(onlineDisconnectBehavior.socket, { ready: false, renders: 1, status: "socket closed" });
+assert.equal(onlineDisconnectBehavior.peer.ready, false);
+assert.equal(onlineDisconnectBehavior.peer.renders, 1);
+assert.equal(onlineDisconnectBehavior.peer.status, "peer disconnected");
+assert.equal(onlineDisconnectBehavior.socket.ready, false);
+assert.equal(onlineDisconnectBehavior.socket.renders, 1);
+assert.equal(onlineDisconnectBehavior.socket.status, "socket closed");
 
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
