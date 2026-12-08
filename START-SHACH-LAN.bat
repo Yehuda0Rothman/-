@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-if not exist "node_modules\\ws\\package.json" (
+if not exist "node_modules\ws\package.json" (
   echo Missing server dependencies. Please extract the complete ZIP again.
   pause
   exit /b 1
