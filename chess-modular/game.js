@@ -409,7 +409,7 @@ function updateClockDisplay() {
   ui.blackClock.textContent = formatClock(blackMs);
 
   const activeColor = online.active
-    ? game.clock.onlineSnapshot?.activeColor
+    ? game.clock.onlineSnapshot.activeColor
     : game.clock.activeColor;
 
   for (const [color, card, value] of [
