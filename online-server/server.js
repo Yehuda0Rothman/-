@@ -159,6 +159,7 @@ function automaticEndMessage(room) {
 
 function handleDrawClaim(ws, room) {
   if (room.finished) return;
+  if (expireIfClockExpired(room)) return;
 
   const sideToMove = playerIndex(room.game.turn());
   if (ws.color !== sideToMove) {
@@ -211,6 +212,17 @@ function expireClock(room, side) {
   finishGame(room, message);
 }
 
+// אירוע שמגיע לפני בדיקת השעון המחזורית חייב לבדוק בעצמו אם הזמן כבר אזל.
+function expireIfClockExpired(room) {
+  if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) return false;
+
+  const side = playerIndex(room.game.turn());
+  if (roomClockRemaining(room, side) > 0) return false;
+
+  expireClock(room, side);
+  return true;
+}
+
 function sendRoomStatus(room) {
   const count = connectedPlayers(room);
 
@@ -248,15 +260,16 @@ function notifyRoomPlayerLeft(room, color, seatFreed = false) {
   if (seatFreed) pauseRoomClock(room);
   const opponent = room.players[1 - color];
   const count = sendRoomStatus(room);
-  // The detailed departure message comes last so the generic room status
-  // cannot overwrite it in the other player's interface.
-  send(opponent?.ws, { type: "peer_disconnected", seatFreed });
+  // A finished result is final; do not replace it with a disconnect notice.
+  if (!room.finished) send(opponent?.ws, { type: "peer_disconnected", seatFreed });
 
   // כשאף שחקן לא מחובר, החדר נמחק מיד וקודו פנוי לשימוש חוזר.
   if (count === 0) rooms.delete(room.id);
 }
 
 function leaveRoom(ws, room) {
+  // יציאה יזומה אינה יכולה לבטל נפילת זמן שכבר התרחשה.
+  expireIfClockExpired(room);
   const color = ws.color;
   room.players[color] = null;
   ws.roomId = null;
@@ -461,6 +474,8 @@ function handleMessage(ws, raw) {
   } else if (message.type === "claim_draw") {
     handleDrawClaim(ws, room);
   } else if (message.type === "resign") {
+    if (expireIfClockExpired(room)) return;
+
     const resigningColor = ws.color === 0 ? "w" : "b";
     const winnerColor = resigningColor === "w" ? "b" : "w";
     const loser = resigningColor === "w" ? "הלבן" : "השחור";
