@@ -797,8 +797,11 @@ function undoTurn() {
   if (online.active || game.mode !== "computer" || game.thinking ||
       (!game.finished && game.position.turn !== game.playerColor) ||
       game.moveList.length === 0) return;
+  // If the human's move ended the game, the computer has no reply to undo.
+  // Otherwise undo the human move and the computer's reply together.
+  const movesToUndo = game.position.turn === game.playerColor ? 2 : 1;
   // כשאנחנו בשחור, משאירים את מהלך הפתיחה של המחשב על הלוח.
-  const count = Math.min(2, game.moveList.length - (game.playerColor === "b" ? 1 : 0));
+  const count = Math.min(movesToUndo, game.moveList.length - (game.playerColor === "b" ? 1 : 0));
   if (count <= 0) return;
 
   // קודם רושמים את הזמן שחלף בתור האדם, כדי שביטול לא יחזיר לו זמן.
