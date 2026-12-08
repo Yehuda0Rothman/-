@@ -215,8 +215,8 @@ const castleOrdering = run(`
 `);
 assert.equal(castleOrdering, 2);
 // The castling rook mapping is shared by move execution and move ordering.
-assert.deepEqual(Array.from(CASTLING_ROOK_COLUMNS[6]), [7, 5]);
-assert.deepEqual(Array.from(CASTLING_ROOK_COLUMNS[2]), [0, 3]);
+const castlingColumnMappings = run("[CASTLING_ROOK_COLUMNS[6], CASTLING_ROOK_COLUMNS[2]]");
+assert.deepEqual(Array.from(castlingColumnMappings, columns => Array.from(columns)), [[7, 5], [0, 3]]);
 const castleRookPositions = run(`
 (() => {
   const cases = [
