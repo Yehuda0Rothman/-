@@ -360,13 +360,12 @@ function clearStats() {
 }
 
 function formatClock(ms) {
-  const safeMs = Math.max(0, ms);
-  if (safeMs < 10000) {
-    const seconds = Math.floor(safeMs / 1000);
-    const tenths = Math.floor((safeMs % 1000) / 100);
+  if (ms < 10000) {
+    const seconds = Math.floor(ms / 1000);
+    const tenths = Math.floor((ms % 1000) / 100);
     return "0:" + String(seconds).padStart(2, "0") + "." + tenths;
   }
-  const totalSeconds = Math.ceil(safeMs / 1000);
+  const totalSeconds = Math.ceil(ms / 1000);
   return Math.floor(totalSeconds / 60) + ":" +
     String(totalSeconds % 60).padStart(2, "0");
 }
