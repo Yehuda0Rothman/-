@@ -86,7 +86,7 @@ function pieceScore(piece, row, col, type = typeOf(piece)) {
   return isWhite ? score : -score;
 }
 
-/** Score of the position from the side to move's point of view. */
+/** Adds a signed bonus for a passed pawn based on its progress and king support. */
 // הסבר: פונקציית ההערכה הראשית. עוברים על כל המשבצות, ולכל כלי
 // pieceScore() מחשבת לכל כלי את ערכו ואת בונוס המיקום שלו,
 // ומחזירה סימן חיובי ללבן ושלילי לשחור.
