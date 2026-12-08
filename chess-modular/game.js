@@ -646,7 +646,7 @@ function countPositionOccurrences(position) {
   let count = 0;
 
   for (const fen of game.history) {
-    const fields = fen.split(" ");
+    const fields = fen.split(" ", 3);
     // רוב ההיסטוריה נפסלת מיד לפי הלוח, התור או זכויות ההצרחה.
     if (fields[0] !== board || fields[1] !== turn || fields[2] !== castling) continue;
     if (repetitionKey(parseFEN(fen)) === key) count++;

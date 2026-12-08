@@ -120,7 +120,7 @@ function sendRoomError(ws, room, message) {
  // FEN from chess.js includes an en-passant target only when a legal
  // capture exists, so its first four fields are suitable for repetition.
 function positionKey(fen) {
-  return fen.split(" ").slice(0, 4).join(" ");
+  return fen.split(" ", 4).join(" ");
 }
 
 function countPositionOccurrences(history) {

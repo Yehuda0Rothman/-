@@ -1186,9 +1186,9 @@ function toFEN(position) {
 // שתי עמדות נחשבות זהות לחזרה אם הלוח, התור וזכויות ההצרחה זהים.
 // En Passant נחשב רק אם קיימת ממנו הכאה חוקית בפועל.
 function repetitionKey(position) {
-  const fields = toFEN(position).split(" ");
+  const fields = toFEN(position).split(" ", 4);
   if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
-  return fields.slice(0, 4).join(" ");
+  return fields.join(" ");
 }
 
 // בודקים רק את שני הרגלים הסמוכים למשבצת En Passant.
@@ -2883,7 +2883,7 @@ function countPositionOccurrences(position) {
   let count = 0;
 
   for (const fen of game.history) {
-    const fields = fen.split(" ");
+    const fields = fen.split(" ", 3);
     // רוב ההיסטוריה נפסלת מיד לפי הלוח, התור או זכויות ההצרחה.
     if (fields[0] !== board || fields[1] !== turn || fields[2] !== castling) continue;
     if (repetitionKey(parseFEN(fen)) === key) count++;
