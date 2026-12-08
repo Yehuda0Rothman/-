@@ -76,7 +76,6 @@ function applyServerState(message) {
   game.position = parseFEN(message.fen);
   game.history = message.history;
   game.moveList = message.moves;
-  setOnlineClock(message.clock);
   game.finished = message.finished;
   game.thinking = false;
   clearSelection();
@@ -229,7 +228,6 @@ function onOpponentMove(message) {
     applyServerState(message);
     return;
   }
-  setOnlineClock(message.clock);
   playMove(move);
   game.history = message.history;
   afterMove();
@@ -254,6 +252,9 @@ function onServerMessage(event) {
     return; // ignore anything that isn't JSON
   }
 
+  // כל הודעת שרת שנושאת תמונת שעון מעדכנת אותה כאן, פעם אחת בלבד.
+  if (message.clock) setOnlineClock(message.clock);
+
   switch (message.type) {
     case "room_created":
     case "room_joined":
@@ -261,7 +262,6 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
-      setOnlineClock(message.clock);
       render();
       break;
     case "opponent_move":
@@ -270,12 +270,10 @@ function onServerMessage(event) {
     case "move_accepted":
       if (toFEN(game.position) !== message.fen) applyServerState(message);
       else {
-        setOnlineClock(message.clock);
         updateClockDisplay();
       }
       break;
     case "game_over":
-      setOnlineClock(message.clock);
       game.thinking = false;
       endGame(message.message);
       render();
