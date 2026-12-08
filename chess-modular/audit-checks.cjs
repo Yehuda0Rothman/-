@@ -370,7 +370,7 @@ const matchesServerPositionFunction = onlineClockChecksSource.match(/function ma
 assert.ok(matchesServerPositionFunction, "Missing canonical server-position comparison");
 const positionComparisonCases = run(`
 (() => {
-  ${"${matchesServerPositionFunction[0]}"}
+  ${matchesServerPositionFunction[0]}
   const cases = [
     {
       name: "unused-en-passant-square",
