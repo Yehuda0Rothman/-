@@ -4,6 +4,8 @@
 #include <bit>
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -20,16 +22,15 @@ constexpr std::array<int, 8> KNIGHT_DF{-2, -2, -1, -1, 1, 1, 2, 2};
 constexpr std::array<int, 8> KNIGHT_DR{-1, 1, -2, 2, -2, 2, -1, 1};
 constexpr std::array<int, 8> KING_DF{-1, 0, 1, -1, 1, -1, 0, 1};
 constexpr std::array<int, 8> KING_DR{-1, -1, -1, 0, 0, 1, 1, 1};
-constexpr std::array<int, 4> BISHOP_DF{-1, 1, -1, 1};
-constexpr std::array<int, 4> BISHOP_DR{-1, -1, 1, 1};
-constexpr std::array<int, 4> ROOK_DF{-1, 1, 0, 0};
-constexpr std::array<int, 4> ROOK_DR{0, 0, -1, 1};
+constexpr std::array<int, 8> BISHOP_DF{-1, 1, -1, 1, 0, 0, 0, 0};
+constexpr std::array<int, 8> BISHOP_DR{-1, -1, 1, 1, 0, 0, 0, 0};
+constexpr std::array<int, 8> ROOK_DF{-1, 1, 0, 0, 0, 0, 0, 0};
+constexpr std::array<int, 8> ROOK_DR{0, 0, -1, 1, 0, 0, 0, 0};
 constexpr std::array<char, 6> PIECE_CHARS{'p', 'n', 'b', 'r', 'q', 'k'};
 constexpr std::string_view START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 struct ZobristKeys {
     std::uint64_t piece[12][64]{};
-    std::uint64_t pawn[2][64]{};
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
     std::uint64_t epFile[8]{};
@@ -43,7 +44,6 @@ struct ZobristKeys {
             return z ^ (z >> 31);
         };
         for (auto& byPiece : piece) for (auto& square : byPiece) square = next();
-        for (auto& bySide : pawn) for (auto& square : bySide) square = next();
         side = next();
         for (auto& value : castle) value = next();
         for (auto& value : epFile) value = next();
@@ -190,30 +190,29 @@ void Position::clear() {
     halfmove_ = 0;
     fullmove_ = 1;
     hash_ = 0;
-    pawnHash_ = 0;
     history_.clear();
-    nullMoveDepth_ = 0;
 }
 
+int Position::encodePiece(int side, int type) const { return pieceCode(side, type); }
+int Position::pieceSide(int piece) const { return codeSide(piece); }
+int Position::pieceType(int piece) const { return codeType(piece); }
 
 void Position::addPiece(int square, int code) {
     board_[square] = code;
-    const int side = codeSide(code), type = codeType(code);
+    const int side = pieceSide(code), type = pieceType(code);
     pieces_[side][type] |= bit(square);
     occupancy_[side] |= bit(square);
     hash_ ^= Z.piece[code - 1][square];
-    if (type == PAWN) pawnHash_ ^= Z.pawn[side][square];
     if (type == KING) kingSquare_[side] = square;
 }
 
 void Position::removePiece(int square) {
     const int code = board_[square];
     if (!code) return;
-    const int side = codeSide(code), type = codeType(code);
+    const int side = pieceSide(code), type = pieceType(code);
     pieces_[side][type] &= ~bit(square);
     occupancy_[side] &= ~bit(square);
     hash_ ^= Z.piece[code - 1][square];
-    if (type == PAWN) pawnHash_ ^= Z.pawn[side][square];
     board_[square] = 0;
 }
 
@@ -225,14 +224,11 @@ void Position::movePiece(int from, int to) {
 
 void Position::recomputeHash() {
     hash_ = Z.castle[castling_];
-    pawnHash_ = 0;
     if (side_ == BLACK) hash_ ^= Z.side;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
     for (int square = 0; square < 64; ++square) {
         const int code = board_[square];
-        if (!code) continue;
-        hash_ ^= Z.piece[code - 1][square];
-        if (codeType(code) == PAWN) pawnHash_ ^= Z.pawn[codeSide(code)][square];
+        if (code) hash_ ^= Z.piece[code - 1][square];
     }
 }
 
@@ -257,7 +253,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         if (found == PIECE_CHARS.end() || file >= 8 || rank < 0) { if (error) *error = "Invalid FEN piece placement"; return false; }
         const int type = static_cast<int>(found - PIECE_CHARS.begin());
         const int side = std::isupper(static_cast<unsigned char>(c)) ? WHITE : BLACK;
-        addPiece(rank * 8 + file, pieceCode(side, type));
+        addPiece(rank * 8 + file, encodePiece(side, type));
         ++file;
     }
     if (rank != 0 || file != 8) { if (error) *error = "FEN does not describe eight complete ranks"; return false; }
@@ -299,8 +295,8 @@ std::string Position::fen() const {
             const int code = board_[rank * 8 + file];
             if (!code) { ++empty; continue; }
             if (empty) { out << empty; empty = 0; }
-            char c = PIECE_CHARS[codeType(code)];
-            if (codeSide(code) == WHITE) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            char c = PIECE_CHARS[pieceType(code)];
+            if (pieceSide(code) == WHITE) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             out << c;
         }
         if (empty) out << empty;
@@ -320,13 +316,18 @@ std::string Position::fen() const {
 }
 
 bool Position::isSquareAttacked(int square, int bySide) const {
-    // Reverse pawn attacks: find attacking pawns directly from the target square.
-    if (pawnAttacks(square, bySide ^ 1) & pieces_[bySide][PAWN]) return true;
+    Bitboard attackers = 0;
+    Bitboard pawns = pieces_[bySide][PAWN];
+    while (pawns) {
+        const int from = popLsb(pawns);
+        if (pawnAttacks(from, bySide) & bit(square)) return true;
+    }
     if (knightAttacks(square) & pieces_[bySide][KNIGHT]) return true;
     if (kingAttacks(square) & pieces_[bySide][KING]) return true;
     const Bitboard occ = occupied();
     if (slidingAttacks(square, occ, true, false) & (pieces_[bySide][BISHOP] | pieces_[bySide][QUEEN])) return true;
     if (slidingAttacks(square, occ, false, true) & (pieces_[bySide][ROOK] | pieces_[bySide][QUEEN])) return true;
+    (void)attackers;
     return false;
 }
 
@@ -406,7 +407,7 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         }
         if (capturesOnly || inCheck(side_)) continue;
         const int home = side_ == WHITE ? 4 : 60;
-        const int rookCode = pieceCode(side_, ROOK);
+        const int rookCode = encodePiece(side_, ROOK);
         const int enemySide = side_ ^ 1;
         if (from != home) continue;
         if ((castling_ & (side_ == WHITE ? 1 : 4)) && board_[home + 1] == 0 && board_[home + 2] == 0
@@ -441,7 +442,7 @@ Position::Undo Position::makeMove(const Move& move) {
     if (undo.capturedPiece) removePiece(capturedSquare);
 
     removePiece(from);
-    if (move.promotion) addPiece(to, pieceCode(side_, move.promotion - 1));
+    if (move.promotion) addPiece(to, encodePiece(side_, move.promotion - 1));
     else addPiece(to, undo.movedPiece);
 
     if (move.flags & FLAG_CASTLE) {
@@ -449,14 +450,14 @@ Position::Undo Position::makeMove(const Move& move) {
         else movePiece(from - 4, from - 1);
     }
 
-    if (codeType(undo.movedPiece) == KING) castling_ &= side_ == WHITE ? ~3 : ~12;
+    if (pieceType(undo.movedPiece) == KING) castling_ &= side_ == WHITE ? ~3 : ~12;
     if (from == 0 || to == 0) castling_ &= ~2;
     if (from == 7 || to == 7) castling_ &= ~1;
     if (from == 56 || to == 56) castling_ &= ~8;
     if (from == 63 || to == 63) castling_ &= ~4;
 
     if (move.flags & FLAG_DOUBLE_PAWN) epSquare_ = (from + to) / 2;
-    if (codeType(undo.movedPiece) == PAWN || undo.capturedPiece) halfmove_ = 0;
+    if (pieceType(undo.movedPiece) == PAWN || undo.capturedPiece) halfmove_ = 0;
     else ++halfmove_;
     if (side_ == BLACK) ++fullmove_;
 
@@ -493,11 +494,10 @@ void Position::makeNullMove(Undo& undo) {
     undo.oldHalfmove = halfmove_;
     undo.oldFullmove = fullmove_;
     undo.oldHash = hash_;
-    undo.oldNullMoveDepth = nullMoveDepth_;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
     epSquare_ = NO_SQUARE;
-    // A null move is not a real ply: do not advance the game clocks or repetition history.
-    ++nullMoveDepth_;
+    ++halfmove_;
+    if (side_ == BLACK) ++fullmove_;
     side_ ^= 1;
     hash_ ^= Z.side;
 }
@@ -509,7 +509,6 @@ void Position::unmakeNullMove(const Undo& undo) {
     halfmove_ = undo.oldHalfmove;
     fullmove_ = undo.oldFullmove;
     hash_ = undo.oldHash;
-    nullMoveDepth_ = undo.oldNullMoveDepth;
 }
 
 std::vector<Move> Position::legalMoves() {
@@ -535,8 +534,6 @@ bool Position::isLegalMove(const Move& move) {
 }
 
 int Position::repetitionCount() const {
-    // Repetition has no legal meaning inside a branch created by a synthetic null move.
-    if (nullMoveDepth_ != 0) return 0;
     int count = 0;
     const int reversible = std::min<int>(halfmove_ + 1, static_cast<int>(history_.size()));
     for (int i = 1; i <= reversible; ++i) if (history_[history_.size() - i] == hash_) ++count;
@@ -672,13 +669,7 @@ std::string Position::moveToUci(const Move& move) {
     return out;
 }
 
-Engine::Engine(std::size_t hashMegabytes)
-    : continuationHistory_(4 * CONTINUATION_TABLE_SIZE, 0),
-      continuation2History_(CONTINUATION_TABLE_SIZE, 0),
-      continuation4History_(CONTINUATION_TABLE_SIZE, 0),
-      pawnHistory_(PAWN_HISTORY_SIZE) {
-    setHashSize(hashMegabytes);
-}
+Engine::Engine(std::size_t hashMegabytes) { setHashSize(hashMegabytes); }
 
 void Engine::setHashSize(std::size_t hashMegabytes) {
     const std::size_t bytes = std::max<std::size_t>(1, hashMegabytes) * 1024 * 1024;
@@ -785,104 +776,9 @@ int Engine::evaluate(const Position& position) const {
     return position.side_ == WHITE ? score : -score;
 }
 
-void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
-    // עדכון Gravity: ההשפעה של הצלחה/כישלון נחלשת כשהערך כבר קיצוני.
-    constexpr int limit = 16000;
-    bonus = std::clamp(bonus, -4096, 4096);
-    const int current = value;
-    const int next = current + bonus - current * std::abs(bonus) / limit;
-    value = static_cast<std::int16_t>(std::clamp(next, -limit, limit));
-}
-
-int Engine::continuationContext(bool previousInCheck, bool previousCapture) {
-    return (previousInCheck ? 2 : 0) | (previousCapture ? 1 : 0);
-}
-
-void Engine::preparePawnHistory(const Position& position) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
-    const std::uint64_t key = position.pawnHash_;
-    PawnHistoryBucket& bucket = pawnHistory_[key & mask];
-    if (bucket.key != key) {
-        bucket.key = key;
-        bucket.values.fill(0);
-        correctionHistory_[WHITE][key & mask] = 0;
-        correctionHistory_[BLACK][key & mask] = 0;
-    }
-}
-
-int Engine::correctedEvaluation(const Position& position, int rawEvaluation) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t index = position.pawnHash_ & mask;
-    preparePawnHistory(position);
-    // תיקון קטן בלבד; אין לאפשר להיסטוריה להחליף את ההערכה או לקבוע מט.
-    return std::clamp(rawEvaluation + correctionHistory_[position.side_][index] / 8,
-                      -MATE_SCORE + MAX_PLY, MATE_SCORE - MAX_PLY);
-}
-
-void Engine::updateCorrectionHistory(const Position& position, int rawEvaluation,
-                                     int searchScore, int depth) {
-    constexpr std::size_t mask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t index = position.pawnHash_ & mask;
-    preparePawnHistory(position);
-    const int difference = searchScore - rawEvaluation;
-    const int bonus = std::clamp(difference * std::max(1, depth) / 32, -64, 64);
-    std::int16_t& value = correctionHistory_[position.side_][index];
-    const int updated = static_cast<int>(value) + bonus
-                      - static_cast<int>(value) * std::abs(bonus) / 1024;
-    value = static_cast<std::int16_t>(std::clamp(updated, -1024, 1024));
-}
-
-void Engine::updateQuietHistory(const Position& position, const Move& move,
-                                const SearchHistoryContext& previous, int ply, int bonus) {
-    const int side = position.side_;
-    const int movingPiece = position.board_[move.from];
-    if (movingPiece <= 0 || movingPiece > 12) return;
-    updateHistoryValue(history_[side][move.from][move.to], bonus);
-    updateHistoryValue(pieceHistory_[movingPiece - 1][move.to], bonus);
-
-    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
-    const std::size_t pawnIndex = position.pawnHash_ & pawnMask;
-    preparePawnHistory(position);
-    updateHistoryValue(pawnHistory_[pawnIndex].values[(movingPiece - 1) * 64 + move.to], bonus);
-
-    if (ply >= 0 && ply < LOW_PLY_HISTORY_SIZE)
-        updateHistoryValue(lowPlyHistory_[ply][side][move.from][move.to], bonus);
-
-    // Each continuation table learns which move tends to work after an earlier move.
-    // Distances 1, 2 and 4 are deliberately separate, as in modern alpha-beta engines.
-    for (const int distance : CONTINUATION_DISTANCES) {
-        const PreviousMoveContext& context = previous[distance];
-        const int previousPiece = context.pieceCode;
-        if (context.move.isNull() || previousPiece <= 0 || previousPiece > 12) continue;
-        const std::size_t index = (((static_cast<std::size_t>(previousPiece - 1) * 64
-                                   + static_cast<std::size_t>(context.move.to)) * 12
-                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                   + static_cast<std::size_t>(move.to));
-        if (distance == 0) {
-            const int kind = continuationContext(context.inCheck, context.capture);
-            updateHistoryValue(continuationHistory_[static_cast<std::size_t>(kind) * CONTINUATION_TABLE_SIZE + index], bonus);
-            if (bonus > 0) counterMoves_[previousPiece - 1][context.move.to] = move;
-        } else if (distance == 1) {
-            updateHistoryValue(continuation2History_[index], bonus);
-        } else {
-            updateHistoryValue(continuation4History_[index], bonus);
-        }
-    }
-}
-void Engine::updateCaptureHistory(const Position& position, const Move& move, int bonus) {
-    const int movingPiece = position.board_[move.from];
-    const int victimPiece = (move.flags & FLAG_EN_PASSANT)
-        ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
-    if (movingPiece <= 0 || movingPiece > 12 || victimPiece <= 0 || victimPiece > 12) return;
-    const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
-    updateHistoryValue(captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimPiece)], bonus);
-}
-
-int Engine::moveScore(const Position& position, const Move& move, const Move& ttMove,
-                      const SearchHistoryContext& previous, int ply) const {
+int Engine::moveScore(const Position& position, const Move& move, const Move& ttMove, int ply) const {
     if (move == ttMove && !ttMove.isNull()) return 2'000'000;
 
-    const int movingPiece = position.board_[move.from];
     const int victimCode = (move.flags & FLAG_EN_PASSANT)
         ? pieceCode(position.side_ ^ 1, PAWN) : position.board_[move.to];
     if (move.promotion) {
@@ -891,74 +787,42 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
     }
     if (victimCode) {
         const int see = staticExchangeEvaluation(position, move);
-        const int attacked = position.isSquareAttacked(move.to, position.side_ ^ 1) ? 1 : 0;
-        const int captureHistory = movingPiece > 0 && movingPiece <= 12
-            ? captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)] : 0;
-        // The learned move prior cannot promote a losing capture above quiet moves.
-        return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
-                        : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory;
+        // Sound captures are searched first; losing captures are deferred below quiet moves.
+        return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)]
+                        : -100'000 + see * 32 + VALUE[codeType(victimCode)];
     }
     if (ply < MAX_PLY) {
         if (killers_[ply][0] == move) return 900'000;
         if (killers_[ply][1] == move) return 800'000;
     }
-    const PreviousMoveContext& last = previous[0];
-    if (!last.move.isNull() && last.pieceCode > 0 && last.pieceCode <= 12
-        && counterMoves_[last.pieceCode - 1][last.move.to] == move)
-        return 750'000;
-    if (movingPiece <= 0 || movingPiece > 12) return 0;
-
-    int score = history_[position.side_][move.from][move.to];
-    score += pieceHistory_[movingPiece - 1][move.to];
-    constexpr std::size_t pawnMask = PAWN_HISTORY_SIZE - 1;
-    const PawnHistoryBucket& pawnBucket = pawnHistory_[position.pawnHash_ & pawnMask];
-    if (pawnBucket.key == position.pawnHash_)
-        score += pawnBucket.values[(movingPiece - 1) * 64 + move.to];
-    if (ply < LOW_PLY_HISTORY_SIZE) score += lowPlyHistory_[ply][position.side_][move.from][move.to];
-
-    for (const int distance : CONTINUATION_DISTANCES) {
-        const PreviousMoveContext& context = previous[distance];
-        if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
-        const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
-                                   + static_cast<std::size_t>(context.move.to)) * 12
-                                   + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                   + static_cast<std::size_t>(move.to));
-        if (distance == 0)
-            score += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
-        else if (distance == 1)
-            score += continuation2History_[index];
-        else
-            score += continuation4History_[index];
-    }
-    return score;
+    return history_[position.side_][move.from][move.to];
 }
 
-void Engine::orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove,
-                        const SearchHistoryContext& previous, int ply) {
-    preparePawnHistory(position);
+void Engine::orderMoves(const Position& position, std::vector<Move>& moves, const Move& ttMove, int ply) const {
     struct ScoredMove { int score; std::size_t order; Move move; };
-    // A stack buffer avoids one heap allocation in each search node.
+    // A chess position has fewer than 256 pseudo-legal moves. The stack buffer
+    // avoids an additional heap allocation at every search node.
     std::array<ScoredMove, 256> scored{};
     if (moves.size() > scored.size()) {
         std::stable_sort(moves.begin(), moves.end(), [&](const Move& a, const Move& b) {
-            return moveScore(position, a, ttMove, previous, ply)
-                 > moveScore(position, b, ttMove, previous, ply);
+            return moveScore(position, a, ttMove, ply) > moveScore(position, b, ttMove, ply);
         });
         return;
     }
     for (std::size_t i = 0; i < moves.size(); ++i)
-        scored[i] = {moveScore(position, moves[i], ttMove, previous, ply), i, moves[i]};
+        scored[i] = {moveScore(position, moves[i], ttMove, ply), i, moves[i]};
     std::sort(scored.begin(), scored.begin() + static_cast<std::ptrdiff_t>(moves.size()),
         [](const ScoredMove& a, const ScoredMove& b) {
             return a.score != b.score ? a.score > b.score : a.order < b.order;
         });
     for (std::size_t i = 0; i < moves.size(); ++i) moves[i] = scored[i].move;
 }
+
 int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPly) {
     ++nodes_;
     checkStop();
     const bool check = position.inCheck(position.side_);
-    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
+    if (position.halfmove_ >= 100) {
         if (!check || hasLegalMove(position)) return 0;
         return -MATE_SCORE + ply;
     }
@@ -969,14 +833,14 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
         return evaluate(position);
     }
 
-    int best = check ? -INF_SCORE : correctedEvaluation(position, evaluate(position));
+    int best = check ? -INF_SCORE : evaluate(position);
     if (!check) {
         // Quiescence stand-pat is not legal in stalemate: no legal move means draw.
         if (best >= beta) return hasLegalMove(position) ? beta : 0;
         if (best > alpha) alpha = best;
     }
     auto moves = position.pseudoMoves(!check);
-    orderMoves(position, moves, Move{}, SearchHistoryContext{}, ply);
+    orderMoves(position, moves, Move{}, ply);
     int legalCount = 0;
     for (const Move& move : moves) {
         const int see = (!check && !move.promotion)
@@ -1004,13 +868,12 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
     return best;
 }
 
-int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply, bool allowNull,
-                    int checkExtensionBudget, const SearchHistoryContext& previous) {
+int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply, bool allowNull, int checkExtensionBudget) {
     ++nodes_;
     checkStop();
     const int originalAlpha = alpha;
     const bool check = position.inCheck(position.side_);
-    if (!position.nullMoveDepth_ && position.halfmove_ >= 100) {
+    if (position.halfmove_ >= 100) {
         if (!check || hasLegalMove(position)) return 0;
         return -MATE_SCORE + ply;
     }
@@ -1038,22 +901,6 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         }
     }
 
-    const bool pvNode = beta - alpha > 1;
-    const int rawStaticEval = check ? 0 : evaluate(position);
-    const int staticEval = check ? -INF_SCORE : correctedEvaluation(position, rawStaticEval);
-
-    // Reverse Futility Pruning: אם ההערכה כבר גבוהה בהרבה מהסף, חיפוש מלא מיותר.
-    if (!check && !pvNode && depth <= 5 && beta < MATE_SCORE - MAX_PLY) {
-        const int margin = 92 * depth;
-        if (staticEval - margin >= beta) return staticEval - margin;
-    }
-
-    // Razoring: בעומק קטן, אם ההערכה רחוקה מתחת ל-alpha, בדיקת שקט קובעת אם אפשר לחתוך.
-    if (!check && !pvNode && depth <= 3 && staticEval + 135 * depth <= alpha) {
-        const int razorScore = quiescence(position, alpha, beta, ply, 0);
-        if (razorScore <= alpha) return razorScore;
-    }
-
     // Null-move pruning is disabled in check and in pawn-only / low-material endings.
     const int nonPawn = std::popcount(position.occupancy_[position.side_] & ~position.pieces_[position.side_][PAWN] & ~position.pieces_[position.side_][KING]);
     if (allowNull && !check && depth >= 3 && nonPawn >= 2 && beta < MATE_SCORE - MAX_PLY) {
@@ -1061,14 +908,14 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         position.makeNullMove(undo);
         const int reduction = 2 + depth / 5;
         int score;
-        try { score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1, ply + 1, false, 0, SearchHistoryContext{}); }
+        try { score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1, ply + 1, false, 0); }
         catch (...) { position.unmakeNullMove(undo); throw; }
         position.unmakeNullMove(undo);
         if (score >= beta) return beta;
     }
 
     auto moves = position.pseudoMoves(false);
-    orderMoves(position, moves, ttMove, previous, ply);
+    orderMoves(position, moves, ttMove, ply);
     int legalCount = 0;
     int bestScore = -INF_SCORE;
     Move bestMove{};
@@ -1076,8 +923,6 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     // אם מהלך מאוחר גורם לחיתוך בטא, נחזק אותו ונחליש מעט את החלופות שנכשלו.
     std::array<Move, 256> triedQuiets{};
     std::size_t triedQuietCount = 0;
-    std::array<Move, 256> triedCaptures{};
-    std::size_t triedCaptureCount = 0;
     for (const Move& move : moves) {
         const bool capture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
         const bool quiet = !capture && !move.promotion;
@@ -1088,59 +933,27 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         }
         ++legalCount;
         const bool givesCheck = position.inCheck(position.side_);
-        const int movingPiece = position.board_[move.to];
-        int historyScore = quiet && movingPiece > 0 && movingPiece <= 12
-            ? history_[position.side_ ^ 1][move.from][move.to]
-              + pieceHistory_[movingPiece - 1][move.to]
-            : 0;
-        if (quiet && movingPiece > 0 && movingPiece <= 12) {
-            for (const int distance : CONTINUATION_DISTANCES) {
-                const PreviousMoveContext& context = previous[distance];
-                if (context.move.isNull() || context.pieceCode <= 0 || context.pieceCode > 12) continue;
-                const std::size_t index = (((static_cast<std::size_t>(context.pieceCode - 1) * 64
-                                           + static_cast<std::size_t>(context.move.to)) * 12
-                                           + static_cast<std::size_t>(movingPiece - 1)) * 64
-                                           + static_cast<std::size_t>(move.to));
-                if (distance == 0)
-                    historyScore += continuationHistory_[static_cast<std::size_t>(continuationContext(context.inCheck, context.capture)) * CONTINUATION_TABLE_SIZE + index];
-                else if (distance == 1)
-                    historyScore += continuation2History_[index];
-                else
-                    historyScore += continuation4History_[index];
-            }
-        }
-        // Save the current move in the rolling context before descending.
-        SearchHistoryContext childHistory = previous;
-        for (std::size_t i = childHistory.size() - 1; i > 0; --i)
-            childHistory[i] = previous[i - 1];
-        childHistory[0] = {move, static_cast<std::uint8_t>(movingPiece), check, capture};
-        // Late Move Pruning: מהלכים שקטים מאוחרים עם היסטוריה שלילית נחתכים רק בצמתים לא-PV.
-        if (!pvNode && !check && depth <= 4 && quiet && !givesCheck && move != ttMove
-            && legalCount > 4 + depth * depth && historyScore < -5000) {
-            position.unmakeMove(move, undo);
-            continue;
-        }
         int reduction = 0;
         if (legalCount >= 4 && depth >= 3 && quiet && !check && !givesCheck && move != ttMove && ply > 0) {
             // LMR: מהלכים מאוחרים נבדקים בעומק מופחת; ההיסטוריה מתאימה את גודל ההפחתה.
             // מהלך עם היסטוריה חיובית נבדק עמוק יותר, ומהלך עם היסטוריה שלילית — עמוק פחות.
             reduction = 1 + (depth >= 4 && legalCount >= 6 ? 1 : 0)
                           + (depth >= 7 && legalCount >= 12 ? 1 : 0);
-            const int moveHistory = historyScore;
-            if (moveHistory >= 18000) --reduction;
-            else if (moveHistory <= -18000) ++reduction;
+            const int moveHistory = history_[position.side_][move.from][move.to];
+            if (moveHistory >= 4096) --reduction;
+            else if (moveHistory <= -4096) ++reduction;
             if (beta - alpha > 1 && reduction > 1) --reduction;
             reduction = std::clamp(reduction, 1, depth - 2);
         }
         int score;
         try {
-            if (legalCount == 1) score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget, childHistory);
+            if (legalCount == 1) score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget);
             else {
-                score = -negamax(position, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget, childHistory);
+                score = -negamax(position, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget);
                 if (reduction && score > alpha)
-                    score = -negamax(position, depth - 1, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget, childHistory);
+                    score = -negamax(position, depth - 1, -alpha - 1, -alpha, ply + 1, true, childExtensionBudget);
                 if (score > alpha && score < beta)
-                    score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget, childHistory);
+                    score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget);
             }
         } catch (...) { position.unmakeMove(move, undo); throw; }
         position.unmakeMove(move, undo);
@@ -1148,35 +961,33 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         if (score > bestScore) { bestScore = score; bestMove = move; }
         if (score > alpha) alpha = score;
         if (alpha >= beta) {
-            const int bonus = std::min(4096, depth * depth * 32);
-            const int malus = -bonus / 2;
-            if (quiet) {
-                if (ply < MAX_PLY && !(killers_[ply][0] == move)) {
+            if (quiet && ply < MAX_PLY) {
+                if (!(killers_[ply][0] == move)) {
                     killers_[ply][1] = killers_[ply][0];
                     killers_[ply][0] = move;
                 }
-                // המהלך השקט שגרם לחיתוך מקבל חיזוק בכל סוגי ההיסטוריה.
-                updateQuietHistory(position, move, previous, ply, bonus);
-                // מהלכים שקטים שנבדקו לפניו ולא הצליחו מקבלים קנס בכל אותן טבלאות.
-                for (std::size_t i = 0; i < triedQuietCount; ++i)
-                    updateQuietHistory(position, triedQuiets[i], previous, ply, malus);
-            } else if (capture) {
-                // היסטוריית הכאות לומדת אילו צירופי כלי/יעד/כלי נאכל מובילים לחיתוך.
-                updateCaptureHistory(position, move, bonus);
-                for (std::size_t i = 0; i < triedCaptureCount; ++i)
-                    updateCaptureHistory(position, triedCaptures[i], malus);
+
+                // עדכון History Gravity: ככל שהערך הקיים גדול יותר, העדכון החדש חלש יותר.
+                // מהלך החיתוך מקבל בונוס; המהלכים השקטים שנכשלו לפניו מקבלים קנס מתון.
+                const int bonus = std::min(4096, depth * depth * 32);
+                const int malus = -bonus / 2;
+                for (std::size_t i = 0; i < triedQuietCount; ++i) {
+                    const Move& tried = triedQuiets[i];
+                    int& oldHistory = history_[position.side_][tried.from][tried.to];
+                    oldHistory += malus - oldHistory * std::abs(malus) / 16384;
+                    oldHistory = std::clamp(oldHistory, -16000, 16000);
+                }
+                int& h = history_[position.side_][move.from][move.to];
+                h += bonus - h * bonus / 16384;
+                h = std::clamp(h, -16000, 16000);
             }
             break;
         }
         if (quiet && triedQuietCount < triedQuiets.size())
             triedQuiets[triedQuietCount++] = move;
-        else if (capture && triedCaptureCount < triedCaptures.size())
-            triedCaptures[triedCaptureCount++] = move;
     }
     if (legalCount == 0) return check ? -MATE_SCORE + ply : 0;
     const Bound bound = bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT);
-    if (!check && bound == EXACT && depth >= 2 && std::abs(bestScore) < MATE_SCORE - MAX_PLY)
-        updateCorrectionHistory(position, rawStaticEval, bestScore, depth);
     storeTT(key, depth, bestScore, bound, bestMove, ply);
     return bestScore;
 }
@@ -1184,23 +995,19 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
 int Engine::searchRoot(Position& position, std::vector<Move>& moves, int depth, int alpha, int beta, Move& bestMove) {
     const int originalAlpha = alpha;
     int bestScore = -INF_SCORE;
-    const bool rootInCheck = position.inCheck(position.side_);
     const TTEntry* tt = probeTT(position.hash_);
     const Move ttMove = tt ? tt->move : Move{};
-    orderMoves(position, moves, ttMove, SearchHistoryContext{}, 0);
+    orderMoves(position, moves, ttMove, 0);
     for (std::size_t index = 0; index < moves.size(); ++index) {
         const Move move = moves[index];
         const auto undo = position.makeMove(move);
         if (position.inCheck(position.side_ ^ 1)) { position.unmakeMove(move, undo); continue; }
-        SearchHistoryContext childHistory{};
-        const bool rootCapture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
-        childHistory[0] = {move, static_cast<std::uint8_t>(position.board_[move.to]), rootInCheck, rootCapture};
         int score;
         try {
-            if (index == 0) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
+            if (index == 0) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1);
             else {
-                score = -negamax(position, depth - 1, -alpha - 1, -alpha, 1, true, 1, childHistory);
-                if (score > alpha && score < beta) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1, childHistory);
+                score = -negamax(position, depth - 1, -alpha - 1, -alpha, 1, true, 1);
+                if (score > alpha && score < beta) score = -negamax(position, depth - 1, -beta, -alpha, 1, true, 1);
             }
         } catch (...) { position.unmakeMove(move, undo); throw; }
         position.unmakeMove(move, undo);
