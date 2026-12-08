@@ -1,0 +1,40 @@
+name: V32 repetition and history tests
+
+on:
+  push:
+    branches:
+      - bench/v32-engine-strength-lab
+    paths:
+      - "chess-v32/native-engine/v32_engine.cpp"
+      - "chess-v32/native-engine/v32_engine.hpp"
+      - "chess-v32/native-engine/tests/perft_tests.cpp"
+      - ".github/workflows/v32-repetition-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repetition-history-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bench/v32-engine-strength-lab
+
+      - name: Build and test optimized candidate
+        run: |
+          set -euo pipefail
+          cmake -S chess-v32/native-engine -B build-release -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=ON
+          cmake --build build-release --parallel 2
+          ctest --test-dir build-release --output-on-failure
+
+      - name: Build and test with address and undefined-behavior sanitizers
+        run: |
+          set -euo pipefail
+          cmake -S chess-v32/native-engine -B build-sanitized -DCMAKE_BUILD_TYPE=Debug -DV32_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-sanitized --parallel 2
+          ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-sanitized --output-on-failure
