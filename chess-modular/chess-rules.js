@@ -167,14 +167,14 @@ function parseFEN(fen) {
   return {
     board,
     kingSquares,
-    turn: turn === "b" ? "b" : "w",
+    turn,
     castling: {
       K: castling.includes("K"), // white king-side
       Q: castling.includes("Q"), // white queen-side
       k: castling.includes("k"), // black king-side
       q: castling.includes("q")  // black queen-side
     },
-    enPassant: enPassant && enPassant !== "-" ? parseSquare(enPassant) : null,
+    enPassant: enPassant === "-" ? null : parseSquare(enPassant),
     halfmoveClock: Number(halfmove),
     fullmoveNumber: Number(fullmove)
   };
