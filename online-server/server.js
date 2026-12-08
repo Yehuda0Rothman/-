@@ -329,7 +329,7 @@ function joinGameRoom(ws, message) {
   let token = String(message.token || "");
 
   if (token) {
-    color = room.players.findIndex(player => player && player.token === token);
+    color = room.players.findIndex(player => player?.token === token);
   }
 
   if (color < 0) {
