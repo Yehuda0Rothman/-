@@ -664,6 +664,44 @@ assert.equal(createdRoomMessages.startedAt, null);
 assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
   "The client begins room creation in the not-ready state");
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
+
+// Joining without a token takes the first free seat and rejects a full room.
+const joinGameRoomFunction = serverSource.match(/function joinGameRoom\(ws, message\) \{[\s\S]*?\n\}/);
+assert.ok(joinGameRoomFunction, "Missing joinGameRoom function");
+const roomJoinResults = run(`
+(() => {
+  const rooms = new Map([
+    ["AAAAAA", { players: [null, null] }],
+    ["BBBBBB", { players: [{ token: "first" }, null] }],
+    ["CCCCCC", { players: [{ token: "first" }, { token: "second" }] }]
+  ]);
+  const sent = [];
+  let tokenNumber = 0;
+  function createToken() { return "new-token-" + (++tokenNumber); }
+  function attachPlayer(room, color, ws, token) { room.players[color] = { ws, token }; ws.color = color; }
+  function sendRoomState(ws, room, color, token, type) { sent.push({ type, color, token }); }
+  function sendRoomStatus() {}
+  function sendRoomError(ws, message) { sent.push({ type: "room_error", message }); }
+  const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
+  ${joinGameRoomFunction[0]}
+  const first = {}, second = {}, third = {};
+  joinGameRoom(first, { room: "AAAAAA" });
+  joinGameRoom(second, { room: "BBBBBB" });
+  joinGameRoom(third, { room: "CCCCCC" });
+  return {
+    firstColor: first.color,
+    secondColor: second.color,
+    thirdMessages: sent.filter(message => message.type === "room_error")
+  };
+})()
+`);
+assert.equal(roomJoinResults.firstColor, 0);
+assert.equal(roomJoinResults.secondColor, 1);
+assert.equal(roomJoinResults.thirdMessages.length, 1);
+assert.equal(roomJoinResults.thirdMessages[0].type, "room_error");
+assert.match(roomJoinResults.thirdMessages[0].message, /החדר מלא/);
+
+
 assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
 
 // The undo label lives in the HTML, so render() does not rewrite it repeatedly.
