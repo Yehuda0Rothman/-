@@ -26,7 +26,12 @@ The native suite has three test targets: perft/state restoration, search and SEE
 
 ## Strength measurements
 
-The candidate without external move data and without ProbCut scored 26–14 (65%) against the archived V32 baseline across 40 games from 20 paired-color openings at 250 ms per move. This is evidence of an improvement in that test, not a calibrated Elo estimate. The comparison settings and PGN/CSV results are retained in GitHub Actions.
+The candidate without external move data and without ProbCut beat the archived V32 baseline in two independent 40-game matches, each using 20 paired-color openings and 250 ms per move:
+
+- First match: **26–14 (65%)**; 14 wins, 24 draws, 2 losses.
+- Clean repeat after removing the rejected integrations: **24–16 (60%)**; 13 wins, 22 draws, 5 losses.
+
+These results support an improvement over the tested baseline under these conditions, but are not calibrated Elo estimates. The [repeat match and PGN/CSV artifact](https://github.com/Yehuda0Rothman/-/actions/runs/47986204653) and [search improvement report](V32-SEARCH-IMPROVEMENT-REPORT.md) retain the details.
 
 ## Development rules
 
