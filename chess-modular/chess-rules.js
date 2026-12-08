@@ -511,7 +511,7 @@ function addPiecePseudoMoves(position, row, col, moves) {
   }
 }
 
-function generatePseudoMoves(position, fromSquare = null) {
+function generatePseudoMoves(position, fromSquare) {
   const moves = [];
   if (fromSquare) {
     addPiecePseudoMoves(position, fromSquare.row, fromSquare.col, moves);
