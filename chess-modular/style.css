@@ -627,7 +627,6 @@ input:focus-visible {
   .analysis-column {
     position: static;
     flex-direction: row;
-    align-items: center;
     gap: 8px;
     width: 100%;
     height: 18px;
@@ -644,7 +643,6 @@ input:focus-visible {
     flex-direction: row;
     width: auto;
     height: 12px;
-    flex: 1 1 auto;
     margin-top: 0;
   }
 
