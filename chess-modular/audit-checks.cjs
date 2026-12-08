@@ -794,10 +794,14 @@ const roomSnapshotEnd = serverSource.indexOf("\n}\n", roomSnapshotStart) + 2;
 assert.ok(clockSnapshotStart >= 0 && clockSnapshotEnd > clockSnapshotStart);
 assert.ok(roomSnapshotStart > clockSnapshotStart && roomSnapshotEnd > roomSnapshotStart);
 const clockSnapshotSource = serverSource.slice(clockSnapshotStart, clockSnapshotEnd);
-const clockRemainingHelperSource = serverSource.match(/function roomClockRemaining\(room, side, now = Date\.now\(\)\) \{[\s\S]*?\n\}/);
+const clockRemainingHelperSource = serverSource.match(/function roomClockRemaining\(room, side, now = performance\.now\(\)\) \{[\s\S]*?\n\}/);
 assert.ok(clockRemainingHelperSource, "Missing shared remaining-time helper");
-assert.equal(clockRemainingHelperSource[0].split("Date.now()").length - 1, 1);
-assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 0);
+assert.equal(clockRemainingHelperSource[0].split("performance.now()").length - 1, 1);
+assert.equal(clockSnapshotSource.split("performance.now()").length - 1, 0);
+assert.ok(serverSource.includes('const { performance } = require("node:perf_hooks");'));
+assert.ok(!serverSource.includes("Date.now()"), "Online clocks must not depend on adjustable wall time");
+assert.equal((serverSource.match(/performance\.now\(\)/g) || []).length, 5,
+  "Room start, move, timeout, and remaining-time paths must share the monotonic clock");
 assert.ok(clockSnapshotSource.includes("roomClockRemaining(room, activeSide)"));
 run(playerIndexFunction[0] + "\n" + clockRemainingHelperSource[0] + "\n" + clockSnapshotSource);
 run(serverSource.slice(roomSnapshotStart, roomSnapshotEnd));
@@ -1001,7 +1005,7 @@ assert.deepEqual(Array.from(computerScheduleCases), [50],
   "Only an active computer turn schedules the standard 50 ms delay");
 
 // One calculation supplies the clock snapshot, move validation, and timeout monitor.
-const roomClockRemainingFunction = serverSource.match(/function roomClockRemaining\(room, side, now = Date\.now\(\)\) \{[\s\S]*?\n\}/);
+const roomClockRemainingFunction = serverSource.match(/function roomClockRemaining\(room, side, now = performance\.now\(\)\) \{[\s\S]*?\n\}/);
 assert.ok(roomClockRemainingFunction, "Missing shared clock-remaining helper");
 const clockRemainingCases = run(`
 (() => {
@@ -1036,7 +1040,7 @@ assert.equal((serverSource.match(/roomClockRemaining\(room,/g) || []).length, 4,
 
 const clockLifecycleResult = run(`
 (() => {
-  const Date = { now: () => 1500 };
+  const performance = { now: () => 1500 };
   ${playerIndexFunction[0]}
   ${roomClockRemainingFunction[0]}
   ${clockSnapshotForLifecycle[0]}
