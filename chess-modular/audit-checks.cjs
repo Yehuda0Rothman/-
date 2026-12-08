@@ -617,6 +617,13 @@ const playerIndexes = run(`(() => {
 })()`);
 assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
+// The Windows launcher must validate every direct server dependency before startup.
+const serverPackage = JSON.parse(fs.readFileSync("../package.json", "utf8"));
+const lanLauncher = fs.readFileSync("../START-SHACH-LAN.bat", "utf8");
+for (const dependency of Object.keys(serverPackage.dependencies || {})) {
+  const dependencyPath = "node_modules\\\\\\" + dependency.replaceAll("/", "\\\\\\") + "\\\\\\package.json";
+  assert.ok(lanLauncher.includes(dependencyPath), "The LAN launcher must check " + dependency + " before starting");
+}
 // The V32 source archive has an optional patch file; do not stage a nonexistent path.
 const v32ArchiveWorkflow = fs.readFileSync("../.github/workflows/v32-source-archive.yml", "utf8");
 assert.ok(v32ArchiveWorkflow.includes('if git ls-files --error-unmatch "$patch_file" >/dev/null 2>&1; then'));
