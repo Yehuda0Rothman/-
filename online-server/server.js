@@ -372,9 +372,10 @@ function handleMove(ws, room, message) {
     return;
   }
 
+  const hasClock = room.clock.initialMs > 0;
   let timeAfterMove = null;
 
-  if (room.clock.initialMs > 0) {
+  if (hasClock) {
     const now = Date.now();
     const elapsed = room.clock.startedAt === null ? 0 : now - room.clock.startedAt;
     timeAfterMove = room.clock.remainingMs[side] - elapsed;
@@ -401,7 +402,7 @@ function handleMove(ws, room, message) {
     return;
   }
 
-  if (room.clock.initialMs > 0) {
+  if (hasClock) {
     room.clock.remainingMs[side] = timeAfterMove + room.clock.incrementMs;
     room.clock.startedAt = null;
   }
@@ -412,7 +413,7 @@ function handleMove(ws, room, message) {
   // Mate and stalemate are checked before automatic draw conditions.
   const endMessage = automaticEndMessage(room);
 
-  if (!endMessage && room.clock.initialMs > 0) {
+  if (!endMessage && hasClock) {
     room.clock.startedAt = Date.now();
   }
 
