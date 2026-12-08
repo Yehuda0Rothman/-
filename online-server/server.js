@@ -310,22 +310,18 @@ function joinGameRoom(ws, message) {
   }
 
   let token = String(message.token || "");
-  let color;
+  const hasToken = Boolean(token);
+  const color = hasToken
+    ? room.players.findIndex(player => player?.token === token)
+    : room.players.indexOf(null);
 
-  if (token) {
-    color = room.players.findIndex(player => player?.token === token);
-    if (color < 0) {
-      sendRoomError(ws, "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי.");
-      return;
-    }
-  } else {
-    color = room.players.indexOf(null);
-    if (color < 0) {
-      sendRoomError(ws, "החדר מלא. אפשר להצטרף רק שני שחקנים.");
-      return;
-    }
-    token = createToken();
+  if (color < 0) {
+    sendRoomError(ws, hasToken
+      ? "מפתח החיבור אינו תואם לחדר. פתח את קישור ההזמנה המקורי."
+      : "החדר מלא. אפשר להצטרף רק שני שחקנים.");
+    return;
   }
+  if (!hasToken) token = createToken();
 
   attachPlayer(room, color, ws, token);
   sendRoomState(ws, room, color, token, "room_joined");
