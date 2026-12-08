@@ -368,10 +368,10 @@ function handleMove(ws, room, message) {
     return;
   }
 
-  const now = Date.now();
   let timeAfterMove = null;
 
   if (room.clock.initialMs > 0) {
+    const now = Date.now();
     const elapsed = room.clock.startedAt === null ? 0 : now - room.clock.startedAt;
     timeAfterMove = room.clock.remainingMs[side] - elapsed;
 
