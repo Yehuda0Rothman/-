@@ -400,6 +400,42 @@ for (const field of ["fen", "history", "moves", "finished"]) {
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
+
+// Creating a room starts with exactly one player; room_created already carries its initial state.
+const createGameRoomFunction = serverSource.match(/function createGameRoom\(ws, message\) \{[\s\S]*?\n\}/);
+assert.ok(createGameRoomFunction, "Missing createGameRoom function");
+const createdRoomMessages = run(`
+(() => {
+  const ALLOWED_ROOM_TIMES = [60000, 300000, 600000];
+  const ALLOWED_ROOM_INCREMENTS = [0, 3000, 5000];
+  const rooms = new Map();
+  const sent = [];
+  let statusCalls = 0;
+  const START_FEN = "start";
+  function createRoomCode() { return "ROOM01"; }
+  function createToken() { return "token"; }
+  class Chess { fen() { return START_FEN; } }
+  function attachPlayer(room, color, ws, token) { room.players[color] = { ws, token }; }
+  function sendRoomState(ws, room, color, token, type) { sent.push({ type, room, color, token }); }
+  function sendRoomStatus() { statusCalls++; }
+  ${createGameRoomFunction[0]}
+  const ws = {};
+  createGameRoom(ws, { initialMs: 600000, incrementMs: 0 });
+  const room = rooms.get("ROOM01");
+  return {
+    messages: sent.map(message => message.type),
+    statusCalls,
+    connectedPlayers: room.players.filter(Boolean).length,
+    startedAt: room.clock.startedAt
+  };
+})()
+`);
+assert.deepEqual(Array.from(createdRoomMessages.messages), ["room_created"]);
+assert.equal(createdRoomMessages.statusCalls, 0);
+assert.equal(createdRoomMessages.connectedPlayers, 1);
+assert.equal(createdRoomMessages.startedAt, null);
+assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
+  "The client begins room creation in the not-ready state");
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
 assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
 
