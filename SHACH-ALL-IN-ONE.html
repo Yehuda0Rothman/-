@@ -2638,11 +2638,10 @@ function finishOnTime(color) {
 
   const loser = isWhite ? "הלבן" : "השחור";
   const winner = isWhite ? "השחור" : "הלבן";
-  if (insufficientMaterial(game.position.board)) {
-    endGame("הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט.");
-  } else {
-    endGame("הזמן של " + loser + " אזל — " + winner + " ניצח.");
-  }
+  const message = insufficientMaterial(game.position.board)
+    ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
+    : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
+  endGame(message);
   render();
 }
 
