@@ -526,18 +526,6 @@ function generatePseudoMoves(position, fromSquare = null) {
   return moves;
 }
 
-/** Does this move capture something? (En passant captures land on an empty square.) */
-// הסבר: האם המהלך הוא הכאה? יש שני מקרים:
-//   1. במשבצת היעד יש כלי — ברור שזו הכאה.
-//   2. המקרה המיוחד: הכאה דרך הילוכו. שם הרגלי נוחת על משבצת ריקה!
-//      איך נזהה? רגלי שזז באלכסון (העמודה השתנתה) — תמיד מכה,
-//      כי רגלי זז באלכסון רק כשהוא מכה.
-function isCapture(position, move) {
-  if (position.board[move.toRow][move.toCol]) return true;
-  const piece = position.board[move.fromRow][move.fromCol];
-  return typeOf(piece) === "P" && move.fromCol !== move.toCol;
-}
-
 /**
  * All legal moves for the side to move.
  * capturesOnly = true returns only captures and promotions (used by the AI).
@@ -572,7 +560,12 @@ function generateLegalMoves(position, capturesOnly = false, fromSquare = null) {
   // בודקים ומסננים באותה לולאה, בלי ליצור רשימת ביניים להכאות.
   const legalMoves = [];
   for (const move of generatePseudoMoves(position, fromSquare)) {
-    if (capturesOnly && !isCapture(position, move) && !move.promotion) continue;
+    if (capturesOnly && !move.promotion) {
+      const target = position.board[move.toRow][move.toCol];
+      const piece = position.board[move.fromRow][move.fromCol];
+      const isEnPassant = typeOf(piece) === "P" && move.fromCol !== move.toCol;
+      if (!target && !isEnPassant) continue;
+    }
 
     // שומרים את העמדה שכבר יצרנו לבדיקת החוקיות, כדי שהחיפוש לא יעתיק שוב את הלוח.
     const nextPosition = makeMove(position, move);
