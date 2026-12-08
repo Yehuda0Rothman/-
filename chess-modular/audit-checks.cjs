@@ -94,24 +94,62 @@ assert.equal(run('hasLegalMove(parseFEN("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))'), fa
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
-const endGameFunction = gameSource.match(/function endGame\(message\) \{[\s\S]*?\n\}/);
-const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message\) \{[\s\S]*?\n\}/);
+const endGameFunction = gameSource.match(/function endGame\(message, winnerColor = null\) \{[\s\S]*?\n\}/);
+const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message, winnerColor = null\) \{[\s\S]*?\n\}/);
 assert.ok(endGameFunction && endGameAndRenderFunction, "Missing shared end-and-render helper");
 assert.equal((gameSource.match(/endGameAndRender\(/g) || []).length, 5,
   "The four local UI endings share one immediate-render path");
 const immediateEndBehavior = run(`
 (() => {
-  const game = { finished: false, clock: { startedAt: 123 } };
+  const game = { finished: false, winner: null, clock: { startedAt: 123 } };
   let status = "", renders = 0;
   function setStatus(message) { status = message; }
   function render() { renders++; }
   ${endGameFunction[0]}
   ${endGameAndRenderFunction[0]}
   endGameAndRender("finished");
-  return [game.finished, game.clock.startedAt, status, renders];
+  return [game.finished, game.clock.startedAt, game.winner, status, renders];
 })()
 `);
-assert.deepEqual(Array.from(immediateEndBehavior), [true, null, "finished", 1]);
+assert.deepEqual(Array.from(immediateEndBehavior), [true, null, null, "finished", 1]);
+
+// Checkmate records the winner; a draw leaves the winner unset.
+const checkGameEndWinnerFunction = gameSource.match(/function checkGameEnd\(\) \{[\s\S]*?\n\}/);
+assert.ok(checkGameEndWinnerFunction, "Missing checkGameEnd function");
+const checkmateWinnerResults = run(`
+(() => {
+  function winnerAfter(turn) {
+    const game = { position: { turn, halfmoveClock: 0, board: [] }, history: [] };
+    let result = null;
+    function hasLegalMove() { return false; }
+    function isInCheck() { return true; }
+    function endGame(message, winnerColor = null) { result = { message, winnerColor }; return result; }
+    ${checkGameEndWinnerFunction[0]}
+    checkGameEnd();
+    return result;
+  }
+  return [winnerAfter("w"), winnerAfter("b")].map(result => result.winnerColor);
+})()
+`);
+assert.deepEqual(Array.from(checkmateWinnerResults), ["b", "w"]);
+
+const finishOnTimeWinnerFunction = gameSource.match(/function finishOnTime\(color\) \{[\s\S]*?\n\}/);
+assert.ok(finishOnTimeWinnerFunction, "Missing finishOnTime function");
+const flagFallWinner = run(`
+(() => {
+  const game = { clock: { remainingMs: [5000, 5000] }, position: { board: [] } };
+  function clockIndex(color) { return color === "w" ? 0 : 1; }
+  function insufficientMaterial() { return false; }
+  function hasNonKingPiece() { return true; }
+  let result = null;
+  function endGameAndRender(message, winnerColor = null) { result = { message, winnerColor }; }
+  ${finishOnTimeWinnerFunction[0]}
+  finishOnTime("w");
+  return result.winnerColor;
+})()
+`);
+assert.equal(flagFallWinner, "b");
+
 
 // Local and online clocks must use a monotonic source, not the adjustable system clock.
 const clockNowStart = gameSource.indexOf("function clockNow() {");
@@ -1245,15 +1283,18 @@ assert.deepEqual(JSON.parse(JSON.stringify(expiredResignationResult)),
 
 
 // Undo is allowed only when it is the human's turn, and it must not erase elapsed clock time.
+const canUndoTurnFunction = gameSource.match(/function canUndoTurn\(\) \{[\s\S]*?\n\}/);
 const undoTurnFunction = gameSource.match(/function undoTurn\(\) \{[\s\S]*?\n\}/);
-assert.ok(undoTurnFunction, "Missing undoTurn function");
-assert.ok(gameSource.includes("!game.finished && game.position.turn !== game.playerColor"),
-  "Undo is unavailable during the computer's turn, including the brief pre-search window");
+assert.ok(canUndoTurnFunction && undoTurnFunction, "Missing undo availability or action function");
+assert.ok(canUndoTurnFunction[0].includes("!game.finished || game.winner !== game.playerColor"),
+  "Undo is disabled after a human win, but may remain available after a computer win");
+assert.ok(canUndoTurnFunction[0].includes("game.finished || game.position.turn === game.playerColor"),
+  "Undo stays disabled during the computer turn while a game is active");
 const undoClockResults = run(`
 (() => {
-  function makeCase({ turn = "w", finished = false, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
+  function makeCase({ turn = "w", finished = false, winner = null, startedAt = 1000, now = 1600, remainingMs = [5000, 7000], moves = ["e2e4", "e7e5"], history = ["start", "one", "two"], playerColor = "w" }) {
     const game = {
-      mode: "computer", playerColor, thinking: false, finished,
+      mode: "computer", playerColor, thinking: false, finished, winner,
       position: { turn }, moveList: moves.slice(), history: history.slice(),
       clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
     };
@@ -1276,6 +1317,7 @@ const undoClockResults = run(`
     function clearSelection() {}
     function clearStats() {}
     function render() {}
+    ${canUndoTurnFunction[0]}
     ${undoTurnFunction[0]}
     undoTurn();
     return {
@@ -1303,9 +1345,13 @@ const undoClockResults = run(`
       history: ["start", "one", "two", "three", "four"]
     }),
     finishedAfterComputerReply: makeCase({
-      turn: "w", finished: true, startedAt: null,
+      turn: "w", finished: true, winner: "b", startedAt: null,
       moves: ["e2e4", "e7e5", "d2d4", "d7d5"],
       history: ["start", "one", "two", "three", "four"]
+    }),
+    finishedHumanWin: makeCase({
+      turn: "b", finished: true, winner: "w", startedAt: null,
+      moves: ["e2e4", "e7e5", "d2d4"], history: ["start", "one", "two", "three"]
     })
   };
 })()
@@ -1336,6 +1382,10 @@ assert.deepEqual(Array.from(undoClockResults.finishedAfterBlackHumanMove.history
 assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.moves), ["e2e4", "e7e5"],
   "A terminal computer reply still undoes the human move and computer reply together");
 assert.deepEqual(Array.from(undoClockResults.finishedAfterComputerReply.history), ["start", "one", "two"]);
+assert.deepEqual(Array.from(undoClockResults.finishedHumanWin.moves), ["e2e4", "e7e5", "d2d4"],
+  "Undo is disabled when the human has already won");
+assert.equal(undoClockResults.finishedHumanWin.finished, true);
+assert.equal(undoClockResults.finishedHumanWin.winner, "w");
 
 
 // Room snapshots share one implementation and one consistent server timestamp.
