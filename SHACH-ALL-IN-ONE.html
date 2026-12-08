@@ -2728,7 +2728,7 @@ function playMove(move) {
   if (game.mode === "computer" && movingColor === game.playerColor) clearAnalysisBar();
 
   game.moveList.push(moveToUci(move));
-  game.position = makeMove(game.position, move);
+  game.position = move.nextPosition;
   game.history.push(toFEN(game.position));
   clearSelection();
 
