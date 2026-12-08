@@ -1497,7 +1497,10 @@ const peerDisconnectResults = run(`
   const deleted = [];
   let pauseCount = 0;
   function send(ws, message) { sent.push(message); }
-  function sendRoomStatus() { return 1; }
+  function sendRoomStatus() {
+    sent.push({ type: "room_status", ready: false });
+    return 1;
+  }
   function pauseRoomClock(room) {
     pauseCount++;
     room.clock.startedAt = null;
@@ -1511,18 +1514,24 @@ const peerDisconnectResults = run(`
     clock: { startedAt: 1000 }
   };
   notifyRoomPlayerLeft(room, 0, true);
+  const explicitLeaveOrder = sent.map(message => message.type);
   const explicitLeave = sent.pop();
   const explicitLeaveClock = room.clock.startedAt;
+  sent.length = 0;
   room.clock.startedAt = 2000;
   notifyRoomPlayerLeft(room, 0);
+  const disconnectOrder = sent.map(message => message.type);
   const disconnect = sent.pop();
   return {
-    explicitLeave, disconnect, deleted, pauseCount,
-    explicitLeaveClock, disconnectClock: room.clock.startedAt
+    explicitLeave, disconnect, explicitLeaveOrder, disconnectOrder,
+    deleted, pauseCount, explicitLeaveClock, disconnectClock: room.clock.startedAt
   };
 })()
 `);
 assert.equal(peerDisconnectResults.explicitLeave.type, "peer_disconnected");
+assert.deepEqual(Array.from(peerDisconnectResults.explicitLeaveOrder), ["room_status", "peer_disconnected"]);
+assert.deepEqual(Array.from(peerDisconnectResults.disconnectOrder), ["room_status", "peer_disconnected"],
+  "The detailed disconnect notice must arrive after room_status so it remains visible");
 assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
 assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
