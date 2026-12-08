@@ -1661,8 +1661,7 @@ function uciToMove(uci) {
   };
 }
 </script>
-<script>
-// ===== מנוע המחשב =====
+<script>// ===== מנוע המחשב =====
 "use strict";
 // =====================================================================
 // ai.js — THE COMPUTER PLAYER
@@ -2192,7 +2191,6 @@ function findBestMove(position, maxDepth, history) {
   // הזמן נמדד ומוצג למשתמש, אך אינו משפיע על משך החיפוש.
   return { move: bestMove, score: bestScore, depth: completedDepth, nodes: search.nodes, timeMs: Date.now() - startTime };
 }
-
 </script>
 <script>// ===== ניהול המשחק =====
 "use strict";
