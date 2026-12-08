@@ -2669,10 +2669,7 @@ function refreshClock() {
     game.started && !game.finished && !online.active &&
     game.clock.enabled && game.clock.startedAt !== null
   ) {
-    const index = game.clock.activeColor === "w" ? 0 : 1;
-    const remaining = game.clock.remainingMs[index] -
-      (clockNow() - game.clock.startedAt);
-    if (remaining <= 0) {
+    if (clockValue(game.clock.activeColor) <= 0) {
       finishOnTime(game.clock.activeColor);
       return;
     }
