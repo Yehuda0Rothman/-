@@ -461,6 +461,7 @@ assert.ok(clockSnapshotForLifecycle && pauseRoomClockFunction, "Missing server c
 const clockLifecycleResult = run(`
 (() => {
   const Date = { now: () => 1500 };
+  ${playerIndexFunction[0]}
   ${clockSnapshotForLifecycle[0]}
   ${pauseRoomClockFunction[0]}
   const active = {
