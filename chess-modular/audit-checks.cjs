@@ -2752,6 +2752,12 @@ var benchmarkFullOrderMoves = function(position, moves) {
     .sort((a, b) => a.score - b.score)
     .map(item => item.move);
 };
+var benchmarkBareKingColor = null;
+var benchmarkSelectiveOrderMoves = function(position, moves) {
+  return position.turn === benchmarkBareKingColor
+    ? benchmarkFullOrderMoves(position, moves)
+    : benchmarkOriginalOrderMoves(position, moves);
+};
 `);
 const loneKingBenchmarks = [
   { name: "rook-vs-king-attacker", fen: "2k5/8/8/8/8/8/8/R3K3 w - - 0 1" },
@@ -2761,11 +2767,28 @@ const loneKingBenchmarks = [
   { name: "rook-bishop-vs-king", fen: "4k3/8/8/8/8/8/6B1/R3K3 w - - 0 1" }
 ];
 for (const benchmark of loneKingBenchmarks) {
-  const isEndgame = run(`hasLoneKingEndgameMaterial(parseFEN(${JSON.stringify(benchmark.fen)}))`);
-  assert.equal(isEndgame, true, "Benchmark position must activate full endgame ordering: " + benchmark.name);
+  const root = `parseFEN(${JSON.stringify(benchmark.fen)})`;
+  const bareKingColor = run(`(() => {
+    const position = ${root};
+    let whiteMaterial = 0, blackMaterial = 0;
+    for (const row of position.board) {
+      for (const piece of row) {
+        if (!piece) continue;
+        const value = PIECE_VALUES[typeOf(piece)];
+        if (piece === piece.toUpperCase()) whiteMaterial += value;
+        else blackMaterial += value;
+      }
+    }
+    return whiteMaterial === 0 ? "w" : blackMaterial === 0 ? "b" : null;
+  })()`);
+  assert.ok(bareKingColor === "w" || bareKingColor === "b",
+    "Benchmark position must have one bare king: " + benchmark.name);
   const expression = `() => { const p = parseFEN(${JSON.stringify(benchmark.fen)}); return findBestMove(p, 4, [toFEN(p)]); }`;
   const measure = strategy => {
-    run("orderMoves = " + (strategy === "full" ? "benchmarkFullOrderMoves;" : "benchmarkOriginalOrderMoves;"));
+    run("benchmarkBareKingColor = " + JSON.stringify(bareKingColor) + ";");
+    run("orderMoves = " + (strategy === "full"
+      ? "benchmarkFullOrderMoves;"
+      : strategy === "selective" ? "benchmarkSelectiveOrderMoves;" : "benchmarkOriginalOrderMoves;"));
     const execute = () => run("(" + expression + ")()");
     execute();
     const samples = [];
@@ -2780,16 +2803,22 @@ for (const benchmark of loneKingBenchmarks) {
   };
   const baseline = measure("baseline");
   const full = measure("full");
+  const selective = measure("selective");
   assert.equal(full.result.depth, baseline.result.depth);
   assert.equal(full.result.score, baseline.result.score,
     "Full ordering must preserve the completed search score: " + benchmark.name);
+  assert.equal(selective.result.depth, baseline.result.depth);
+  assert.equal(selective.result.score, baseline.result.score,
+    "Selective ordering must preserve the completed search score: " + benchmark.name);
   console.log("[lone-king benchmark]", JSON.stringify({
     name: benchmark.name,
     depth: 4,
+    bareKingColor,
     baseline: { nodes: baseline.result.nodes, medianMs: Number(baseline.medianMs.toFixed(1)), samplesMs: baseline.samples.map(x => Number(x.toFixed(1))) },
     full: { nodes: full.result.nodes, medianMs: Number(full.medianMs.toFixed(1)), samplesMs: full.samples.map(x => Number(x.toFixed(1))) },
-    nodeChangePercent: Number(((full.result.nodes / baseline.result.nodes - 1) * 100).toFixed(1)),
-    timeChangePercent: Number(((full.medianMs / baseline.medianMs - 1) * 100).toFixed(1))
+    selective: { nodes: selective.result.nodes, medianMs: Number(selective.medianMs.toFixed(1)), samplesMs: selective.samples.map(x => Number(x.toFixed(1))) },
+    selectiveNodeChangePercent: Number(((selective.result.nodes / baseline.result.nodes - 1) * 100).toFixed(1)),
+    selectiveTimeChangePercent: Number(((selective.medianMs / baseline.medianMs - 1) * 100).toFixed(1))
   }));
 }
 run("orderMoves = benchmarkOriginalOrderMoves;");
