@@ -331,17 +331,17 @@ assert.equal(passedPawnEvaluation.blockedPathBonus, Math.floor(passedPawnEvaluat
   "A piece blocking the promotion file must halve the passed-pawn bonus");
 assert.equal(passedPawnEvaluation.adjacentPawnBonus, 0, "An enemy pawn on an adjacent file must prevent passed-pawn scoring");
 
-// An ended position returns no move and exposes no obsolete score field.
-const emptySearch = run(`
+// A checkmated root returns no move, the mate score, and no completed depth.
+const checkmatedSearch = run(`
 (() => {
   const result = findBestMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"), 1);
   return {hasMove: Boolean(result.move), hasScore: Object.prototype.hasOwnProperty.call(result, "score"), score: result.score, depth: result.depth};
 })()
 `);
-assert.equal(emptySearch.hasMove, false);
-assert.equal(emptySearch.hasScore, true);
-assert.equal(emptySearch.score, 0);
-assert.equal(emptySearch.depth, 0);
+assert.equal(checkmatedSearch.hasMove, false);
+assert.equal(checkmatedSearch.hasScore, true);
+assert.equal(checkmatedSearch.score, -100000);
+assert.equal(checkmatedSearch.depth, 0);
 
 // Quiescence check evasion terminates at its safety limit.
 const qScore = run(`
