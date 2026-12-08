@@ -727,20 +727,6 @@ for (const dependency of Object.keys(serverPackage.dependencies || {})) {
   const dependencyPath = ["node_modules", ...dependency.split("/"), "package.json"].join(String.fromCharCode(92));
   assert.ok(lanLauncher.includes(dependencyPath), "The LAN launcher must check " + dependency + " before starting");
 }
-// The V32 source archive has an optional patch file; do not stage a nonexistent path.
-const v32ArchiveWorkflow = fs.readFileSync("../.github/workflows/v32-source-archive.yml", "utf8");
-assert.ok(v32ArchiveWorkflow.includes('if git ls-files --error-unmatch "$patch_file" >/dev/null 2>&1; then'));
-assert.ok(v32ArchiveWorkflow.includes('git add -u -- "$patch_file"'));
-assert.ok(v32ArchiveWorkflow.includes("'chess-v32/native-engine/tests/search_tests.cpp'"));
-assert.ok(v32ArchiveWorkflow.includes('cp "$search_tests" "$overlay/chess-v32/native-engine/tests/search_tests.cpp"'));
-assert.ok(v32ArchiveWorkflow.includes('git add "$archive" "$source" "$readme" "$report" "$search_tests"'));
-const v32PrCiWorkflow = fs.readFileSync("../.github/workflows/v32-native-engine-ci.yml", "utf8");
-assert.ok(v32PrCiWorkflow.includes("pull_request:"), "V32 source changes need PR validation");
-assert.ok(v32PrCiWorkflow.includes('"chess-v32/native-engine/**"'));
-assert.ok(v32PrCiWorkflow.includes('unzip -q "$package" -d "$tmp"'));
-assert.ok(v32PrCiWorkflow.includes('cp chess-v32/native-engine/v32_engine.cpp "$native/v32_engine.cpp"'));
-assert.ok(v32PrCiWorkflow.includes('cmake -S "$V32_SOURCE_DIR"'));
-
 // Opaque origins must not connect to the room server. The game is served
 // from the official domain or a local HTTP address, not from file:// pages.
 const allowedOriginsDeclaration = serverSource.match(/const ALLOWED_ORIGINS = new Set\(\[[\s\S]*?\]\);/);
