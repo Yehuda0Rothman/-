@@ -1650,8 +1650,8 @@ assert.ok(serverResignHandler[0].indexOf("expireIfClockExpired(room)") <
   serverResignHandler[0].indexOf("const resigningColor"),
   "A prior flag fall must be resolved before processing resignation");
 
-const notifyRoomPlayerLeftFunction = serverSource.match(/function notifyRoomPlayerLeft\(room, color, seatFreed = false\) \{[\s\S]*?\n\}/);
-assert.ok(notifyRoomPlayerLeftFunction);
+const finishedDepartureHandler = serverSource.match(/function notifyRoomPlayerLeft\(room, color, seatFreed = false\) \{[\s\S]*?\n\}/);
+assert.ok(finishedDepartureHandler);
 const finishedDepartureNotice = run(`
 (() => {
   const sent = [];
@@ -1660,7 +1660,7 @@ const finishedDepartureNotice = run(`
   function pauseRoomClock() {}
   function sendRoomStatus() { return 1; }
   const rooms = { delete() {} };
-  ${notifyRoomPlayerLeftFunction[0]}
+  ${finishedDepartureHandler[0]}
   notifyRoomPlayerLeft(room, 0, true);
   return sent.map(message => message.type);
 })()
