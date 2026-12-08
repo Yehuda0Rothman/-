@@ -160,11 +160,16 @@ assert.equal((styleSource.match(/\.board-frame\s*\{/g) || []).length, 1);
 
 // The online render branch must leave a valid draw-claim button visible.
 const renderStart = gameSource.indexOf("function render(");
-const onlineStart = gameSource.indexOf("  if (online.active) {", renderStart);
-const localStart = gameSource.indexOf('  if (game.mode === "local")', onlineStart);
-assert.ok(onlineStart >= 0 && localStart > onlineStart, "Could not find online render branch");
+const busyReturn = gameSource.indexOf("if (gameBusy) return;", renderStart);
+const statusBlockStart = gameSource.indexOf("if (online.active) {", busyReturn);
+const statusBlock = gameSource.slice(statusBlockStart);
+const localBranchOffset = statusBlock.search(/}\s*else if\s*\(game\.mode === "local"\)\s*\{/);
 assert.ok(
-  !gameSource.slice(onlineStart, localStart).includes("ui.claimDraw.hidden = true;"),
+  renderStart >= 0 && busyReturn > renderStart && statusBlockStart > busyReturn && localBranchOffset > 0,
+  "Could not find online and local status branches"
+);
+assert.ok(
+  !statusBlock.slice(0, localBranchOffset).includes("ui.claimDraw.hidden = true;"),
   "Online mode must not unconditionally hide a valid draw-claim button"
 );
 // Repetition-key and material helpers are shared from chess-rules.js.
