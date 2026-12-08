@@ -492,14 +492,14 @@ assert.ok(!expireClockFunction[0].includes("if (room.finished) return;"),
   "Callers already reject finished games before expiring the clock");
 
 // Error messages only need the message text; neither client applies their snapshots.
-const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, room, message\) \{[\s\S]*?\n\}/);
+const sendRoomErrorFunction = serverSource.match(/function sendRoomError\(ws, message\) \{[\s\S]*?\n\}/);
 assert.ok(sendRoomErrorFunction);
 const roomErrorPayload = run(`
 (() => {
   const sent = [];
   function send(ws, message) { sent.push(message); }
   ${sendRoomErrorFunction[0]}
-  sendRoomError({}, { id: "ABC123" }, "bad move");
+  sendRoomError({}, "bad move");
   return sent[0];
 })()
 `);
