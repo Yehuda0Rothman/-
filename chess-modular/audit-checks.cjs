@@ -517,8 +517,12 @@ const roomSnapshotEnd = serverSource.indexOf("\n}\n", roomSnapshotStart) + 2;
 assert.ok(clockSnapshotStart >= 0 && clockSnapshotEnd > clockSnapshotStart);
 assert.ok(roomSnapshotStart > clockSnapshotStart && roomSnapshotEnd > roomSnapshotStart);
 const clockSnapshotSource = serverSource.slice(clockSnapshotStart, clockSnapshotEnd);
-assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 1);
-run(playerIndexFunction[0] + "\n" + clockSnapshotSource);
+const clockRemainingHelperSource = serverSource.match(/function roomClockRemaining\\(room, side, now = Date\\.now\\(\\)\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(clockRemainingHelperSource, "Missing shared remaining-time helper");
+assert.equal(clockRemainingHelperSource[0].split("Date.now()").length - 1, 1);
+assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 0);
+assert.ok(clockSnapshotSource.includes("roomClockRemaining(room, activeSide)"));
+run(playerIndexFunction[0] + "\\n" + clockRemainingHelperSource[0] + "\\n" + clockSnapshotSource);
 run(serverSource.slice(roomSnapshotStart, roomSnapshotEnd));
 const roomSnapshotResult = run(`
 (() => {
