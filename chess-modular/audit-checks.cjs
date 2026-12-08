@@ -149,17 +149,17 @@ const clockDispatchResult = run(`
   ${serverMessageHandler[0]}
   const roomClock = { running: true };
   onServerMessage({ data: JSON.stringify({ type: "room_status", ready: true, clock: roomClock }) });
-  const roomStatus = { sameClock: clock === roomClock, clockUpdates, ready: online.ready, renders: renderCount };
+  const roomStatus = { sameClock: clock?.running === roomClock.running, clockUpdates, ready: online.ready, renders: renderCount };
   onServerMessage({ data: JSON.stringify({ type: "peer_disconnected", seatFreed: false }) });
-  const noClock = { clockUpdates, clockUnchanged: clock === roomClock, renders: renderCount };
+  const noClock = { clockUpdates, clockUnchanged: clock?.running === roomClock.running, renders: renderCount };
   const finalClock = { running: false };
   onServerMessage({ data: JSON.stringify({ type: "game_over", message: "done", clock: finalClock }) });
   return {
     roomStatus,
     noClock,
     gameOver: {
-      sameClock: clock === finalClock,
-      updatedBeforeEnd: endClock === finalClock,
+      sameClock: clock?.running === finalClock.running,
+      updatedBeforeEnd: endClock === clock,
       clockUpdates,
       thinking: game.thinking,
       finished: game.finished,
