@@ -1593,13 +1593,15 @@ const roomJoinResults = run(`
     ["BBBBBB", { players: [{ token: "first" }, null] }],
     ["CCCCCC", { players: [{ token: "first" }, { token: "second" }] }],
     ["DDDDDD", { players: [{ token: "resume-me" }, null] }],
-    ["EEEEEE", { players: [{ token: "someone-else" }, null] }]
+    ["EEEEEE", { players: [{ token: "someone-else" }, null] }],
+    ["FFFFF1", { finished: true, players: [null, { token: "finished-opponent", ws: {} }] }],
+    ["FFFFF2", { finished: true, players: [{ token: "finished-resume", ws: null }, { token: "finished-opponent", ws: {} }] }]
   ]);
   const sent = [];
   let tokenNumber = 0;
   function createToken() { return "new-token-" + (++tokenNumber); }
   function attachPlayer(room, color, ws, token) { room.players[color] = { ws, token }; ws.color = color; }
-  function sendRoomState(ws, room, color, token, type) { sent.push({ type, color, token }); }
+  function sendRoomState(ws, room, color, token, type) { sent.push({ type, color, token, finished: room.finished || false }); }
   function sendRoomStatus() {}
   function sendRoomError(ws, message) { sent.push({ type: "room_error", message }); }
   const ROOM_CODE_PATTERN = /^[A-F0-9]{6}$/;
@@ -1610,13 +1612,30 @@ const roomJoinResults = run(`
   joinGameRoom(third, { room: "CCCCCC" });
   joinGameRoom(resumed, { room: "DDDDDD", token: "resume-me" });
   joinGameRoom(invalidToken, { room: "EEEEEE", token: "wrong-token" });
+
+  const finishedNew = {};
+  const finishedNewStart = sent.length;
+  joinGameRoom(finishedNew, { room: "FFFFF1" });
+  const finishedNewMessages = sent.slice(finishedNewStart);
+
+  const finishedReturning = {};
+  const finishedReturningStart = sent.length;
+  joinGameRoom(finishedReturning, { room: "FFFFF2", token: "finished-resume" });
+  const finishedReturningMessages = sent.slice(finishedReturningStart);
+
   return {
     firstColor: first.color,
     firstToken: rooms.get("AAAAAA").players[0].token,
     secondColor: second.color,
     resumedColor: resumed.color,
     resumedToken: rooms.get("DDDDDD").players[0].token,
-    thirdMessages: sent.filter(message => message.type === "room_error")
+    thirdMessages: sent.filter(message => message.type === "room_error").slice(0,2),
+    finishedNewColor: finishedNew.color,
+    finishedNewMessages,
+    finishedNewSeat: rooms.get("FFFFF1").players[0],
+    finishedReturningColor: finishedReturning.color,
+    finishedReturningToken: rooms.get("FFFFF2").players[0].token,
+    finishedReturningMessages
   };
 })()
 `);
@@ -1628,6 +1647,20 @@ assert.equal(roomJoinResults.resumedToken, "resume-me");
 assert.equal(roomJoinResults.thirdMessages.length, 2);
 assert.match(roomJoinResults.thirdMessages[0].message, /החדר מלא/);
 assert.match(roomJoinResults.thirdMessages[1].message, /מפתח החיבור אינו תואם/);
+
+assert.equal(roomJoinResults.finishedNewColor, undefined,
+  "A new player must not occupy a seat in a finished room");
+assert.equal(roomJoinResults.finishedNewSeat, null);
+assert.equal(roomJoinResults.finishedNewMessages.length, 1);
+assert.equal(roomJoinResults.finishedNewMessages[0].type, "room_error");
+assert.match(roomJoinResults.finishedNewMessages[0].message, /כבר הסתיים/);
+
+assert.equal(roomJoinResults.finishedReturningColor, 0,
+  "The original player may reconnect to read a finished game's result");
+assert.equal(roomJoinResults.finishedReturningToken, "finished-resume");
+assert.equal(roomJoinResults.finishedReturningMessages.length, 1);
+assert.equal(roomJoinResults.finishedReturningMessages[0].type, "room_joined");
+assert.equal(roomJoinResults.finishedReturningMessages[0].finished, true);
 
 
 assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
