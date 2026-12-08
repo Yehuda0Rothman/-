@@ -378,10 +378,17 @@ assert.equal(resetResults.started.moves, 0);
 assert.equal(resetResults.started.thinking, false);
 assert.equal(resetResults.started.finished, false);
 assert.equal(resetResults.started.started, true);
-assert.equal(resetResults.started.startedAt, null);
+// resetGamePosition changes the board/game state, not the clock lifecycle.
+assert.equal(resetResults.started.startedAt, 123);
 assert.equal(resetResults.started.onlineSnapshot, null);
 assert.equal(resetResults.setupStarted, false);
 assert.equal(resetResults.clearCalls, 4);
+
+// The callers, not the position reset, own clock lifecycle.
+const resetGameStateFunction = gameSource.match(/function resetGameState\(\) \{[\s\S]*?\n\}/);
+const returnToSetupFunction = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
+assert.ok(resetGameStateFunction?.[0].includes("game.clock.startedAt = game.clock.enabled ? clockNow() : null"));
+assert.ok(returnToSetupFunction?.[0].includes("resetGamePosition(false);\n  game.clock.startedAt = null;"));
 
 // Guards already guaranteed by handleMove() must not be repeated later.
 const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, message)");
