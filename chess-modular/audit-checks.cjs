@@ -1547,8 +1547,10 @@ const moveHandlerStart = serverSource.indexOf("function handleMove(ws, room, mes
 const messageHandlerStart = serverSource.indexOf("function handleMessage(ws, raw)", moveHandlerStart);
 assert.ok(moveHandlerStart >= 0 && messageHandlerStart > moveHandlerStart, "Could not find move handler");
 const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
-assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
-assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
+assert.ok(moveHandler.includes("!room.players[1 - ws.color]"),
+  "A move requires an assigned opponent seat, but that seat may be disconnected");
+assert.ok(!moveHandler.includes("connectedPlayers(room) !== 2"),
+  "A disconnected opponent must not block the connected player's turn");
 assert.ok(moveHandler.includes("roomClockRemaining(room, side, now)"),
   "The active player's clock is checked before accepting a move");
 
