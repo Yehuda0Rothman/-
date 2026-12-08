@@ -189,12 +189,22 @@ function finishGame(room, message) {
   }
 }
 
+// בדיקה הכרחית: אם למנצח נשאר רק מלך, אין לו שום אפשרות לתת מט.
+function hasNonKingPiece(game, color) {
+  return game.board().some(row => row.some(piece =>
+    piece && piece.color === color && piece.type !== "k"
+  ));
+}
+
 function expireClock(room, side) {
   room.clock.remainingMs[side] = 0;
 
   const loser = side === 0 ? "הלבן" : "השחור";
   const winner = side === 0 ? "השחור" : "הלבן";
-  const message = room.game.isInsufficientMaterial()
+  const winnerColor = side === 0 ? "b" : "w";
+  const cannotMate = room.game.isInsufficientMaterial() ||
+    !hasNonKingPiece(room.game, winnerColor);
+  const message = cannotMate
     ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
     : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
 
@@ -451,12 +461,15 @@ function handleMessage(ws, raw) {
   } else if (message.type === "claim_draw") {
     handleDrawClaim(ws, room);
   } else if (message.type === "resign") {
-    finishGame(
-      room,
-      ws.color === 0
-        ? "הלבן נכנע — השחור ניצח."
-        : "השחור נכנע — הלבן ניצח."
-    );
+    const resigningColor = ws.color === 0 ? "w" : "b";
+    const winnerColor = resigningColor === "w" ? "b" : "w";
+    const loser = resigningColor === "w" ? "הלבן" : "השחור";
+    const winner = winnerColor === "w" ? "הלבן" : "השחור";
+    const cannotMate = room.game.isInsufficientMaterial() ||
+      !hasNonKingPiece(room.game, winnerColor);
+    finishGame(room, cannotMate
+      ? loser + " נכנע — תיקו בגלל חומר לא מספיק למט."
+      : loser + " נכנע — " + winner + " ניצח.");
   }
 }
 
