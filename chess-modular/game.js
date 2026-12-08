@@ -432,12 +432,11 @@ function finishOnTime(color) {
 function refreshClock() {
   if (
     game.started && !game.finished && !online.active &&
-    game.clock.enabled && game.clock.startedAt !== null
+    game.clock.enabled && game.clock.startedAt !== null &&
+    clockValue(game.clock.activeColor) <= 0
   ) {
-    if (clockValue(game.clock.activeColor) <= 0) {
-      finishOnTime(game.clock.activeColor);
-      return;
-    }
+    finishOnTime(game.clock.activeColor);
+    return;
   }
   updateClockDisplay();
 }
