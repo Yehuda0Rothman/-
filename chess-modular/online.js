@@ -59,6 +59,13 @@ function showOnlineInfo(message, link = "") {
   onlineUi.inviteLink.value = link;
 }
 
+// Both peer and socket disconnects make the room unready; only their message differs.
+function handleOnlineDisconnect(message) {
+  online.ready = false;
+  render();
+  setStatus(message);
+}
+
 /** Changes the page address without reloading (to add/remove ?room=...). */
 // הסבר: משנה את הכתובת בשורת הכתובת של הדפדפן — בלי לטעון את הדף
 // מחדש. כך, אם מרעננים את הדף, הכתובת עדיין מכילה את קוד החדר
@@ -275,9 +282,7 @@ function onServerMessage(event) {
       render();
       break;
     case "peer_disconnected":
-      online.ready = false;
-      render();
-      setStatus(message.seatFreed
+      handleOnlineDisconnect(message.seatFreed
         ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
         : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
       break;
@@ -345,9 +350,7 @@ function startOnlineGame(action, room) {
   thisSocket.addEventListener("close", () => {
     // Ignore old sockets we closed ourselves.
     if (socket === thisSocket && online.active) {
-      online.ready = false;
-      render();
-      setStatus("החיבור לשרת נסגר. רענן את הדף כדי לנסות שוב.");
+      handleOnlineDisconnect("החיבור לשרת נסגר. רענן את הדף כדי לנסות שוב.");
     }
   });
   thisSocket.addEventListener("error", () => {
