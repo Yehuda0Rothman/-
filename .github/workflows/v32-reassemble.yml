@@ -1,0 +1,37 @@
+name: Reassemble V32 native engine archive
+
+'on':
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/v32-reassemble.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Reassemble and verify the original ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .v32-transfer/part-01.bin
+          cat .v32-transfer/part-*.bin > /tmp/V32-Native-Engine-Overlay.zip
+          test "$(stat -c '%s' /tmp/V32-Native-Engine-Overlay.zip)" = "27451"
+          echo "377190f81f4d2c68b07956b52566c28035356281031bedce1788b5cc2641e6dc  /tmp/V32-Native-Engine-Overlay.zip" | sha256sum --check -
+          install -D -m 0644 /tmp/V32-Native-Engine-Overlay.zip chess-v32/native-engine/V32-Native-Engine-Overlay.zip
+          rm -rf .v32-transfer
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chess-v32/native-engine/V32-Native-Engine-Overlay.zip .v32-transfer
+          git commit -m "Add V32 native engine source package"
+          git push origin HEAD:main
