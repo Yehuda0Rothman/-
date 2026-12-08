@@ -6,6 +6,7 @@ name: Test and refresh V32 source archive
       - main
     paths:
       - 'chess-v32/native-engine/v32_engine.cpp'
+      - 'chess-v32/native-engine/tests/search_tests.cpp'
       - 'chess-v32/native-engine/v32_engine.patch'
       - 'chess-v32/native-engine/README.md'
       - 'chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md'
@@ -35,6 +36,7 @@ jobs:
           source="chess-v32/native-engine/v32_engine.cpp"
           readme="chess-v32/native-engine/README.md"
           report="chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md"
+          search_tests="chess-v32/native-engine/tests/search_tests.cpp"
           patch_file="chess-v32/native-engine/v32_engine.patch"
           tmp="$RUNNER_TEMP/v32-package"
           mkdir -p "$tmp"
@@ -47,6 +49,7 @@ jobs:
           cp "$source" "$overlay/chess-v32/native-engine/v32_engine.cpp"
           cp "$readme" "$overlay/chess-v32/native-engine/README.md"
           cp "$report" "$overlay/chess-v32/native-engine/V32-SEARCH-IMPROVEMENT-REPORT.md"
+          cp "$search_tests" "$overlay/chess-v32/native-engine/tests/search_tests.cpp"
 
           cmake -S "$overlay/chess-v32/native-engine" -B "$RUNNER_TEMP/v32-build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/v32-build" --parallel 2
@@ -62,7 +65,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$archive" "$source" "$readme" "$report"
+          git add "$archive" "$source" "$readme" "$report" "$search_tests"
           # The patch is optional; stage its removal only when it was tracked.
           if git ls-files --error-unmatch "$patch_file" >/dev/null 2>&1; then
             git add -u -- "$patch_file"

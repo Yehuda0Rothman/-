@@ -6,7 +6,9 @@ Independent C++20 chess-engine core for V32.
 
 - [Latest engine source](./v32_engine.cpp) — History Gravity, history maluses, and history-aware LMR.
 - [Search improvement report](./V32-SEARCH-IMPROVEMENT-REPORT.md) — benchmark results at depths 9–11 and a small head-to-head smoke test.
-- [Complete source package](./V32-Native-Engine-Overlay.zip) — automatically rebuilt to include the latest source and report after each source update.
+- [Complete source package](./V32-Native-Engine-Overlay.zip) — automatically rebuilt to include the latest source, focused search tests, and report after each source or test update.
+
+The checked-in `tests/search_tests.cpp` is copied into the package before CMake builds and runs CTest.
 
 ## Build and test
 
