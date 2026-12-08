@@ -376,6 +376,14 @@ assert.ok(Number.isFinite(qScore));
 
 // Check the exact draw helpers used by the online server.
 const serverSource = fs.readFileSync("../online-server/server.js", "utf8");
+const playerIndexFunction = serverSource.match(/function playerIndex\(color\) \{[\s\S]*?\n\}/);
+assert.ok(playerIndexFunction, "Missing room player-index helper");
+const playerIndexes = run(`(() => {
+  ${playerIndexFunction[0]}
+  return [playerIndex("w"), playerIndex("b")];
+})()`);
+assert.deepEqual(Array.from(playerIndexes), [0, 1]);
+
 assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
 // Local clock side-to-move is already part of the position; only online clocks need a separate server color.
