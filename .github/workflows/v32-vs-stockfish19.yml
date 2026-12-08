@@ -158,7 +158,7 @@ jobs:
                           is_v32_turn = side_is_white == v32_white
                           engine = v32 if is_v32_turn else sf
                           try:
-                              play = engine.play(board, chess.engine.Limit(time=MOVETIME_MS / 1000.0), game=game_token)
+                              play = engine.play(board, chess.engine.Limit(movetime=MOVETIME_MS / 1000.0), game=game_token)
                           except Exception as exc:
                               termination = f"engine_error:{type(exc).__name__}"
                               result = ("0-1" if v32_white else "1-0") if is_v32_turn else ("1-0" if v32_white else "0-1")
