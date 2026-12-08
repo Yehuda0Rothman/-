@@ -458,6 +458,29 @@ assert.equal(roomSnapshotResult.clock.remaining[0], 250000);
 assert.equal(roomSnapshotResult.clock.activeColor, "w");
 assert.ok(!("serverNow" in roomSnapshotResult.clock));
 
+const setupOptionsFunction = gameSource.match(/function updateSetupOptions\(\) \{[\s\S]*?\n\}/);
+assert.ok(setupOptionsFunction, "Missing setup option visibility helper");
+const setupVisibility = run(`
+(() => {
+  const ui = {
+    setupMode: { value: "computer" },
+    setupDepthRow: { hidden: true },
+    setupColorRow: { hidden: true }
+  };
+  ${setupOptionsFunction[0]}
+  updateSetupOptions();
+  const computer = [ui.setupDepthRow.hidden, ui.setupColorRow.hidden];
+  ui.setupMode.value = "online";
+  updateSetupOptions();
+  return { computer, online: [ui.setupDepthRow.hidden, ui.setupColorRow.hidden] };
+})()
+`);
+assert.deepEqual(Array.from(setupVisibility.computer), [false, false]);
+assert.deepEqual(Array.from(setupVisibility.online), [true, true]);
+
+const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
+assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
+
 // The timestamp is the source of truth for whether a server clock is running.
 const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
 const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
