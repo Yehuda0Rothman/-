@@ -85,7 +85,6 @@ function clockSnapshot(room) {
     remaining,
     activeColor,
     running,
-    serverNow: now
   };
 }
 

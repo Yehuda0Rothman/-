@@ -317,7 +317,7 @@ assert.equal(roomSnapshotResult.finished, true);
 assert.equal(roomSnapshotResult.clock.initialMs, 300000);
 assert.equal(roomSnapshotResult.clock.remaining[0], 250000);
 assert.equal(roomSnapshotResult.clock.activeColor, "w");
-assert.ok(Number.isFinite(roomSnapshotResult.clock.serverNow));
+assert.ok(!("serverNow" in roomSnapshotResult.clock));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
