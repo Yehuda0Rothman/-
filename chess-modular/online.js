@@ -150,7 +150,7 @@ function leaveOnlineGame() {
   if (roomCode) {
     try {
       sessionStorage.removeItem("chess-room-token:" + roomCode);
-    } catch (error) {
+    } catch {
       // האחסון אינו חובה להפעלת המשחק.
     }
   }
@@ -185,7 +185,7 @@ function onRoomEntered(message) {
   // The token lets us rejoin the same seat after a page refresh.
   try {
     sessionStorage.setItem("chess-room-token:" + message.room, message.token);
-  } catch (error) {
+  } catch {
     // אחסון אינו חובה להפעלת המשחק.
   }
   onlineUi.roomCode.value = message.room;
@@ -259,7 +259,7 @@ function onServerMessage(event) {
   let message;
   try {
     message = JSON.parse(event.data);
-  } catch (error) {
+  } catch {
     return; // ignore anything that isn't JSON
   }
 
@@ -344,8 +344,8 @@ function startOnlineGame(action, room) {
     if (action === "join") {
       try {
         token = sessionStorage.getItem("chess-room-token:" + room);
-      } catch (error) {
-        token = null;
+      } catch {
+        // Session storage is optional; token stays null if it cannot be read.
       }
     }
     send({
@@ -402,7 +402,7 @@ document.getElementById("copyInvite").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(onlineUi.inviteLink.value);
     onlineUi.infoText.textContent = "הקישור הועתק. שלח אותו לחבר!";
-  } catch (error) {
+  } catch {
     onlineUi.infoText.textContent = "סמן והעתק את הקישור שמופיע בתיבה.";
   }
 });
