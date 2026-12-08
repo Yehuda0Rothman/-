@@ -2968,8 +2968,7 @@ function resetGameState() {
   resetGamePosition(true);
   game.clock.remainingMs = [game.clock.initialMs, game.clock.initialMs];
   game.clock.activeColor = "w";
-  game.clock.startedAt = game.clock.enabled && game.mode !== "online" ? clockNow() : null;
-
+  game.clock.startedAt = game.clock.enabled ? clockNow() : null;
 }
 
 // בכל מצב, "משחק חדש" חוזר למסך בחירת סוג המשחק וההגדרות.
