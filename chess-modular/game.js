@@ -606,7 +606,7 @@ function computerMove() {
     let result;
     try {
       result = findBestMove(game.position, getSearchDepth(), game.history);
-    } catch (error) {
+    } catch {
       // אם החיפוש נכשל, משחררים את הממשק במקום להשאיר את המשחק במצב "חושב".
       game.thinking = false;
       render();
