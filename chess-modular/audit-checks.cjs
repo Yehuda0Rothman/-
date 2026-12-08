@@ -50,6 +50,25 @@ assert.equal(run('hasLegalMove(parseFEN("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))'), fa
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
+const endGameFunction = gameSource.match(/function endGame\(message\) \{[\s\S]*?\n\}/);
+const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message\) \{[\s\S]*?\n\}/);
+assert.ok(endGameFunction && endGameAndRenderFunction, "Missing shared end-and-render helper");
+assert.equal((gameSource.match(/endGameAndRender\(/g) || []).length, 5,
+  "The four local UI endings share one immediate-render path");
+const immediateEndBehavior = run(`
+(() => {
+  const game = { finished: false, clock: { startedAt: 123 } };
+  let status = "", renders = 0;
+  function setStatus(message) { status = message; }
+  function render() { renders++; }
+  ${endGameFunction[0]}
+  ${endGameAndRenderFunction[0]}
+  endGameAndRender("finished");
+  return [game.finished, game.clock.startedAt, status, renders];
+})()
+`);
+assert.deepEqual(Array.from(immediateEndBehavior), [true, null, "finished", 1]);
+
 // Local and online clocks must use a monotonic source, not the adjustable system clock.
 const clockNowStart = gameSource.indexOf("function clockNow() {");
 const clockNowEnd = gameSource.indexOf("\n}", clockNowStart);
@@ -180,6 +199,7 @@ const clockDispatchResult = run(`
   function render() { renderCount++; }
   function setStatus() {}
   function endGame() { game.finished = true; endClock = clock; }
+  ${endGameAndRenderFunction[0]}
   ${onlineDisconnectHandler[0]}
   ${serverMessageHandler[0]}
   const roomClock = { running: true };
@@ -1290,6 +1310,9 @@ assert.ok(!renderSource.includes("ui.claimDraw.hidden = true;"));
 assert.ok(renderSource.includes("ui.claimDraw.disabled = !canClaimDraw || game.thinking;"));
 
 const onlineSource = fs.readFileSync("online.js", "utf8");
+const gameOverBranch = onlineSource.match(/case "game_over":[\s\S]*?break;/);
+assert.ok(gameOverBranch?.[0].includes("endGameAndRender(message.message);"));
+assert.ok(!gameOverBranch[0].includes("render();"));
 const roomStatusStart = onlineSource.indexOf('    case "room_status":');
 const opponentCaseStart = onlineSource.indexOf('    case "opponent_move":', roomStatusStart);
 assert.ok(roomStatusStart >= 0 && opponentCaseStart > roomStatusStart);

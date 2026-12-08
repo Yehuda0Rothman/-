@@ -418,8 +418,7 @@ function finishOnTime(color) {
   const message = insufficientMaterial(game.position.board)
     ? "הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט."
     : "הזמן של " + loser + " אזל — " + winner + " ניצח.";
-  endGame(message);
-  render();
+  endGameAndRender(message);
 }
 
 function refreshClock() {
@@ -615,8 +614,7 @@ function computerMove() {
     const drawReason = availableDrawClaimReason();
     if (drawReason && result.score <= 0) {
       updateAnalysisBar(0);
-      endGame("המחשב דרש תיקו לפי " + drawReason + ".");
-      render();
+      endGameAndRender("המחשב דרש תיקו לפי " + drawReason + ".");
       return;
     }
 
@@ -669,6 +667,12 @@ function endGame(message) {
   game.finished = true;
   game.clock.startedAt = null;
   setStatus(message);
+}
+
+// מסיימת משחק ומעדכנת מיד את המסך במסלולים שאינם חלק מ-afterMove.
+function endGameAndRender(message) {
+  endGame(message);
+  render();
 }
 
 // הסבר: בודקת את כל הדרכים שבהן משחק יכול להיגמר, לפי הסדר:
@@ -793,8 +797,7 @@ function resign() {
   const message = game.mode === "local"
     ? (game.position.turn === "w" ? "הלבן נכנע — השחור ניצח." : "השחור נכנע — הלבן ניצח.")
     : "נכנעת — המחשב ניצח.";
-  endGame(message);
-  render();
+  endGameAndRender(message);
 }
 
 // הסבר: כאן "מחברים" כל כפתור לפונקציה שלו (addEventListener).
@@ -813,8 +816,7 @@ ui.claimDraw.addEventListener("click", () => {
     claimOnlineDraw();
     return;
   }
-  endGame("תיקו נדרש לפי " + reason + ".");
-  render();
+  endGameAndRender("תיקו נדרש לפי " + reason + ".");
 });
 ui.searchDepth.addEventListener("change", getSearchDepth);
 ui.flip.addEventListener("click", () => {
