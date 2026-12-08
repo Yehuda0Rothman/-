@@ -238,7 +238,9 @@ function render(repetitions) {
   const undoAllowed = !online.active && computerMode;
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
-  ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
+  ui.undo.disabled = game.thinking ||
+    (!game.finished && game.position.turn !== game.playerColor) ||
+    game.moveList.length < minimumUndoMoves;
   const drawReason = claimableDrawReason(repetitions);
   const canClaimDraw = Boolean(drawReason);
   ui.claimDraw.hidden = !canClaimDraw;
@@ -769,17 +771,29 @@ function newGame() {
 // הטריק היפה: כי שמרנו את כל העמדות בהיסטוריה, אין צורך "לחשב אחורה".
 // פשוט מוחקים את שתי העמדות האחרונות, וטוענים את העמדה שנשארה אחרונה.
 function undoTurn() {
-  if (online.active || game.mode !== "computer" || game.thinking || game.moveList.length === 0) return;
+  if (online.active || game.mode !== "computer" || game.thinking ||
+      (!game.finished && game.position.turn !== game.playerColor) ||
+      game.moveList.length === 0) return;
   // כשאנחנו בשחור, משאירים את מהלך הפתיחה של המחשב על הלוח.
   const count = Math.min(2, game.moveList.length - (game.playerColor === "b" ? 1 : 0));
   if (count <= 0) return;
+
+  // קודם רושמים את הזמן שחלף בתור האדם, כדי שביטול לא יחזיר לו זמן.
+  // לאחר מכן השעון ימשיך מאותה יתרה בעמדה שאליה חזרנו.
+  if (game.clock.enabled && !game.finished) {
+    const remaining = clockValue(game.playerColor);
+    if (remaining <= 0) {
+      finishOnTime(game.playerColor);
+      return;
+    }
+    game.clock.remainingMs[clockIndex(game.playerColor)] = remaining;
+  }
+
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
   game.finished = false;
-  if (game.clock.enabled) {
-    game.clock.startedAt = clockNow();
-  }
+  if (game.clock.enabled) game.clock.startedAt = clockNow();
   clearSelection();
   clearStats();
   render();
