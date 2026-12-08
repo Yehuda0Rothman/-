@@ -573,6 +573,31 @@ const playerIndexes = run(`(() => {
 })()`);
 assert.deepEqual(Array.from(playerIndexes), [0, 1]);
 
+// Opaque origins must not connect to the room server. The game is served
+// from the official domain or a local HTTP address, not from file:// pages.
+const allowedOriginsDeclaration = serverSource.match(/const ALLOWED_ORIGINS = new Set\\(\\[[\\s\\S]*?\\]\\);/);
+const privateIpv4Function = serverSource.match(/function isPrivateIpv4\\(hostname\\) \\{[\\s\\S]*?\\n\\}/);
+const allowedOriginFunction = serverSource.match(/function isAllowedOrigin\\(origin\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(allowedOriginsDeclaration && privateIpv4Function && allowedOriginFunction,
+  "Missing WebSocket origin validation");
+const originChecks = run(`
+(() => {
+  ${allowedOriginsDeclaration[0]}
+  ${privateIpv4Function[0]}
+  ${allowedOriginFunction[0]}
+  return [
+    isAllowedOrigin("https://shach.onrender.com"),
+    isAllowedOrigin("http://192.168.1.20:10000"),
+    isAllowedOrigin("http://127.0.0.1:10000"),
+    isAllowedOrigin("https://example.com"),
+    isAllowedOrigin("http://8.8.8.8"),
+    isAllowedOrigin("null")
+  ];
+})()
+`);
+assert.deepEqual(Array.from(originChecks), [true, true, true, false, false, false]);
+
+
 assert.ok(!serverSource.includes("lastActivity"), "Unused room activity timestamps must not be retained");
 
 // Local clock side-to-move is already part of the position; only online clocks need a separate server color.
