@@ -2358,13 +2358,6 @@ const online = {
 // ציור — הפונקציות שמעדכנות את מה שרואים על המסך.
 // ---------------------------------------------------------------------
 
-// הסבר: מחזירה את המהלך האחרון ששוחק (כדי שנוכל להדגיש אותו על הלוח).
-// לוקחים את הטקסט האחרון ברשימת המהלכים והופכים אותו לאובייקט מהלך.
-// אם עוד לא שוחק אף מהלך — מחזירים null.
-function lastMove() {
-  return game.moveList.length ? uciToMove(game.moveList[game.moveList.length - 1]) : null;
-}
-
 // הסבר: מציירת את הלוח מאפס. בואו נבין את השלבים:
 //   1. מוחקים את כל המשבצות הישנות (replaceChildren בלי פרמטרים).
 //   2. עוברים על 64 מיקומים על המסך (שורת מסך ועמודת מסך).
@@ -2380,7 +2373,7 @@ function lastMove() {
 //   7. מוסיפים קואורדינטות: אותיות בשורה התחתונה, מספרים בעמודה השמאלית.
 function renderBoard() {
   ui.board.replaceChildren();
-  const last = lastMove();
+  const last = game.moveList.length ? uciToMove(game.moveList[game.moveList.length - 1]) : null;
   const targetSquares = new Set(game.targets.map(move => move.toRow * 8 + move.toCol));
 
   for (let screenRow = 0; screenRow < 8; screenRow++) {
