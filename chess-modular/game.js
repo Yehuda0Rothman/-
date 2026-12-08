@@ -656,7 +656,7 @@ function availableDrawClaimReason(repetitions) {
 
 // במשחק נגד המחשב, רק השחקן האנושי יכול להפעיל את הכפתור.
 function claimableDrawReason(repetitions) {
-  if (game.mode === "computer" && game.position.turn !== game.playerColor) return null;
+  if (isComputerTurn()) return null;
   return availableDrawClaimReason(repetitions);
 }
 
