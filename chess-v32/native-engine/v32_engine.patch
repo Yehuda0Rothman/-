@@ -1,0 +1,63 @@
+--- a/chess-v32/native-engine/v32_engine.cpp
++++ b/chess-v32/native-engine/v32_engine.cpp
+@@ -919,8 +919,11 @@
+     int legalCount = 0;
+     int bestScore = -INF_SCORE;
+     Move bestMove{};
++    // שומרים את המהלכים השקטים שנבדקו קודם בצומת הזה.
++    // אם מהלך מאוחר גורם לחיתוך בטא, נחזק אותו ונחליש מעט את החלופות שנכשלו.
++    std::array<Move, 256> triedQuiets{};
++    std::size_t triedQuietCount = 0;
+     for (const Move& move : moves) {
+-        const int movingCode = position.board_[move.from];
+         const bool capture = (move.flags & (FLAG_CAPTURE | FLAG_EN_PASSANT)) != 0;
+         const bool quiet = !capture && !move.promotion;
+         const auto undo = position.makeMove(move);
+@@ -931,8 +934,17 @@
+         ++legalCount;
+         const bool givesCheck = position.inCheck(position.side_);
+         int reduction = 0;
+-        if (legalCount >= 4 && depth >= 3 && quiet && !check && !givesCheck && move != ttMove && ply > 0)
+-            reduction = 1 + (legalCount >= 10 && depth >= 5 ? 1 : 0);
++        if (legalCount >= 4 && depth >= 3 && quiet && !check && !givesCheck && move != ttMove && ply > 0) {
++            // LMR: מהלכים מאוחרים נבדקים בעומק מופחת; ההיסטוריה מתאימה את גודל ההפחתה.
++            // מהלך עם היסטוריה חיובית נבדק עמוק יותר, ומהלך עם היסטוריה שלילית — עמוק פחות.
++            reduction = 1 + (depth >= 4 && legalCount >= 6 ? 1 : 0)
++                          + (depth >= 7 && legalCount >= 12 ? 1 : 0);
++            const int moveHistory = history_[position.side_][move.from][move.to];
++            if (moveHistory >= 4096) --reduction;
++            else if (moveHistory <= -4096) ++reduction;
++            if (beta - alpha > 1 && reduction > 1) --reduction;
++            reduction = std::clamp(reduction, 1, depth - 2);
++        }
+         int score;
+         try {
+             if (legalCount == 1) score = -negamax(position, depth - 1, -beta, -alpha, ply + 1, true, childExtensionBudget);
+@@ -954,12 +966,25 @@
+                     killers_[ply][1] = killers_[ply][0];
+                     killers_[ply][0] = move;
+                 }
++
++                // עדכון History Gravity: ככל שהערך הקיים גדול יותר, העדכון החדש חלש יותר.
++                // מהלך החיתוך מקבל בונוס; המהלכים השקטים שנכשלו לפניו מקבלים קנס מתון.
++                const int bonus = std::min(4096, depth * depth * 32);
++                const int malus = -bonus / 2;
++                for (std::size_t i = 0; i < triedQuietCount; ++i) {
++                    const Move& tried = triedQuiets[i];
++                    int& oldHistory = history_[position.side_][tried.from][tried.to];
++                    oldHistory += malus - oldHistory * std::abs(malus) / 16384;
++                    oldHistory = std::clamp(oldHistory, -16000, 16000);
++                }
+                 int& h = history_[position.side_][move.from][move.to];
+-                h = std::clamp(h + depth * depth * 16, -16000, 16000);
+-                (void)movingCode;
++                h += bonus - h * bonus / 16384;
++                h = std::clamp(h, -16000, 16000);
+             }
+             break;
+         }
++        if (quiet && triedQuietCount < triedQuiets.size())
++            triedQuiets[triedQuietCount++] = move;
+     }
+     if (legalCount == 0) return check ? -MATE_SCORE + ply : 0;
+     const Bound bound = bestScore <= originalAlpha ? UPPER : (bestScore >= beta ? LOWER : EXACT);
