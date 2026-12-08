@@ -251,26 +251,24 @@ function render(repetitions) {
   ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   updateClockDisplay();
 
-  // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
-  if (!game.started) {
-    ui.modeLabel.textContent = selectedMode === "local" ? "שני שחקנים · אותו מחשב"
-      : selectedMode === "online" ? "משחק אונליין"
-      : game.playerColor === "b" ? "אתה משחק בשחור · המחשב בלבן" : "אתה משחק בלבן · המחשב בשחור";
-    ui.status.hidden = true;
-    return;
-  }
   if (online.active) {
     ui.modeLabel.textContent = online.color === "w"
       ? "אתה בלבן · היריב בשחור"
       : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-  } else if (game.mode === "local") {
+  } else if (selectedMode === "local") {
     ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
-  } else if (game.mode === "online") {
+  } else if (selectedMode === "online") {
     ui.modeLabel.textContent = "משחק אונליין";
   } else {
     ui.modeLabel.textContent = game.playerColor === "b"
       ? "אתה משחק בשחור · המחשב בלבן"
       : "אתה משחק בלבן · המחשב בשחור";
+  }
+
+  // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
+  if (!game.started) {
+    ui.status.hidden = true;
+    return;
   }
 
   if (gameBusy) return;
