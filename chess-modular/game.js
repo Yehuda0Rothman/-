@@ -417,11 +417,12 @@ function updateClockDisplay() {
 }
 
 function finishOnTime(color) {
-  const index = color === "w" ? 0 : 1;
+  const isWhite = color === "w";
+  const index = isWhite ? 0 : 1;
   game.clock.remainingMs[index] = 0;
 
-  const loser = color === "w" ? "הלבן" : "השחור";
-  const winner = color === "w" ? "השחור" : "הלבן";
+  const loser = isWhite ? "הלבן" : "השחור";
+  const winner = isWhite ? "השחור" : "הלבן";
   if (insufficientMaterial(game.position.board)) {
     endGame("הזמן של " + loser + " אזל — תיקו בגלל חומר לא מספיק למט.");
   } else {
