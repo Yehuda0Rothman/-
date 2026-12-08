@@ -426,7 +426,7 @@ assert.ok(clockSnapshotStart >= 0 && clockSnapshotEnd > clockSnapshotStart);
 assert.ok(roomSnapshotStart > clockSnapshotStart && roomSnapshotEnd > roomSnapshotStart);
 const clockSnapshotSource = serverSource.slice(clockSnapshotStart, clockSnapshotEnd);
 assert.equal(clockSnapshotSource.split("Date.now()").length - 1, 1);
-run(clockSnapshotSource);
+run(playerIndexFunction[0] + "\n" + clockSnapshotSource);
 run(serverSource.slice(roomSnapshotStart, roomSnapshotEnd));
 const roomSnapshotResult = run(`
 (() => {
