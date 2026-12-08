@@ -624,6 +624,35 @@ const computerMoveFunction = gameSource.match(/function computerMove\(\) \{[\s\S
 assert.ok(computerMoveFunction?.[0].includes("if (!isComputerTurn()) return;"));
 assert.ok(computerMoveFunction[0].includes("if (!game.thinking || !isComputerTurn()) return;"),
   "The async search must still reject stale scheduled moves");
+const scheduleComputerMoveFunction = gameSource.match(/function scheduleComputerMoveIfNeeded\(\) \{[\s\S]*?\n\}/);
+const afterMoveFunction = gameSource.match(/function afterMove\(\) \{[\s\S]*?\n\}/);
+const startConfiguredGameFunction = gameSource.match(/function startConfiguredGame\(\) \{[\s\S]*?\n\}/);
+assert.ok(scheduleComputerMoveFunction && afterMoveFunction && startConfiguredGameFunction);
+assert.ok(scheduleComputerMoveFunction[0].includes("if (isComputerTurn()) setTimeout(computerMove, 50);"));
+assert.ok(afterMoveFunction[0].includes("scheduleComputerMoveIfNeeded();"));
+assert.ok(startConfiguredGameFunction[0].includes("scheduleComputerMoveIfNeeded();"));
+assert.equal((gameSource.match(/setTimeout\(computerMove, 50\)/g) || []).length, 1,
+  "The computer-move delay is defined only in the shared scheduler");
+const computerScheduleCases = run(`
+(() => {
+  const game = { started: true, finished: false, mode: "computer", position: { turn: "b" }, playerColor: "w" };
+  const online = { active: false };
+  const delays = [];
+  function setTimeout(callback, delay) { delays.push(delay); }
+  function computerMove() {}
+  ${isComputerTurnFunction[0]}
+  ${scheduleComputerMoveFunction[0]}
+  scheduleComputerMoveIfNeeded();
+  game.position.turn = "w";
+  scheduleComputerMoveIfNeeded();
+  game.position.turn = "b";
+  game.finished = true;
+  scheduleComputerMoveIfNeeded();
+  return delays;
+})()
+`);
+assert.deepEqual(Array.from(computerScheduleCases), [50],
+  "Only an active computer turn schedules the standard 50 ms delay");
 
 // The timestamp is the source of truth for whether a server clock is running.
 const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
