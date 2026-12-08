@@ -240,7 +240,8 @@ function render(repetitions) {
   // ביטול תור זמין רק במשחק נגד המחשב. במשחק אנושי (מקומי או מקוון)
   // הכפתור מוסתר, כדי שאף צד לא יוכל לשנות מהלך שכבר שוחק.
   const selectedMode = game.started ? game.mode : ui.setupMode.value;
-  const undoAllowed = !online.active && selectedMode === "computer";
+  const computerMode = selectedMode === "computer";
+  const undoAllowed = !online.active && computerMode;
   ui.undo.hidden = !undoAllowed;
   const minimumUndoMoves = game.mode === "computer" && game.playerColor === "b" ? 2 : 1;
   ui.undo.disabled = game.thinking || game.moveList.length < minimumUndoMoves;
@@ -249,7 +250,7 @@ function render(repetitions) {
   ui.claimDraw.hidden = !canClaimDraw;
   ui.claimDraw.disabled = !canClaimDraw || game.thinking;
   ui.resign.disabled = !game.started || game.finished || game.thinking;
-  const computerMode = selectedMode === "computer";
+
   ui.onlineCard.hidden = selectedMode !== "online";
   ui.searchStats.hidden = !computerMode || (game.started && online.active);
   if (ui.analysisColumn) {
