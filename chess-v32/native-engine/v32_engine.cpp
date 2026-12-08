@@ -896,7 +896,7 @@ int Engine::moveScore(const Position& position, const Move& move, const Move& tt
             ? captureHistory_[movingPiece - 1][move.to][attacked][codeType(victimCode)] : 0;
         // The learned move prior cannot promote a losing capture above quiet moves.
         return see >= 0 ? 1'000'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory
-                        : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory / 8;
+                        : -100'000 + see * 32 + VALUE[codeType(victimCode)] + captureHistory;
     }
     if (ply < MAX_PLY) {
         if (killers_[ply][0] == move) return 900'000;
