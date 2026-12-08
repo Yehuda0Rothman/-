@@ -581,11 +581,9 @@ function hasLegalMove(position) {
 }
 
 function generateLegalMoves(position, capturesOnly = false, fromSquare = null) {
-  const pseudoMoves = generatePseudoMoves(position, fromSquare);
-
   // בודקים ומסננים באותה לולאה, בלי ליצור רשימת ביניים להכאות.
   const legalMoves = [];
-  for (const move of pseudoMoves) {
+  for (const move of generatePseudoMoves(position, fromSquare)) {
     if (capturesOnly && !isCapture(position, move) && !move.promotion) continue;
 
     // שומרים את העמדה שכבר יצרנו לבדיקת החוקיות, כדי שהחיפוש לא יעתיק שוב את הלוח.
