@@ -249,7 +249,7 @@ function orderMoves(position, moves) {
 }
 
 // בונה מונה חזרות מתוך ההיסטוריה האמיתית של המשחק.
-function createSearchState(position, history = []) {
+function createSearchState(position, history) {
   const positionCounts = new Map();
 
   for (const fen of history) {
@@ -260,7 +260,7 @@ function createSearchState(position, history = []) {
   const currentKey = repetitionKey(position);
   positionCounts.set(currentKey, positionCounts.get(currentKey) || 1);
 
-  return { nodes: 0, positionCounts, rootKey: currentKey, maxPly: 0 };
+  return { nodes: 0, positionCounts, rootKey: currentKey };
 }
 
 // מוסיף עמדה למסלול החיפוש ומחזיר את הספירה לקדמותה ביציאה מהענף.
