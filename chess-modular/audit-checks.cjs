@@ -369,11 +369,39 @@ const finishGameFunction = serverSource.match(/function finishGame\(room, messag
 assert.ok(finishGameFunction);
 assert.ok(finishGameFunction[0].indexOf("pauseRoomClock(room)") < finishGameFunction[0].indexOf("room.finished = true;"),
   "Finishing a game must pause its clock before marking it finished");
+const gameOverPayloads = run(`
+(() => {
+  const sent = [];
+  const room = { finished: false, players: [{ ws: {} }, { ws: {} }], clock: { startedAt: 100 } };
+  function pauseRoomClock(target) { target.clock.startedAt = null; }
+  function clockSnapshot() { return { running: false, remaining: [0, 5000] }; }
+  function send(ws, message) { sent.push(message); }
+  ${finishGameFunction[0]}
+  finishGame(room, "המשחק הסתיים.");
+  return { sent, finished: room.finished };
+})()
+`);
+assert.equal(gameOverPayloads.finished, true);
+assert.equal(gameOverPayloads.sent.length, 2);
+for (const payload of gameOverPayloads.sent) {
+  assert.deepEqual(Object.keys(payload).sort(), ["clock", "message", "type"]);
+  assert.equal(payload.type, "game_over");
+  assert.equal(payload.message, "המשחק הסתיים.");
+  assert.equal(payload.clock.running, false);
+}
+const gameOverStart = onlineClockChecksSource.indexOf('case "game_over":');
+const gameOverEnd = onlineClockChecksSource.indexOf("break;", gameOverStart);
+assert.ok(gameOverStart >= 0 && gameOverEnd > gameOverStart);
+const gameOverClient = onlineClockChecksSource.slice(gameOverStart, gameOverEnd + 6);
+assert.ok(gameOverClient.includes("message.message") && gameOverClient.includes("message.clock"));
+for (const field of ["fen", "history", "moves", "finished"]) {
+  assert.ok(!gameOverClient.includes("message." + field), "Game-over client must not read " + field);
+}
 assert.ok(serverSource.includes("const ALLOWED_ROOM_TIMES = ["));
 assert.ok(serverSource.includes("const ALLOWED_ROOM_INCREMENTS = ["));
 assert.ok(serverSource.includes("ALLOWED_ROOM_TIMES.includes(requestedTime)"));
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
-assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 4);
+assert.ok(serverSource.split("roomSnapshot(room").length - 1 >= 3);
 
 // The undo label lives in the HTML, so render() does not rewrite it repeatedly.
 assert.ok(!gameSource.includes('ui.undo.textContent = "בטל תור"'));

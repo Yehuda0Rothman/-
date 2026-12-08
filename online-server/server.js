@@ -177,10 +177,10 @@ function finishGame(room, message) {
   pauseRoomClock(room);
   room.finished = true;
 
-  const finalState = roomSnapshot(room);
+  const clock = clockSnapshot(room);
 
   for (const player of room.players) {
-    send(player?.ws, { type: "game_over", message, ...finalState });
+    send(player?.ws, { type: "game_over", message, clock });
   }
 }
 
