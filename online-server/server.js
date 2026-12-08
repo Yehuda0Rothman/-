@@ -114,8 +114,12 @@ function sendRoomState(ws, room, color, token, type) {
   });
 }
 
-function sendRoomError(ws, message) {
-  send(ws, { type: "room_error", message });
+function sendRoomError(ws, message, room = null) {
+  send(ws, {
+    type: "room_error",
+    message,
+    ...(room ? roomSnapshot(room) : {})
+  });
 }
 
  // FEN from chess.js includes an en-passant target only when a legal
@@ -163,13 +167,13 @@ function handleDrawClaim(ws, room) {
 
   const sideToMove = playerIndex(room.game.turn());
   if (ws.color !== sideToMove) {
-    sendRoomError(ws, "אפשר לדרוש תיקו רק בתור שלך.");
+    sendRoomError(ws, "אפשר לדרוש תיקו רק בתור שלך.", room);
     return;
   }
 
   const reason = drawClaimReason(room);
   if (!reason) {
-    sendRoomError(ws, "כרגע אין אפשרות לדרוש תיקו.");
+    sendRoomError(ws, "כרגע אין אפשרות לדרוש תיקו.", room);
     return;
   }
 
@@ -363,19 +367,19 @@ function joinGameRoom(ws, message) {
 function handleMove(ws, room, message) {
   // A reserved opponent seat remains part of the game while its player reconnects.
   if (room.finished || !room.players[1 - ws.color]) {
-    sendRoomError(ws, "המשחק אינו מוכן לקבל מהלכים.");
+    sendRoomError(ws, "המשחק אינו מוכן לקבל מהלכים.", room);
     return;
   }
 
   const side = playerIndex(room.game.turn());
   if (ws.color !== side) {
-    sendRoomError(ws, "זה לא התור שלך.");
+    sendRoomError(ws, "זה לא התור שלך.", room);
     return;
   }
 
   const uci = String(message.uci || "");
   if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
-    sendRoomError(ws, "קידוד המהלך אינו תקין.");
+    sendRoomError(ws, "קידוד המהלך אינו תקין.", room);
     return;
   }
 
@@ -402,7 +406,7 @@ function handleMove(ws, room, message) {
   } catch {}
 
   if (!result) {
-    sendRoomError(ws, "המהלך אינו חוקי לפי חוקי השחמט.");
+    sendRoomError(ws, "המהלך אינו חוקי לפי חוקי השחמט.", room);
     return;
   }
 
