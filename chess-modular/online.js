@@ -356,13 +356,14 @@ function startOnlineGame(action, room) {
     if (socket === thisSocket) onServerMessage(event);
   });
   thisSocket.addEventListener("close", () => {
-    // Ignore old sockets we closed ourselves.
-    if (socket === thisSocket && online.active) {
+    // Ignore old sockets we closed ourselves and disconnects after the game ended.
+    if (socket === thisSocket && online.active && !game.finished) {
       handleOnlineDisconnect("החיבור לשרת נסגר. רענן את הדף כדי לנסות שוב.");
     }
   });
   thisSocket.addEventListener("error", () => {
-    if (socket === thisSocket) {
+    // A transport error must not replace an already confirmed game result.
+    if (socket === thisSocket && !game.finished) {
       setStatus("שגיאה בחיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב.");
     }
   });
