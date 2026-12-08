@@ -1908,6 +1908,27 @@ assert.ok(!moveHandler.includes("connectedPlayers(room) !== 2"),
   "A disconnected opponent must not block the connected player's turn");
 assert.ok(moveHandler.includes("roomClockRemaining(room, side, now)"),
   "The active player's clock is checked before accepting a move");
+const moveExpiryGuardIndex = moveHandler.indexOf("if (expireIfClockExpired(room)) return;");
+assert.ok(moveExpiryGuardIndex > moveHandler.indexOf("if (room.finished || !room.players[1 - ws.color])") &&
+  moveExpiryGuardIndex < moveHandler.indexOf("const side = playerIndex(room.game.turn())") &&
+  moveExpiryGuardIndex < moveHandler.indexOf("const uci = String(message.uci || \"\");"),
+  "Resolve a fallen clock before checking turn ownership or UCI syntax");
+
+const expiredMalformedMove = run(`
+(() => {
+  const events = [];
+  const ws = { color: 0 };
+  const room = { finished: false, players: [{}, {}] };
+  function expireIfClockExpired() { events.push("expire"); return true; }
+  function playerIndex() { events.push("turn"); return 0; }
+  function sendRoomError() { events.push("error"); }
+  ${moveHandler}
+  handleMove(ws, room, { uci: "invalid" });
+  return events;
+})()
+`);
+assert.deepEqual(Array.from(expiredMalformedMove), ["expire"],
+  "A malformed or out-of-turn move cannot delay an already-fallen clock");
 
 const disconnectedOpponentMove = run(`
 (() => {
