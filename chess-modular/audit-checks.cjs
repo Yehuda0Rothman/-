@@ -74,6 +74,36 @@ assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { sco
 
 // Clock snapshots are applied once at the server-message boundary, before event handling.
 const onlineClockChecksSource = fs.readFileSync("online.js", "utf8");
+const onlineDisconnectHandler = onlineClockChecksSource.match(/function handleOnlineDisconnect\(message\) \{[\s\S]*?\n\}/);
+assert.ok(onlineDisconnectHandler && onlineDisconnectHandler[0].includes("online.ready = false;") &&
+  onlineDisconnectHandler[0].includes("render();") && onlineDisconnectHandler[0].includes("setStatus(message);"));
+const disconnectPeerBranch = onlineClockChecksSource.match(/case "peer_disconnected":[\s\S]*?break;/);
+const disconnectSocketStart = onlineClockChecksSource.indexOf('thisSocket.addEventListener("close", () => {');
+const disconnectSocketEnd = onlineClockChecksSource.indexOf("\n  });", disconnectSocketStart);
+const disconnectSocketBranch = onlineClockChecksSource.slice(disconnectSocketStart, disconnectSocketEnd);
+assert.ok(disconnectPeerBranch?.[0].includes("handleOnlineDisconnect(message.seatFreed"));
+assert.ok(disconnectSocketBranch.includes('handleOnlineDisconnect("החיבור לשרת נסגר.'));
+for (const branch of [disconnectPeerBranch[0], disconnectSocketBranch]) {
+  assert.ok(!branch.includes("online.ready = false;") && !branch.includes("render();") && !branch.includes("setStatus("),
+    "Both disconnect paths delegate their shared state and UI update");
+}
+const onlineDisconnectBehavior = run(`
+(() => {
+  const online = { ready: true };
+  let renders = 0, status = "";
+  function render() { renders++; }
+  function setStatus(message) { status = message; }
+  ${onlineDisconnectHandler[0]}
+  handleOnlineDisconnect("peer disconnected");
+  const peer = { ready: online.ready, renders, status };
+  online.ready = true; renders = 0; status = "";
+  handleOnlineDisconnect("socket closed");
+  return { peer, socket: { ready: online.ready, renders, status } };
+})()
+`);
+assert.deepEqual(onlineDisconnectBehavior.peer, { ready: false, renders: 1, status: "peer disconnected" });
+assert.deepEqual(onlineDisconnectBehavior.socket, { ready: false, renders: 1, status: "socket closed" });
+
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
 assert.ok(!onlineClockSetter[0].includes("updateClockDisplay()"), "Online clock setter must not duplicate a following render");
