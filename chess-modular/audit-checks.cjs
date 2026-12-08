@@ -137,8 +137,9 @@ assert.equal(run(`((computerColor, result) => ${scoreExpression[1]})( "b", { sco
 
 // Clock snapshots are applied once at the server-message boundary, before event handling.
 const onlineClockChecksSource = fs.readFileSync("online.js", "utf8");
-const onlineDisconnectHandler = onlineClockChecksSource.match(/function handleOnlineDisconnect\(message\) \{[\s\S]*?\n\}/);
-assert.ok(onlineDisconnectHandler && onlineDisconnectHandler[0].includes("online.ready = false;") &&
+const onlineDisconnectHandler = onlineClockChecksSource.match(/function handleOnlineDisconnect\(message, canContinue = false\) \{[\s\S]*?\n\}/);
+assert.ok(onlineDisconnectHandler && onlineDisconnectHandler[0].includes("online.ready = canContinue;") &&
+  onlineDisconnectHandler[0].includes("online.opponentDisconnected = canContinue;") &&
   onlineDisconnectHandler[0].includes("render();") && onlineDisconnectHandler[0].includes("setStatus(message);"));
 const disconnectPeerBranch = onlineClockChecksSource.match(/case "peer_disconnected":[\s\S]*?break;/);
 const disconnectSocketStart = onlineClockChecksSource.indexOf('thisSocket.addEventListener("close", () => {');
@@ -152,7 +153,7 @@ for (const branch of [disconnectPeerBranch[0], disconnectSocketBranch]) {
 }
 const onlineDisconnectBehavior = run(`
 (() => {
-  const online = { ready: true };
+  const online = { ready: true, opponentDisconnected: false };
   const snapshot = {
     initialMs: 300000, incrementMs: 0, remaining: [10000, 12000],
     activeColor: "w", running: true, receivedAt: 1000
@@ -162,9 +163,10 @@ const onlineDisconnectBehavior = run(`
   function render() { renders++; }
   function setStatus(message) { status = message; }
   ${onlineDisconnectHandler[0]}
-  handleOnlineDisconnect("peer disconnected");
+  handleOnlineDisconnect("peer disconnected", true);
   return {
     ready: online.ready,
+    opponentDisconnected: online.opponentDisconnected,
     renders,
     status,
     sameSnapshot: game.clock.onlineSnapshot === snapshot,
@@ -174,7 +176,8 @@ const onlineDisconnectBehavior = run(`
   };
 })()
 `);
-assert.equal(onlineDisconnectBehavior.ready, false);
+assert.equal(onlineDisconnectBehavior.ready, true);
+assert.equal(onlineDisconnectBehavior.opponentDisconnected, true);
 assert.equal(onlineDisconnectBehavior.renders, 1);
 assert.equal(onlineDisconnectBehavior.status, "peer disconnected");
 assert.equal(onlineDisconnectBehavior.sameSnapshot, true);
@@ -182,6 +185,19 @@ assert.equal(onlineDisconnectBehavior.running, true,
   "A client disconnect must not freeze the server's online clock");
 assert.deepEqual(Array.from(onlineDisconnectBehavior.remaining), [10000, 12000]);
 assert.equal(onlineDisconnectBehavior.receivedAt, 1000);
+
+const localSocketDisconnectBehavior = run(`
+(() => {
+  const online = { ready: true, opponentDisconnected: true };
+  let renders = 0;
+  function render() { renders++; }
+  function setStatus() {}
+  ${onlineDisconnectHandler[0]}
+  handleOnlineDisconnect("socket closed");
+  return { ready: online.ready, opponentDisconnected: online.opponentDisconnected, renders };
+})()
+`);
+assert.deepEqual(localSocketDisconnectBehavior, { ready: false, opponentDisconnected: false, renders: 1 });
 
 const onlineClockSetter = gameSource.match(/function setOnlineClock\(snapshot\) \{[\s\S]*?\n\}/);
 assert.ok(onlineClockSetter, "Missing online clock setter");
@@ -248,7 +264,7 @@ assert.equal((serverMessageHandler[0].match(/setOnlineClock\(message\.clock\)/g)
 
 const clockDispatchResult = run(`
 (() => {
-  const online = { ready: false };
+  const online = { ready: false, opponentDisconnected: false };
   const game = { thinking: true, finished: false };
   let clock = null, clockUpdates = 0, renderCount = 0, endClock = null;
   function setOnlineClock(snapshot) { clock = snapshot; clockUpdates++; }
@@ -259,10 +275,13 @@ const clockDispatchResult = run(`
   ${onlineDisconnectHandler[0]}
   ${serverMessageHandler[0]}
   const roomClock = { running: true };
-  onServerMessage({ data: JSON.stringify({ type: "room_status", ready: true, clock: roomClock }) });
+  onServerMessage({ data: JSON.stringify({ type: "room_status", ready: true, opponentConnected: true, clock: roomClock }) });
   const roomStatus = { sameClock: clock?.running === roomClock.running, clockUpdates, ready: online.ready, renders: renderCount };
   onServerMessage({ data: JSON.stringify({ type: "peer_disconnected", seatFreed: false }) });
-  const noClock = { clockUpdates, clockUnchanged: clock?.running === roomClock.running, renders: renderCount };
+  const noClock = {
+    clockUpdates, clockUnchanged: clock?.running === roomClock.running,
+    ready: online.ready, opponentDisconnected: online.opponentDisconnected, renders: renderCount
+  };
   const finalClock = { running: false };
   onServerMessage({ data: JSON.stringify({ type: "game_over", message: "done", clock: finalClock }) });
   return {
@@ -285,6 +304,9 @@ assert.equal(clockDispatchResult.roomStatus.ready, true);
 assert.equal(clockDispatchResult.roomStatus.renders, 1);
 assert.equal(clockDispatchResult.noClock.clockUpdates, 1);
 assert.equal(clockDispatchResult.noClock.clockUnchanged, true);
+assert.equal(clockDispatchResult.noClock.ready, true,
+  "A sudden peer disconnect keeps the reserved seat playable when it is our turn");
+assert.equal(clockDispatchResult.noClock.opponentDisconnected, true);
 assert.equal(clockDispatchResult.noClock.renders, 2);
 assert.equal(clockDispatchResult.gameOver.sameClock, true);
 assert.equal(clockDispatchResult.gameOver.updatedBeforeEnd, true);
@@ -1528,7 +1550,74 @@ const moveHandler = serverSource.slice(moveHandlerStart, messageHandlerStart);
 assert.equal((moveHandler.match(/connectedPlayers\(room\) !== 2/g) || []).length, 1);
 assert.ok(!moveHandler.includes("if (opponent)"), "Opponent is guaranteed connected before a move is accepted");
 assert.ok(moveHandler.includes("roomClockRemaining(room, side, now)"),
-  "Two connected players use the shared remaining-time calculation before move timing");
+  "The active player's clock is checked before accepting a move");
+
+const disconnectedOpponentMove = run(`
+(() => {
+  const sent = [];
+  const errors = [];
+  const WebSocket = { OPEN: 1 };
+  const ws = { color: 0, readyState: WebSocket.OPEN };
+  let turn = "w";
+  function send(target, message) {
+    if (target?.readyState === WebSocket.OPEN) sent.push(message);
+  }
+  function sendRoomError(target, message) { errors.push(message); }
+  function playerIndex(color) { return color === "w" ? 0 : 1; }
+  function automaticEndMessage() { return null; }
+  function roomSnapshot(room, finished = room.finished) {
+    return { fen: room.game.fen(), history: room.history, moves: room.moves, finished };
+  }
+  ${moveHandler}
+  const room = {
+    finished: false,
+    players: [{ token: "self", ws }, { token: "opponent", ws: null }],
+    game: {
+      turn: () => turn,
+      move() { turn = "b"; return {}; },
+      fen: () => "after-e4"
+    },
+    moves: [],
+    history: ["start"],
+    clock: { initialMs: 0, incrementMs: 0, remainingMs: [0, 0], startedAt: null }
+  };
+  handleMove(ws, room, { uci: "e2e4" });
+  const accepted = {
+    messages: sent.map(message => message.type),
+    errors,
+    moves: room.moves,
+    turn,
+    history: room.history
+  };
+  const emptySeatRoom = {
+    finished: false,
+    players: [{ token: "self", ws }, null],
+    game: {
+      turn: () => "w",
+      move() { return {}; },
+      fen: () => "not-allowed"
+    },
+    moves: [],
+    history: ["start"],
+    clock: { initialMs: 0, incrementMs: 0, remainingMs: [0, 0], startedAt: null }
+  };
+  sent.length = 0;
+  errors.length = 0;
+  handleMove(ws, emptySeatRoom, { uci: "e2e4" });
+  return {
+    accepted,
+    emptySeat: { messages: sent.map(message => message.type), errors, moves: emptySeatRoom.moves }
+  };
+})()
+`);
+assert.deepEqual(Array.from(disconnectedOpponentMove.accepted.messages), ["move_accepted"]);
+assert.deepEqual(Array.from(disconnectedOpponentMove.accepted.errors), []);
+assert.deepEqual(Array.from(disconnectedOpponentMove.accepted.moves), ["e2e4"]);
+assert.equal(disconnectedOpponentMove.accepted.turn, "b");
+assert.deepEqual(Array.from(disconnectedOpponentMove.accepted.history), ["start", "after-e4"]);
+assert.deepEqual(Array.from(disconnectedOpponentMove.emptySeat.messages), []);
+assert.equal(disconnectedOpponentMove.emptySeat.errors.length, 1);
+assert.deepEqual(Array.from(disconnectedOpponentMove.emptySeat.moves), []);
 
 // Two connected players start a clock before handleMove can pass its entry guard.
 const connectedPlayersFunction = serverSource.match(/function connectedPlayers\(room\) \{[\s\S]*?\n\}/);
@@ -1539,7 +1628,9 @@ const clockStartResult = run(`
 (() => {
   const WebSocket = { OPEN: 1 };
   const sent = [];
-  function send(ws, message) { sent.push(message); }
+  function send(ws, message) {
+    if (ws?.readyState === WebSocket.OPEN) sent.push(message);
+  }
   ${connectedPlayersFunction[0]}
   ${clockSnapshotFunction[0]}
   ${sendRoomStatusFunction[0]}
@@ -1553,8 +1644,15 @@ const clockStartResult = run(`
   const onePlayerStart = room.clock.startedAt;
   room.players[1] = { ws: { readyState: 1 } };
   const twoPlayerCount = sendRoomStatus(room);
-  return { onePlayerCount, onePlayerStart, twoPlayerCount, twoPlayerStart: room.clock.startedAt,
-    status: sent[sent.length - 1] };
+  const twoPlayerStart = room.clock.startedAt;
+  room.players[1].ws = null;
+  const disconnectedPlayerCount = sendRoomStatus(room);
+  return {
+    onePlayerCount, onePlayerStart, twoPlayerCount, twoPlayerStart,
+    disconnectedPlayerCount, disconnectedPlayerStatus: sent[sent.length - 1],
+    clockAfterDisconnect: room.clock.startedAt,
+    status: sent[2]
+  };
 })()
 `);
 assert.equal(clockStartResult.onePlayerCount, 1);
@@ -1563,6 +1661,13 @@ assert.equal(clockStartResult.twoPlayerCount, 2);
 assert.ok(Number.isFinite(clockStartResult.twoPlayerStart), "The clock starts when the second player connects");
 assert.equal(clockStartResult.status.type, "room_status");
 assert.equal(clockStartResult.status.ready, true);
+assert.equal(clockStartResult.status.opponentConnected, true);
+assert.equal(clockStartResult.disconnectedPlayerCount, 1);
+assert.equal(clockStartResult.disconnectedPlayerStatus.ready, true,
+  "A disconnected player's reserved seat keeps the active player able to move");
+assert.equal(clockStartResult.disconnectedPlayerStatus.opponentConnected, false);
+assert.equal(clockStartResult.clockAfterDisconnect, clockStartResult.twoPlayerStart,
+  "An unexpected disconnect does not reset or pause the clock");
 assert.ok(!("connectedPlayers" in clockStartResult.status), "Do not send an unused connectedPlayers field");
 
 const expireClockFunction = serverSource.match(/function expireClock\(room, side\) \{[\s\S]*?\n\}/);
@@ -1753,8 +1858,13 @@ const peerDisconnectResults = run(`
   const deleted = [];
   let pauseCount = 0;
   function send(ws, message) { sent.push(message); }
-  function sendRoomStatus() {
-    sent.push({ type: "room_status", ready: false });
+  function sendRoomStatus(room) {
+    const opponentSeat = room.players[0];
+    sent.push({
+      type: "room_status",
+      ready: Boolean(opponentSeat),
+      opponentConnected: opponentSeat?.ws?.readyState === 1
+    });
     return 1;
   }
   function pauseRoomClock(room) {
@@ -1763,24 +1873,32 @@ const peerDisconnectResults = run(`
   }
   const rooms = { delete: id => deleted.push(id) };
   ${notifyRoomPlayerLeftFunction[0]}
-  const opponent = { ws: {} };
-  const room = {
+  const opponent = { ws: { readyState: 1 } };
+  const explicitRoom = {
     id: "ABC123",
     players: [null, opponent],
     clock: { startedAt: 1000 }
   };
-  notifyRoomPlayerLeft(room, 0, true);
+  notifyRoomPlayerLeft(explicitRoom, 0, true);
   const explicitLeaveOrder = sent.map(message => message.type);
+  const explicitStatus = sent[0];
   const explicitLeave = sent.pop();
-  const explicitLeaveClock = room.clock.startedAt;
+  const explicitLeaveClock = explicitRoom.clock.startedAt;
   sent.length = 0;
-  room.clock.startedAt = 2000;
-  notifyRoomPlayerLeft(room, 0);
+
+  const disconnectedRoom = {
+    id: "ABC123",
+    players: [{ token: "reserved", ws: null }, opponent],
+    clock: { startedAt: 2000 }
+  };
+  notifyRoomPlayerLeft(disconnectedRoom, 0);
   const disconnectOrder = sent.map(message => message.type);
+  const disconnectStatus = sent[0];
   const disconnect = sent.pop();
   return {
     explicitLeave, disconnect, explicitLeaveOrder, disconnectOrder,
-    deleted, pauseCount, explicitLeaveClock, disconnectClock: room.clock.startedAt
+    explicitStatus, disconnectStatus, deleted, pauseCount, explicitLeaveClock,
+    disconnectClock: disconnectedRoom.clock.startedAt
   };
 })()
 `);
@@ -1789,6 +1907,11 @@ assert.deepEqual(Array.from(peerDisconnectResults.explicitLeaveOrder), ["room_st
 assert.deepEqual(Array.from(peerDisconnectResults.disconnectOrder), ["room_status", "peer_disconnected"],
   "The detailed disconnect notice must arrive after room_status so it remains visible");
 assert.equal(peerDisconnectResults.explicitLeave.seatFreed, true);
+assert.equal(peerDisconnectResults.explicitStatus.ready, false,
+  "An intentional leave frees the opponent seat");
+assert.equal(peerDisconnectResults.disconnectStatus.ready, true,
+  "An unexpected disconnect keeps the opponent seat reserved");
+assert.equal(peerDisconnectResults.disconnectStatus.opponentConnected, false);
 assert.equal(peerDisconnectResults.disconnect.type, "peer_disconnected");
 assert.equal(peerDisconnectResults.disconnect.seatFreed, false);
 assert.equal(peerDisconnectResults.deleted.length, 0);
@@ -1811,7 +1934,7 @@ assert.ok(!closeHandler.includes("pauseRoomClock("),
   "Unexpected disconnects use the same shared clock-pause path");
 assert.ok(onlineClockChecksSource.includes('message.seatFreed'));
 
-assert.ok(moveHandler.indexOf("if (room.finished || connectedPlayers(room) !== 2)") < moveHandler.indexOf("expireClock(room, side)"),
+assert.ok(moveHandler.indexOf("if (room.finished || !room.players[1 - ws.color])") < moveHandler.indexOf("expireClock(room, side)"),
   "Move handler must guard finished games before expiring the clock");
 const clockMonitorStart = serverSource.indexOf("const clockMonitor = setInterval(() => {");
 const clockMonitorEnd = serverSource.indexOf("\n  }, 250);", clockMonitorStart);
