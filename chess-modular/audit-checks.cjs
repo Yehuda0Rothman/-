@@ -240,7 +240,7 @@ const searchRepetitionResults = run(`
   const history = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 9","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"];
   const threefold = createSearchState(current, history);
   const key = repetitionKey(current);
-  const before = searchRepetitionCount(threefold, key);
+  const before = threefold.positionCounts.get(key) || 0;
   const claimable = canClaimSearchDraw(current, threefold, key);
   const score = alphaBeta(current, -Infinity, Infinity, 0, Object.assign(threefold, {maxPly:1}), key);
 
@@ -250,7 +250,7 @@ const searchRepetitionResults = run(`
     before,
     claimable,
     score,
-    fivefoldCount: searchRepetitionCount(fivefold, key),
+    fivefoldCount: fivefold.positionCounts.get(key) || 0,
     fivefoldAutomatic: isSearchDraw(current, fivefold, key)
   };
 })()
