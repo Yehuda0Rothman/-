@@ -221,8 +221,7 @@ function moveOrderScore(position, move) {
   delta += pieceScore(movedPiece, toRow, toCol, promotion || type);
 
   if (type === "K" && Math.abs(toCol - fromCol) === 2) {
-    const rookFromCol = toCol === 6 ? 7 : 0;
-    const rookToCol = toCol === 6 ? 5 : 3;
+    const [rookFromCol, rookToCol] = CASTLING_ROOK_COLUMNS[toCol];
     const rook = board[fromRow][rookFromCol];
     delta -= pieceScore(rook, fromRow, rookFromCol);
     delta += pieceScore(rook, fromRow, rookToCol);
