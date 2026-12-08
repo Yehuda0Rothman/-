@@ -469,8 +469,9 @@ function clearSelection() {
 //   4. מבטלת את הבחירה.
 function playMove(move) {
   const movingColor = game.position.turn;
+  const hasLocalClock = !online.active && game.clock.enabled;
 
-  if (!online.active && game.clock.enabled) {
+  if (hasLocalClock) {
     const index = movingColor === "w" ? 0 : 1;
     game.clock.remainingMs[index] = clockValue(movingColor);
 
@@ -489,7 +490,7 @@ function playMove(move) {
   game.history.push(toFEN(game.position));
   clearSelection();
 
-  if (!online.active && game.clock.enabled) {
+  if (hasLocalClock) {
     game.clock.activeColor = game.position.turn;
     game.clock.startedAt = clockNow();
   }
