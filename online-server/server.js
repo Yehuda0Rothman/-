@@ -179,11 +179,7 @@ function handleDrawClaim(ws, room) {
 function finishGame(room, message) {
   if (room.finished) return;
 
-  if (room.clock.startedAt !== null && room.clock.initialMs > 0) {
-    room.clock.remainingMs = clockSnapshot(room).remaining;
-  }
-
-  room.clock.startedAt = null;
+  pauseRoomClock(room);
   room.finished = true;
 
   const finalState = roomSnapshot(room);
@@ -234,8 +230,10 @@ function sendRoomStatus(room) {
 }
 
 function pauseRoomClock(room) {
-  if (room.finished || room.clock.initialMs <= 0 || room.clock.startedAt === null) return;
-  room.clock.remainingMs = clockSnapshot(room).remaining;
+  if (room.finished) return;
+  if (room.clock.initialMs > 0 && room.clock.startedAt !== null) {
+    room.clock.remainingMs = clockSnapshot(room).remaining;
+  }
   room.clock.startedAt = null;
 }
 
