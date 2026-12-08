@@ -66,7 +66,6 @@ function connectedPlayers(room) {
 }
 
 function clockSnapshot(room) {
-  const now = Date.now();
   const remaining = room.clock.remainingMs.slice();
   const activeColor = room.game.turn();
   const activeSide = activeColor === "w" ? 0 : 1;
@@ -75,7 +74,7 @@ function clockSnapshot(room) {
   if (running) {
     remaining[activeSide] = Math.max(
       0,
-      remaining[activeSide] - (now - room.clock.startedAt)
+      remaining[activeSide] - (Date.now() - room.clock.startedAt)
     );
   }
 
@@ -348,7 +347,7 @@ function handleMove(ws, room, message) {
   }
 
   const hasClock = room.clock.initialMs > 0;
-  let timeAfterMove = null;
+  let timeAfterMove;
 
   if (hasClock) {
     const now = Date.now();
