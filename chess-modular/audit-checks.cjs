@@ -654,10 +654,39 @@ const computerScheduleCases = run(`
 assert.deepEqual(Array.from(computerScheduleCases), [50],
   "Only an active computer turn schedules the standard 50 ms delay");
 
-// The timestamp is the source of truth for whether a server clock is running.
+// One calculation supplies the clock snapshot, move validation, and timeout monitor.
+const roomClockRemainingFunction = serverSource.match(/function roomClockRemaining\(room, side, now = Date\.now\(\)\) \{[\s\S]*?\n\}/);
+assert.ok(roomClockRemainingFunction, "Missing shared clock-remaining helper");
+const clockRemainingCases = run(`
+(() => {
+  ${roomClockRemainingFunction[0]}
+  const room = { clock: { remainingMs: [5000, 5000], startedAt: 1000 } };
+  return [
+    roomClockRemaining(room, 0, 1500),
+    roomClockRemaining(room, 1, 1500),
+    roomClockRemaining(room, 0, 7000)
+  ];
+})()
+`);
+assert.deepEqual(Array.from(clockRemainingCases), [4500, 5000, -1000],
+  "Clock remaining uses one timestamp and preserves negative values for timeout checks");
 const clockSnapshotForLifecycle = serverSource.match(/function clockSnapshot\(room\) \{[\s\S]*?\n\}/);
 const pauseRoomClockFunction = serverSource.match(/function pauseRoomClock\(room\) \{[\s\S]*?\n\}/);
 assert.ok(clockSnapshotForLifecycle && pauseRoomClockFunction, "Missing server clock helpers");
+assert.ok(clockSnapshotForLifecycle[0].includes("Math.max(0, roomClockRemaining(room, activeSide))"),
+  "Snapshots clamp expired time while using the shared calculation");
+const moveClockSection = serverSource.slice(
+  serverSource.indexOf("const hasClock = room.clock.initialMs > 0;"),
+  serverSource.indexOf("let result;", serverSource.indexOf("const hasClock = room.clock.initialMs > 0;"))
+);
+assert.ok(moveClockSection.includes("roomClockRemaining(room, side, now)"));
+const monitorStartForClockHelper = serverSource.indexOf("const clockMonitor = setInterval(() => {");
+const monitorEndForClockHelper = serverSource.indexOf("\n  }, 250);", monitorStartForClockHelper);
+const monitorClockSection = serverSource.slice(monitorStartForClockHelper, monitorEndForClockHelper);
+assert.ok(monitorClockSection.includes("roomClockRemaining(room, side, now)"));
+assert.equal((serverSource.match(/roomClockRemaining\(room,/g) || []).length, 4,
+  "All three clock paths use the same helper");
+
 const clockLifecycleResult = run(`
 (() => {
   const Date = { now: () => 1500 };
