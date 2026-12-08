@@ -2304,7 +2304,8 @@ const game = {
 // דרך האינטרנט ולא המחשב. online.js הוא זה שממלא את השדות האלה.
 const online = {
   active: false,
-  ready: false, // both players connected
+  ready: false, // the opponent's seat is reserved, even while they reconnect
+  opponentDisconnected: false,
   color: null   // "w" or "b" — our color in the online game
 };
 
@@ -2467,8 +2468,15 @@ function render(repetitions) {
 
   if (gameBusy) return;
   if (online.active) {
-    setStatus(!online.ready ? "ממתין לחיבור השחקן השני…"
-      : game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+    if (!online.ready) {
+      setStatus("ממתין לחיבור השחקן השני…");
+    } else if (online.opponentDisconnected) {
+      setStatus(game.position.turn === online.color
+        ? "היריב התנתק. זה תורך — אפשר להמשיך לשחק."
+        : "היריב התנתק. השעון שלו ממשיך לרדת.");
+    } else {
+      setStatus(game.position.turn === online.color ? "תורך — בצע מהלך." : "היריב משחק…");
+    }
   } else if (game.mode === "local") {
     setTurnStatus(game.position.turn === "w" ? "תור הלבן — בצעו מהלך." : "תור השחור — בצעו מהלך.", drawReason);
   } else if (game.mode === "online") {
@@ -2712,14 +2720,14 @@ function myColor() {
   return game.mode === "local" ? game.position.turn : game.playerColor;
 }
 
-// תור השחקן המקוון: החדר מוכן, והגיע תור הצבע שהוקצה לחיבור שלנו.
+// תור השחקן המקוון: ליריב יש כיסא שמור (גם אם התנתק זמנית), והגיע תורנו.
 function isOnlinePlayerTurn() {
   return online.ready && game.position.turn === online.color;
 }
 
 // הסבר: האם מותר לשחקן ללחוץ ולזוז עכשיו? בודקים את כל הסיבות שלא:
 //   • המחשב חושב, או שהמשחק נגמר → לא.
-//   • במשחק מקוון והיריב עוד לא התחבר → לא.
+//   • במשחק מקוון וליריב עדיין אין כיסא שמור → לא.
 //   • ולבסוף: מותר רק אם זה התור של הצבע שלי.
 function canPlayerMove() {
   if (!game.started || game.thinking || game.finished) return false;
@@ -3142,8 +3150,10 @@ function showOnlineInfo(message, link = "") {
 }
 
 // A connection loss does not pause the server's clock.
-function handleOnlineDisconnect(message) {
-  online.ready = false;
+function handleOnlineDisconnect(message, canContinue = false) {
+  // ניתוק פתאומי של היריב משאיר את הכיסא שמור; יציאה יזומה או ניתוק שלנו לא.
+  online.ready = canContinue;
+  online.opponentDisconnected = canContinue;
   render();
   setStatus(message);
 }
@@ -3237,6 +3247,7 @@ function leaveOnlineGame() {
 
   online.active = false;
   online.ready = false;
+  online.opponentDisconnected = false;
   online.color = null;
 
   if (leaveSent) {
@@ -3275,6 +3286,7 @@ function leaveOnlineGame() {
 function onRoomEntered(message) {
   // The server sends color 0 for white and 1 for black.
   online.color = message.color === 0 ? "w" : "b";
+  online.opponentDisconnected = false;
   // The token lets us rejoin the same seat after a page refresh.
   try {
     sessionStorage.setItem("chess-room-token:" + message.room, message.token);
@@ -3363,6 +3375,7 @@ function onServerMessage(event) {
       break;
     case "room_status":
       online.ready = message.ready;
+      online.opponentDisconnected = message.ready && !message.opponentConnected;
       render();
       break;
     case "opponent_move":
@@ -3381,7 +3394,8 @@ function onServerMessage(event) {
     case "peer_disconnected":
       handleOnlineDisconnect(message.seatFreed
         ? "היריב לא חזר. המקום שלו בחדר התפנה ואפשר לצרף שחקן אחר."
-        : "היריב התנתק. אפשר להמתין שיתחבר מחדש.");
+        : "היריב התנתק. השעון שלו ממשיך לרדת; התור שלך נשאר זמין.",
+      !message.seatFreed);
       break;
     case "room_error":
       setStatus(message.message);
@@ -3418,6 +3432,7 @@ function startOnlineGame(action, room) {
   resetGameState();
   online.active = true;
   online.ready = false;
+  online.opponentDisconnected = false;
   online.color = null;
   render(); // lock local-mode selection while an online room is active
   setStatus("מתחבר לשרת המשחק…");
