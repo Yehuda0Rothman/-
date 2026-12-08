@@ -384,8 +384,6 @@ assert.equal(resetResults.started.onlineSnapshot, null);
 assert.equal(resetResults.setupStarted, false);
 assert.equal(resetResults.clearCalls, 4);
 
-assert.equal(resetResults.clearCalls, 4);
-
 // The callers, not the position reset, own clock lifecycle.
 const resetGameStateFunction = gameSource.match(/function resetGameState\(\) \{[\s\S]*?\n\}/);
 const returnToSetupFunction = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
