@@ -1280,7 +1280,7 @@ const closedSocketMessages = run(`
   return { creates, joins, errors };
 })()
 `);
-assert.deepEqual(closedSocketMessages, { creates: 0, joins: 0, errors: 0 });
+assert.equal(JSON.stringify(closedSocketMessages), JSON.stringify({ creates: 0, joins: 0, errors: 0 }));
 
 
 // An active WebSocket cannot create or join another room: doing so would
