@@ -894,7 +894,8 @@ const roomSnapshotResult = run(`
     game: { fen: () => "test-fen", turn: () => "w" },
     history: ["start-fen", "test-fen"],
     moves: ["e2e4"],
-    finished: false,
+    finished: true,
+    endMessage: "הזמן של הלבן אזל — השחור ניצח.",
     clock: {
       initialMs: 300000,
       incrementMs: 2000,
@@ -909,6 +910,22 @@ assert.equal(roomSnapshotResult.fen, "test-fen");
 assert.equal(roomSnapshotResult.history.length, 2);
 assert.equal(roomSnapshotResult.moves[0], "e2e4");
 assert.equal(roomSnapshotResult.finished, true);
+assert.equal(roomSnapshotResult.endMessage, "הזמן של הלבן אזל — השחור ניצח.");
+const activeRoomSnapshotResult = run(`
+(() => {
+  const room = {
+    game: { fen: () => "test-fen", turn: () => "w" },
+    history: ["start-fen", "test-fen"],
+    moves: ["e2e4"],
+    finished: false,
+    endMessage: null,
+    clock: { initialMs: 300000, incrementMs: 0, remainingMs: [250000, 300000], startedAt: null }
+  };
+  return roomSnapshot(room);
+})()
+`);
+assert.equal(activeRoomSnapshotResult.endMessage, null,
+  "An unfinished room must not expose a stale result message");
 assert.equal(roomSnapshotResult.clock.initialMs, 300000);
 assert.equal(roomSnapshotResult.clock.remaining[0], 250000);
 assert.equal(roomSnapshotResult.clock.activeColor, "w");
@@ -1178,10 +1195,12 @@ const gameOverPayloads = run(`
   function send(ws, message) { sent.push(message); }
   ${finishGameFunction[0]}
   finishGame(room, "המשחק הסתיים.");
-  return { sent, finished: room.finished };
+  return { sent, finished: room.finished, endMessage: room.endMessage };
 })()
 `);
 assert.equal(gameOverPayloads.finished, true);
+assert.equal(gameOverPayloads.endMessage, "המשחק הסתיים.",
+  "The room must retain the result for players who reconnect later");
 assert.equal(gameOverPayloads.sent.length, 2);
 for (const payload of gameOverPayloads.sent) {
   assert.deepEqual(Object.keys(payload).sort(), ["clock", "message", "type"]);
@@ -1226,7 +1245,8 @@ const createdRoomMessages = run(`
     messages: sent.map(message => message.type),
     statusCalls,
     connectedPlayers: room.players.filter(Boolean).length,
-    startedAt: room.clock.startedAt
+    startedAt: room.clock.startedAt,
+    endMessage: room.endMessage
   };
 })()
 `);
@@ -1234,8 +1254,39 @@ assert.deepEqual(Array.from(createdRoomMessages.messages), ["room_created"]);
 assert.equal(createdRoomMessages.statusCalls, 0);
 assert.equal(createdRoomMessages.connectedPlayers, 1);
 assert.equal(createdRoomMessages.startedAt, null);
+assert.equal(createdRoomMessages.endMessage, null);
 assert.ok(onlineClockChecksSource.includes("online.ready = false;"),
   "The client begins room creation in the not-ready state");
+
+// A player rejoining a finished room must see the stored result, not a waiting message.
+const onRoomEnteredFunction = onlineClockChecksSource.match(/function onRoomEntered\\(message\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(onRoomEnteredFunction && onRoomEnteredFunction[0].includes("message.endMessage"));
+const reconnectResult = run(`
+(() => {
+  const online = { color: null };
+  const game = { clock: {} };
+  const location = { protocol: "https:", href: "https://shach.onrender.com/" };
+  const onlineUi = { roomCode: { value: "" } };
+  const sessionStorage = { setItem() {} };
+  let status = "";
+  function setAddress() {}
+  function describeRoomClock() { return "5 דקות"; }
+  function showOnlineInfo() {}
+  function applyServerState(message) { game.finished = message.finished; }
+  function setStatus(message) { status = message; }
+  ${onRoomEnteredFunction[0]}
+  onRoomEntered({
+    type: "room_joined", room: "ABC123", color: 1, token: "saved-token",
+    clock: { initialMs: 300000, incrementMs: 0 },
+    finished: true, endMessage: "הזמן של הלבן אזל — השחור ניצח."
+  });
+  return { status, finished: game.finished, color: online.color };
+})()
+`);
+assert.equal(reconnectResult.finished, true);
+assert.equal(reconnectResult.color, "b");
+assert.equal(reconnectResult.status, "הזמן של הלבן אזל — השחור ניצח.");
+
 assert.ok(serverSource.includes("ALLOWED_ROOM_INCREMENTS.includes(requestedIncrement)"));
 
 // Room joining shares one invalid-seat guard while preserving reconnect and full-room errors.
