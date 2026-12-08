@@ -3014,9 +3014,7 @@ function newGame() {
 function undoTurn() {
   if (online.active || game.mode !== "computer" || game.thinking || game.moveList.length === 0) return;
   // כשאנחנו בשחור, משאירים את מהלך הפתיחה של המחשב על הלוח.
-  const count = game.playerColor === "b"
-    ? Math.min(2, game.moveList.length - 1)
-    : Math.min(2, game.moveList.length);
+  const count = Math.min(2, game.moveList.length - (game.playerColor === "b" ? 1 : 0));
   if (count <= 0) return;
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
