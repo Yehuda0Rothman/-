@@ -1347,6 +1347,7 @@ const undoClockResults = run(`
     const game = {
       mode: "computer", playerColor, thinking: false, finished,
       position: { turn }, moveList: moves.slice(), history: history.slice(),
+      capturedPieces: { w: [], b: [] }, captureHistory: [],
       clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
     };
     const online = { active: false };
@@ -2995,17 +2996,19 @@ const capturedMaterialResults = run(`
   function renderCapturedPieces() {}
   ${capturedMaterialFunction[0]}
   renderCapturedMaterial();
-  const whitePerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent];
+  const whitePerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent,
+    ui.materialDifference.dataset.advantage];
   game.playerColor = "b";
   game.capturedPieces = { w: ["Q", "R"], b: ["P"] };
   renderCapturedMaterial();
-  const blackPerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent];
+  const blackPerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent,
+    ui.materialDifference.dataset.advantage];
   return [whitePerspective, blackPerspective];
 })()
 `);
 assert.deepEqual(JSON.parse(JSON.stringify(capturedMaterialResults)), [
-  ["+5", "לטובתך"],
-  ["-13", "לטובת המחשב"]
+  ["+5", "לטובתך", "player"],
+  ["-13", "לטובת המחשב", "computer"]
 ]);
 
 // The two capture lists and the score are visibly arranged in three columns:

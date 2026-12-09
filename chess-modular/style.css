@@ -230,8 +230,9 @@ button {
 }
 
 .captured-piece.black-piece {
+  border-radius: 3px;
+  background: #d5deea;
   color: #202630;
-  text-shadow: 0 1px 1px #fff5;
 }
 
 .capture-difference {
