@@ -88,7 +88,7 @@ assert.deepEqual(Array.from(fenMetadata), ["w", 2, 3, 7, 23]);
 
 // FEN serialization preserves all six fields, while repetition identity ignores move counters.
 const serializationFens = [
-  START_FEN,
+  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
   "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 17 42",
   "7k/8/8/8/8/8/8/K6R b - - 100 57"
 ];
