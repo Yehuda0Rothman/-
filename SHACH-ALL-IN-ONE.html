@@ -256,20 +256,6 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-#materialDifference[data-advantage="player"] {
-  color: var(--accent);
-}
-
-#materialDifference[data-advantage="computer"] {
-  color: var(--danger);
-}
-
-#materialAdvantage {
-  color: var(--muted);
-  font-size: 0.68rem;
-  white-space: nowrap;
-}
-
 /* ---------- הלוח המרכזי ---------- */
 
 .play-area {
@@ -998,8 +984,7 @@ input:focus-visible {
                   <div class="captured-pieces" id="playerCapturedPieces" aria-label="כלים שנאכלו מצד השחקן">—</div>
                 </div>
                 <div class="capture-difference">
-                  <strong id="materialDifference" data-advantage="even">0</strong>
-                  <span id="materialAdvantage">שוויון</span>
+                  <strong id="materialDifference">0</strong>
                 </div>
                 <div class="capture-side">
                   <div class="captured-pieces" id="computerCapturedPieces" aria-label="כלים שנאכלו מצד המחשב">—</div>
@@ -2397,7 +2382,6 @@ const ui = {
   searchStats: document.getElementById("searchStats"),
   captureCard: document.getElementById("captureCard"),
   materialDifference: document.getElementById("materialDifference"),
-  materialAdvantage: document.getElementById("materialAdvantage"),
   playerCapturedPieces: document.getElementById("playerCapturedPieces"),
   computerCapturedPieces: document.getElementById("computerCapturedPieces"),
   analysisColumn: document.getElementById("analysisColumn"),
@@ -2869,10 +2853,6 @@ function renderCapturedMaterial() {
   }
 
   ui.materialDifference.textContent = difference > 0 ? "+" + difference : String(difference);
-  ui.materialAdvantage.textContent = difference > 0 ? "לטובתך"
-    : difference < 0 ? "לטובת המחשב" : "שוויון";
-  ui.materialDifference.dataset.advantage = difference > 0 ? "player"
-    : difference < 0 ? "computer" : "even";
 
   renderCapturedPieces(ui.playerCapturedPieces, playerCaptures);
   renderCapturedPieces(ui.computerCapturedPieces, computerCaptures);

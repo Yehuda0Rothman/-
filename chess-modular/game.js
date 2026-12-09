@@ -76,7 +76,6 @@ const ui = {
   searchStats: document.getElementById("searchStats"),
   captureCard: document.getElementById("captureCard"),
   materialDifference: document.getElementById("materialDifference"),
-  materialAdvantage: document.getElementById("materialAdvantage"),
   playerCapturedPieces: document.getElementById("playerCapturedPieces"),
   computerCapturedPieces: document.getElementById("computerCapturedPieces"),
   analysisColumn: document.getElementById("analysisColumn"),
@@ -548,8 +547,6 @@ function renderCapturedMaterial() {
   }
 
   ui.materialDifference.textContent = difference > 0 ? "+" + difference : String(difference);
-  ui.materialAdvantage.textContent = difference > 0 ? "לטובתך"
-    : difference < 0 ? "לטובת המחשב" : "שוויון";
 
   renderCapturedPieces(ui.playerCapturedPieces, playerCaptures);
   renderCapturedPieces(ui.computerCapturedPieces, computerCaptures);

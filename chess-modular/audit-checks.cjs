@@ -1347,6 +1347,7 @@ const undoClockResults = run(`
     const game = {
       mode: "computer", playerColor, thinking: false, finished,
       position: { turn }, moveList: moves.slice(), history: history.slice(),
+      capturedPieces: { w: [], b: [] }, captureHistory: [],
       clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
     };
     const online = { active: false };
@@ -2983,8 +2984,7 @@ const capturedMaterialResults = run(`
     capturedPieces: { w: ["q", "p"], b: ["R"] }
   };
   const ui = {
-    materialDifference: { textContent: "", dataset: {} },
-    materialAdvantage: { textContent: "" },
+    materialDifference: { textContent: "" },
     playerCapturedPieces: { replaceChildren() {}, appendChild() {}, textContent: "" },
     computerCapturedPieces: { replaceChildren() {}, appendChild() {}, textContent: "" }
   };
@@ -2995,18 +2995,20 @@ const capturedMaterialResults = run(`
   function renderCapturedPieces() {}
   ${capturedMaterialFunction[0]}
   renderCapturedMaterial();
-  const whitePerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent];
+  const whitePerspective = ui.materialDifference.textContent;
   game.playerColor = "b";
   game.capturedPieces = { w: ["Q", "R"], b: ["P"] };
   renderCapturedMaterial();
-  const blackPerspective = [ui.materialDifference.textContent, ui.materialAdvantage.textContent];
+  const blackPerspective = ui.materialDifference.textContent;
   return [whitePerspective, blackPerspective];
 })()
 `);
 assert.deepEqual(JSON.parse(JSON.stringify(capturedMaterialResults)), [
-  ["+5", "לטובתך"],
-  ["-13", "לטובת המחשב"]
+  "+5",
+  "-13"
 ]);
+assert.ok(!gameSource.includes("ui.materialAdvantage"),
+  "The captured-material display should use only the signed difference");
 
 // The two capture lists and the score are visibly arranged in three columns:
 // player captures, difference in the middle, and computer captures.

@@ -244,20 +244,6 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-#materialDifference[data-advantage="player"] {
-  color: var(--accent);
-}
-
-#materialDifference[data-advantage="computer"] {
-  color: var(--danger);
-}
-
-#materialAdvantage {
-  color: var(--muted);
-  font-size: 0.68rem;
-  white-space: nowrap;
-}
-
 /* ---------- הלוח המרכזי ---------- */
 
 .play-area {
