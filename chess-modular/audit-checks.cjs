@@ -86,6 +86,23 @@ assert.deepEqual(Array.from(run('(() => { const position = parseFEN("rnbqkbnr/pp
 const fenMetadata = run('(() => { const position = parseFEN("rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq d6 7 23"); return [position.turn, position.enPassant.row, position.enPassant.col, position.halfmoveClock, position.fullmoveNumber]; })()');
 assert.deepEqual(Array.from(fenMetadata), ["w", 2, 3, 7, 23]);
 
+// FEN serialization preserves all six fields, while repetition identity ignores move counters.
+const serializationFens = [
+  START_FEN,
+  "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 17 42",
+  "7k/8/8/8/8/8/8/K6R b - - 100 57"
+];
+const serializedFens = run(`(${JSON.stringify(serializationFens)}).map(fen => toFEN(parseFEN(fen)))`);
+assert.deepEqual(Array.from(serializedFens), serializationFens);
+const counterIndependentRepetitionKey = run(`
+(() => {
+  const first = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+  const second = parseFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 57");
+  return repetitionKey(first) === repetitionKey(second);
+})()
+`);
+assert.equal(counterIndependentRepetitionKey, true);
+
 // hasLegalMove uses its own early-exit path and must agree on terminal positions.
 assert.equal(run('hasLegalMove(parseFEN(START_FEN))'), true);
 assert.equal(run('hasLegalMove(parseFEN("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"))'), false);
