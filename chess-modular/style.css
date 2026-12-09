@@ -197,12 +197,6 @@ button {
   min-width: 0;
 }
 
-.capture-label {
-  color: var(--muted);
-  font-size: 0.74rem;
-  text-align: center;
-}
-
 .captured-pieces {
   display: flex;
   flex-wrap: wrap;

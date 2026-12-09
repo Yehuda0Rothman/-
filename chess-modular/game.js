@@ -550,8 +550,6 @@ function renderCapturedMaterial() {
   ui.materialDifference.textContent = difference > 0 ? "+" + difference : String(difference);
   ui.materialAdvantage.textContent = difference > 0 ? "לטובתך"
     : difference < 0 ? "לטובת המחשב" : "שוויון";
-  ui.materialDifference.dataset.advantage = difference > 0 ? "player"
-    : difference < 0 ? "computer" : "even";
 
   renderCapturedPieces(ui.playerCapturedPieces, playerCaptures);
   renderCapturedPieces(ui.computerCapturedPieces, computerCaptures);
