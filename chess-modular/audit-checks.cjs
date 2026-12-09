@@ -1347,6 +1347,7 @@ const undoClockResults = run(`
     const game = {
       mode: "computer", playerColor, thinking: false, finished,
       position: { turn }, moveList: moves.slice(), history: history.slice(),
+      capturedPieces: { w: [], b: [] }, captureHistory: [],
       clock: { enabled: true, remainingMs: remainingMs.slice(), startedAt }
     };
     const online = { active: false };
@@ -2951,4 +2952,85 @@ assert.ok(aiSource.includes("search.useFullMoveOrdering = hasLoneKingEndgameMate
 assert.ok(aiSource.includes("orderMoves(position, moves, search.useFullMoveOrdering)"));
 assert.ok(aiSource.includes("orderMoves(position, rootMoves, search.useFullMoveOrdering)"));
 
-console.log("SHACH audit checks passed: perft, legal en-passant repetition, search threefold/fivefold, 50/75-move rules, mate priority, online claims, quiescence cap, standalone LAN bundle parity.");
+
+
+// Captured material is based only on pieces actually captured by each side.
+const capturedPieceHelper = gameSource.match(/function capturedPieceForMove\(position, move\) \{[\s\S]*?\n\}/);
+assert.ok(capturedPieceHelper, "Missing captured-piece lookup helper");
+const capturedPieceResults = run(`
+(() => {
+  ${capturedPieceHelper[0]}
+  const normal = parseFEN("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1");
+  const whiteEnPassant = parseFEN("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2");
+  const blackEnPassant = parseFEN("4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 2");
+  return [
+    capturedPieceForMove(normal, { fromRow: 4, fromCol: 4, toRow: 3, toCol: 3 }),
+    capturedPieceForMove(normal, { fromRow: 4, fromCol: 4, toRow: 3, toCol: 4 }),
+    capturedPieceForMove(whiteEnPassant, { fromRow: 3, fromCol: 4, toRow: 2, toCol: 3 }),
+    capturedPieceForMove(blackEnPassant, { fromRow: 4, fromCol: 4, toRow: 5, toCol: 3 })
+  ];
+})()
+`);
+assert.deepEqual(Array.from(capturedPieceResults), ["p", null, "p", "P"]);
+
+// The material number is the player's captured material minus the computer's.
+const capturedMaterialFunction = gameSource.match(/function renderCapturedMaterial\(\) \{[\s\S]*?\n\}/);
+assert.ok(capturedMaterialFunction, "Missing captured-material comparison");
+const capturedMaterialResults = run(`
+(() => {
+  const CAPTURED_PIECE_VALUES = { P: 1, N: 3, B: 3, R: 5, Q: 9 };
+  const game = {
+    playerColor: "w",
+    capturedPieces: { w: ["q", "p"], b: ["R"] }
+  };
+  const ui = {
+    materialDifference: { textContent: "" },
+    playerCapturedPieces: { replaceChildren() {}, appendChild() {}, textContent: "" },
+    computerCapturedPieces: { replaceChildren() {}, appendChild() {}, textContent: "" }
+  };
+  const document = { createElement: () => ({}) };
+  const PIECE_SYMBOLS = {}, PIECE_NAMES = {};
+  function typeOf(piece) { return piece.toUpperCase(); }
+  function colorOf(piece) { return piece === piece.toUpperCase() ? "w" : "b"; }
+  function renderCapturedPieces() {}
+  ${capturedMaterialFunction[0]}
+  renderCapturedMaterial();
+  const whitePerspective = ui.materialDifference.textContent;
+  game.playerColor = "b";
+  game.capturedPieces = { w: ["Q", "R"], b: ["P"] };
+  renderCapturedMaterial();
+  const blackPerspective = ui.materialDifference.textContent;
+  return [whitePerspective, blackPerspective];
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(capturedMaterialResults)), [
+  "+5",
+  "-13"
+]);
+assert.ok(!gameSource.includes("ui.materialAdvantage"),
+  "The captured-material display should use only the signed difference");
+
+// The two capture lists and the score are visibly arranged in three columns:
+// player captures, difference in the middle, and computer captures.
+for (const html of [
+  fs.readFileSync("index.html", "utf8"),
+  fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8")
+]) {
+  assert.ok(html.includes('class="capture-comparison"'));
+  assert.ok(html.includes('id="playerCapturedPieces"'));
+  assert.ok(html.includes('id="materialDifference"'));
+  assert.ok(html.includes('id="computerCapturedPieces"'));
+}
+assert.ok(styleSource.includes("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);"));
+assert.ok(styleSource.includes(".capture-comparison"));
+assert.ok(standaloneHtml.includes("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);"));
+
+// Undo removes each reverted capture from the side that made it; new games clear both lists.
+const undoCaptureBlock = gameSource.match(/const capturesToUndo = game\.captureHistory\.splice\(-count, count\);[\s\S]*?\n  \}/);
+assert.ok(undoCaptureBlock, "Undo must restore captured material");
+assert.ok(undoCaptureBlock[0].includes("game.capturedPieces[capture.color].pop()"));
+const resetCaptureBlock = gameSource.match(/function resetGamePosition\(started\) \{[\s\S]*?\n\}/);
+assert.ok(resetCaptureBlock && resetCaptureBlock[0].includes("game.capturedPieces = { w: [], b: [] };"));
+assert.ok(resetCaptureBlock[0].includes("game.captureHistory = [];"));
+
+console.log("SHACH audit checks passed: perft, en-passant, capture tracking, material comparison, search draws, online rules, and standalone parity.");
