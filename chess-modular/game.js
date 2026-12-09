@@ -37,6 +37,8 @@ const PIECE_NAMES = {
   P: "רגלי לבן", N: "פרש לבן", B: "רץ לבן", R: "צריח לבן", Q: "מלכה לבנה", K: "מלך לבן",
   p: "רגלי שחור", n: "פרש שחור", b: "רץ שחור", r: "צריח שחור", q: "מלכה שחורה", k: "מלך שחור"
 };
+// ערכי החומר לתצוגה במספרים שלמים: רגלי 1, כלי קל 3, צריח 5, מלכה 9.
+const CAPTURED_PIECE_VALUES = { P: 1, N: 3, B: 3, R: 5, Q: 9 };
 
 // Page elements we use often.
 // הסבר: במקום לחפש כל פעם אלמנט בדף (getElementById), מחפשים את
@@ -72,6 +74,11 @@ const ui = {
   claimDraw: document.getElementById("claimDraw"),
   modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
+  captureCard: document.getElementById("captureCard"),
+  materialDifference: document.getElementById("materialDifference"),
+  materialAdvantage: document.getElementById("materialAdvantage"),
+  playerCapturedPieces: document.getElementById("playerCapturedPieces"),
+  computerCapturedPieces: document.getElementById("computerCapturedPieces"),
   analysisColumn: document.getElementById("analysisColumn"),
   analysisScore: document.getElementById("analysisScore"),
   analysisBar: document.getElementById("analysisBar"),
@@ -87,6 +94,8 @@ const game = {
   position: parseFEN(START_FEN),
   history: [START_FEN], // FEN of every position so far (for undo and repetition)
   moveList: [],    // every move played, in UCI text ("e2e4")
+  capturedPieces: { w: [], b: [] }, // כל צד שומר את הכלים שאכל
+  captureHistory: [], // הכלי שנאכל בכל מהלך, לצורך ביטול תור
   selected: null,  // { row, col } of the piece the player clicked, or null
   targets: [],     // legal moves of the selected piece
   flipped: false,  // draw the board from black's side?
@@ -248,6 +257,8 @@ function render(repetitions) {
 
   ui.onlineCard.hidden = selectedMode !== "online";
   ui.searchStats.hidden = !computerMode || (game.started && online.active);
+  ui.captureCard.hidden = !game.started || !computerMode || online.active;
+  if (!ui.captureCard.hidden) renderCapturedMaterial();
   ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   updateClockDisplay();
 
@@ -493,6 +504,57 @@ function clearSelection() {
 //   2. מחשבת את העמדה החדשה ושומרת אותה כעמדה הנוכחית.
 //   3. שומרת את העמדה החדשה בהיסטוריה (לביטול מהלך ולבדיקת חזרה משולשת).
 //   4. מבטלת את הבחירה.
+// מחזירה את הכלי שנאכל במהלך, כולל הכאה דרך הילוכו.
+function capturedPieceForMove(position, move) {
+  const capturedPiece = position.board[move.toRow][move.toCol];
+  if (capturedPiece) return capturedPiece;
+
+  const movingPiece = position.board[move.fromRow][move.fromCol];
+  if (typeOf(movingPiece) !== "P" || move.fromCol === move.toCol) return null;
+
+  const capturedRow = move.toRow + (position.turn === "w" ? 1 : -1);
+  return position.board[capturedRow][move.toCol];
+}
+
+// מציגה את הכלים שנאכלו, לפי הסדר שבו הם נאכלו.
+function renderCapturedPieces(container, pieces) {
+  container.replaceChildren();
+  if (!pieces.length) {
+    container.textContent = "—";
+    return;
+  }
+
+  for (const piece of pieces) {
+    const symbol = document.createElement("span");
+    symbol.className = "captured-piece " + (colorOf(piece) === "w" ? "white-piece" : "black-piece");
+    symbol.textContent = PIECE_SYMBOLS[piece];
+    symbol.title = PIECE_NAMES[piece];
+    container.appendChild(symbol);
+  }
+}
+
+// מציגה את הכלים שכל צד אכל ואת הפרש החומר ביניהם.
+function renderCapturedMaterial() {
+  const computerColor = game.playerColor === "w" ? "b" : "w";
+  const playerCaptures = game.capturedPieces[game.playerColor];
+  const computerCaptures = game.capturedPieces[computerColor];
+  let difference = 0;
+
+  for (const piece of playerCaptures) {
+    difference += CAPTURED_PIECE_VALUES[typeOf(piece)];
+  }
+  for (const piece of computerCaptures) {
+    difference -= CAPTURED_PIECE_VALUES[typeOf(piece)];
+  }
+
+  ui.materialDifference.textContent = difference > 0 ? "+" + difference : String(difference);
+  ui.materialAdvantage.textContent = difference > 0 ? "לטובתך"
+    : difference < 0 ? "לטובת המחשב" : "שוויון";
+
+  renderCapturedPieces(ui.playerCapturedPieces, playerCaptures);
+  renderCapturedPieces(ui.computerCapturedPieces, computerCaptures);
+}
+
 function playMove(move) {
   const movingColor = game.position.turn;
   const hasLocalClock = !online.active && game.clock.enabled;
@@ -510,6 +572,13 @@ function playMove(move) {
   }
 
   if (game.mode === "computer" && movingColor === game.playerColor) clearAnalysisBar();
+
+  if (game.mode === "computer" && !online.active) {
+    const capturedPiece = capturedPieceForMove(game.position, move);
+    const capture = capturedPiece ? { color: movingColor, piece: capturedPiece } : null;
+    game.captureHistory.push(capture);
+    if (capture) game.capturedPieces[movingColor].push(capturedPiece);
+  }
 
   game.moveList.push(moveToUci(move));
   game.position = move.nextPosition;
@@ -755,6 +824,8 @@ function resetGamePosition(started) {
   game.position = parseFEN(START_FEN);
   game.history = [START_FEN];
   game.moveList = [];
+  game.capturedPieces = { w: [], b: [] };
+  game.captureHistory = [];
   game.thinking = false;
   game.finished = false;
   game.undoDisabledAfterFlagfall = false;
@@ -835,6 +906,11 @@ function undoTurn() {
     game.clock.remainingMs[clockIndex(game.playerColor)] = remaining;
   }
 
+  const capturesToUndo = game.captureHistory.splice(-count, count);
+  for (let i = capturesToUndo.length - 1; i >= 0; i--) {
+    const capture = capturesToUndo[i];
+    if (capture) game.capturedPieces[capture.color].pop();
+  }
   game.moveList.splice(-count, count);
   game.history.splice(-count, count);
   game.position = parseFEN(game.history[game.history.length - 1]);
