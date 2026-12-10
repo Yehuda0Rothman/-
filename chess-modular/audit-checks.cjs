@@ -1983,6 +1983,8 @@ const resetResults = run(`
   let clearCalls = 0;
   function clearSelection() { clearCalls++; }
   function clearStats() { clearCalls++; }
+  let cancelCalls = 0;
+  function cancelPromotionChoice() { cancelCalls++; }
   ${resetPositionFunction[0]}
 
   resetGamePosition(true);
@@ -2000,7 +2002,8 @@ const resetResults = run(`
   return {
     started,
     setupStarted: game.started,
-    clearCalls
+    clearCalls,
+    cancelCalls
   };
 })()
 `);
@@ -2015,6 +2018,7 @@ assert.equal(resetResults.started.startedAt, 123);
 assert.equal(resetResults.started.onlineSnapshot, null);
 assert.equal(resetResults.setupStarted, false);
 assert.equal(resetResults.clearCalls, 4);
+assert.equal(resetResults.cancelCalls, 2);
 
 // The callers, not the position reset, own clock lifecycle.
 const resetGameStateFunction = gameSource.match(/function resetGameState\(\) \{[\s\S]*?\n\}/);
@@ -3048,10 +3052,48 @@ const promotionChoices = run(`
 })()
 `);
 assert.deepEqual(Array.from(promotionChoices), ["Q", "R", "B", "N"]);
-const boardClickHandler = gameSource.match(/function onBoardClick\(event\) \{[\\s\\S]*?\n\}/);
+const boardClickHandler = gameSource.match(/function onBoardClick\(event\) \{[\s\S]*?\n\}/);
 assert.ok(boardClickHandler && boardClickHandler[0].includes("openPromotionDialog(promotionMoves)"));
 assert.ok(!boardClickHandler[0].includes('move.promotion === "Q"'),
   "A promotion move must not be selected as queen automatically");
+
+const choosePromotionFunction = gameSource.match(/function choosePromotion\(type\) \{[\s\S]*?\n\}/);
+assert.ok(choosePromotionFunction, "Missing promotion selection handler");
+const promotionSelectionResult = run(`
+(() => {
+  const selectedMoves = [];
+  const sentMoves = [];
+  let afterMoveCalls = 0;
+  let closeCalls = 0;
+  let pendingPromotionMoves = [
+    { promotion: "Q", uci: "a7a8q" },
+    { promotion: "N", uci: "a7a8n" }
+  ];
+  const ui = { promotionDialog: { close() { closeCalls++; } } };
+  const online = { active: true };
+  function canPlayerMove() { return true; }
+  function playMove(move) { selectedMoves.push(move); return true; }
+  function moveToUci(move) { return move.uci; }
+  function sendOnlineMove(uci) { sentMoves.push(uci); }
+  function afterMove() { afterMoveCalls++; }
+  ${choosePromotionFunction[0]}
+  choosePromotion("N");
+  return {
+    selectedPromotion: selectedMoves[0]?.promotion,
+    sentMove: sentMoves[0],
+    afterMoveCalls,
+    closeCalls,
+    cleared: pendingPromotionMoves.length === 0
+  };
+})()
+`);
+assert.deepEqual(JSON.parse(JSON.stringify(promotionSelectionResult)), {
+  selectedPromotion: "N",
+  sentMove: "a7a8n",
+  afterMoveCalls: 1,
+  closeCalls: 1,
+  cleared: true
+});
 for (const html of [
   fs.readFileSync("index.html", "utf8"),
   fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8")
