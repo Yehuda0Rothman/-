@@ -3033,4 +3033,37 @@ const resetCaptureBlock = gameSource.match(/function resetGamePosition\(started\
 assert.ok(resetCaptureBlock && resetCaptureBlock[0].includes("game.capturedPieces = { w: [], b: [] };"));
 assert.ok(resetCaptureBlock[0].includes("game.captureHistory = [];"));
 
-console.log("SHACH audit checks passed: perft, en-passant, capture tracking, material comparison, search draws, online rules, and standalone parity.");
+// Promotion must expose all four legal choices for the clicked destination.
+const promotionMovesHelper = gameSource.match(/function promotionMovesToSquare\(moves, row, col\) \{[\s\S]*?\n\}/);
+assert.ok(promotionMovesHelper, "Missing promotion-choice helper");
+const promotionChoices = run(`
+(() => {
+  ${promotionMovesHelper[0]}
+  const moves = ["Q", "R", "B", "N"].map(promotion => ({
+    toRow: 0, toCol: 4, promotion
+  }));
+  moves.push({ toRow: 0, toCol: 3, promotion: "Q" });
+  moves.push({ toRow: 1, toCol: 4, promotion: null });
+  return promotionMovesToSquare(moves, 0, 4).map(move => move.promotion);
+})()
+`);
+assert.deepEqual(Array.from(promotionChoices), ["Q", "R", "B", "N"]);
+const boardClickHandler = gameSource.match(/function onBoardClick\(event\) \{[\\s\\S]*?\n\}/);
+assert.ok(boardClickHandler && boardClickHandler[0].includes("openPromotionDialog(promotionMoves)"));
+assert.ok(!boardClickHandler[0].includes('move.promotion === "Q"'),
+  "A promotion move must not be selected as queen automatically");
+for (const html of [
+  fs.readFileSync("index.html", "utf8"),
+  fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8")
+]) {
+  assert.ok(html.includes('id="promotionDialog"'));
+  assert.ok(html.includes('id="cancelPromotion"'));
+  assert.equal((html.match(/data-promotion="[QRBN]"/g) || []).length, 4);
+}
+assert.ok(gameSource.includes("button.addEventListener(\"click\", () => choosePromotion(button.dataset.promotion))"));
+assert.ok(styleSource.includes(".promotion-dialog::backdrop"));
+assert.ok(styleSource.includes("grid-template-columns: repeat(4, minmax(0, 1fr));"));
+assert.ok(standaloneHtml.includes(".promotion-dialog::backdrop"));
+assert.ok(standaloneHtml.includes('data-promotion="N"'));
+
+console.log("SHACH audit checks passed: perft, en-passant, captures, promotion choices, material comparison, search draws, online rules, and standalone parity.");
