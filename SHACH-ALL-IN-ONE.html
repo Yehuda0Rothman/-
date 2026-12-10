@@ -945,8 +945,8 @@ input:focus-visible {
         <option value="0">ללא הגבלה</option>
         <option value="1">דקה אחת</option>
         <option value="3">3 דקות</option>
-        <option value="5" selected>5 דקות</option>
-        <option value="10">10 דקות</option>
+        <option value="5">5 דקות</option>
+        <option value="10" selected>10 דקות</option>
         <option value="15">15 דקות</option>
         <option value="30">30 דקות</option>
       </select>
@@ -967,7 +967,7 @@ input:focus-visible {
 
     <div class="setup-field" id="setupDepthRow">
       <label for="setupDepth">♟ עומק חיפוש מרבי של המחשב (חצאי־מהלכים)</label>
-      <input id="setupDepth" type="number" min="1" max="20" step="1" value="5">
+      <input id="setupDepth" type="number" min="1" max="20" step="1" value="3">
     </div>
 
     <button id="startGame" class="action primary setup-start" type="button">התחל משחק</button>
@@ -1048,10 +1048,10 @@ input:focus-visible {
 
             <section class="clock-card" id="clockCard" aria-label="שעוני המשחק" hidden>
               <div class="clock-player" id="whiteClockCard">
-                <span>♔ לבן</span><strong id="whiteClock">05:00</strong>
+                <span>♔ לבן</span><strong id="whiteClock">10:00</strong>
               </div>
               <div class="clock-player" id="blackClockCard">
-                <span>♚ שחור</span><strong id="blackClock">05:00</strong>
+                <span>♚ שחור</span><strong id="blackClock">10:00</strong>
               </div>
             </section>
     </aside>

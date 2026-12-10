@@ -1543,6 +1543,31 @@ const setupClockOptions = run(`
 `);
 assert.deepEqual(Array.from(setupClockOptions), [true, "0", false, "3", false, "5"]);
 
+// New-game defaults: ten minutes per player and search depth three.
+for (const html of [
+  fs.readFileSync("index.html", "utf8"),
+  fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8")
+]) {
+  assert.match(html, /<option value="10" selected>10 דקות<\/option>/);
+  assert.doesNotMatch(html, /<option value="5" selected>5 דקות<\/option>/);
+  assert.match(html, /<input id="setupDepth" type="number" min="1" max="20" step="1" value="3">/);
+  assert.match(html, /id="whiteClock">10:00<\/strong>/);
+  assert.match(html, /id="blackClock">10:00<\/strong>/);
+}
+const getSearchDepthFunction = gameSource.match(/function getSearchDepth\(\) \{[\s\S]*?\n\}/);
+assert.ok(getSearchDepthFunction, "Missing search depth reader");
+const defaultSearchDepth = run(`
+(() => {
+  const MAX_DEPTH = 20;
+  const ui = { searchDepth: { value: "" } };
+  ${getSearchDepthFunction[0]}
+  const depth = getSearchDepth();
+  return [depth, ui.searchDepth.value];
+})()
+`);
+assert.deepEqual(Array.from(defaultSearchDepth), [3, 3]);
+
+
 // The same online-turn rule gates both legal moves and draw claims.
 const isOnlinePlayerTurnFunction = gameSource.match(/function isOnlinePlayerTurn\(\) \{[\s\S]*?\n\}/);
 const myColorFunction = gameSource.match(/function myColor\(\) \{[\s\S]*?\n\}/);
