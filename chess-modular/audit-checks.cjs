@@ -3028,6 +3028,13 @@ for (const html of [
 assert.ok(styleSource.includes("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);"));
 assert.ok(styleSource.includes(".capture-comparison"));
 assert.ok(standaloneHtml.includes("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);"));
+assert.ok(styleSource.includes(".captured-piece.black-piece {"));
+assert.ok(styleSource.includes("-webkit-text-stroke: 0.85px #eef2f7;"));
+assert.ok(!styleSource.includes("background: #d5deea;"),
+  "Black captured pieces should not sit on a pale rectangular tile");
+assert.ok(standaloneHtml.includes("-webkit-text-stroke: 0.85px #eef2f7;"));
+assert.ok(!standaloneHtml.includes("background: #d5deea;"));
+
 
 // Undo removes each reverted capture from the side that made it; new games clear both lists.
 const undoCaptureBlock = gameSource.match(/const capturesToUndo = game\.captureHistory\.splice\(-count, count\);[\s\S]*?\n  \}/);
