@@ -181,6 +181,19 @@
   </section>
 </main>
 
+<dialog id="promotionDialog" class="promotion-dialog" aria-labelledby="promotionTitle">
+  <h2 id="promotionTitle">בחר כלי להכתרה</h2>
+  <div class="promotion-choices">
+    <button type="button" class="action promotion-choice" data-promotion="Q"></button>
+    <button type="button" class="action promotion-choice" data-promotion="R"></button>
+    <button type="button" class="action promotion-choice" data-promotion="B"></button>
+    <button type="button" class="action promotion-choice" data-promotion="N"></button>
+  </div>
+  <div class="promotion-dialog-actions">
+    <button type="button" class="action" id="cancelPromotion">ביטול</button>
+  </div>
+</dialog>
+
 <!-- סדר הטעינה חשוב: כל קובץ משתמש בפונקציות שהוגדרו לפניו. -->
 <script src="chess-rules.js"></script>
 <script src="ai.js"></script>

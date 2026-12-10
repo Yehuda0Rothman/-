@@ -78,6 +78,9 @@ const ui = {
   materialDifference: document.getElementById("materialDifference"),
   playerCapturedPieces: document.getElementById("playerCapturedPieces"),
   computerCapturedPieces: document.getElementById("computerCapturedPieces"),
+  promotionDialog: document.getElementById("promotionDialog"),
+  promotionChoices: document.querySelectorAll("[data-promotion]"),
+  cancelPromotion: document.getElementById("cancelPromotion"),
   analysisColumn: document.getElementById("analysisColumn"),
   analysisScore: document.getElementById("analysisScore"),
   analysisBar: document.getElementById("analysisBar"),
@@ -113,6 +116,8 @@ const game = {
     onlineSnapshot: null
   }
 };
+
+let pendingPromotionMoves = [];
 
 // Online-play state. Filled in by online.js; when active, the opponent
 // is another person instead of the computer.
@@ -552,6 +557,44 @@ function renderCapturedMaterial() {
   renderCapturedPieces(ui.computerCapturedPieces, computerCaptures);
 }
 
+// מחזירה את אפשרויות ההכתרה החוקיות למשבצת שאליה השחקן לחץ.
+function promotionMovesToSquare(moves, row, col) {
+  return moves.filter(move =>
+    move.toRow === row && move.toCol === col && move.promotion
+  );
+}
+
+// פותחת בחירת כלי ומציגה את הסמלים בצבע של הרגלי שמוכתר.
+function openPromotionDialog(moves) {
+  pendingPromotionMoves = moves;
+  for (const button of ui.promotionChoices) {
+    const type = button.dataset.promotion;
+    const piece = game.position.turn === "w" ? type : type.toLowerCase();
+    button.textContent = PIECE_SYMBOLS[piece];
+    button.classList.toggle("white-piece", colorOf(piece) === "w");
+    button.classList.toggle("black-piece", colorOf(piece) === "b");
+    button.setAttribute("aria-label", "הכתרה ל" + PIECE_NAMES[piece]);
+  }
+  ui.promotionDialog.showModal();
+}
+
+// מבצעת את ההכתרה שנבחרה, ואז ממשיכה את המשחק כרגיל.
+function choosePromotion(type) {
+  const move = pendingPromotionMoves.find(move => move.promotion === type);
+  pendingPromotionMoves = [];
+  ui.promotionDialog.close();
+  if (!move || !canPlayerMove()) return;
+  if (!playMove(move)) return;
+  if (online.active) sendOnlineMove(moveToUci(move));
+  afterMove();
+}
+
+// סגירת החלון או ביטול הבחירה משאירים את המהלך על הלוח ללא שינוי.
+function cancelPromotionChoice() {
+  pendingPromotionMoves = [];
+  if (ui.promotionDialog.open) ui.promotionDialog.close();
+}
+
 function playMove(move) {
   const movingColor = game.position.turn;
   const hasLocalClock = !online.active && game.clock.enabled;
@@ -651,10 +694,15 @@ function onBoardClick(event) {
   const row = Number(square.dataset.row);
   const col = Number(square.dataset.col);
 
-  // Find the clicked move; when promoting, choose the queen.
+  // אם זו הכתרה, מציגים את ארבע האפשרויות במקום לבחור מלכה אוטומטית.
+  const promotionMoves = promotionMovesToSquare(game.targets, row, col);
+  if (promotionMoves.length) {
+    openPromotionDialog(promotionMoves);
+    return;
+  }
+
   const move = game.targets.find(move =>
-    move.toRow === row && move.toCol === col &&
-    (move.promotion === null || move.promotion === "Q")
+    move.toRow === row && move.toCol === col && move.promotion === null
   );
   if (move) {
     if (!playMove(move)) return;
@@ -818,6 +866,7 @@ function checkGameEnd() {
 
 // איפוס משותף של הלוח, ההיסטוריה, הבחירה ומצב החשיבה.
 function resetGamePosition(started) {
+  cancelPromotionChoice();
   game.position = parseFEN(START_FEN);
   game.history = [START_FEN];
   game.moveList = [];
@@ -951,6 +1000,11 @@ function resign() {
 // הלוח, ושם onBoardClick מברר על איזו משבצת לחצו.
 // כפתור ההיפוך רק משנה את flipped ומצייר מחדש את הלוח.
 ui.board.addEventListener("click", onBoardClick);
+for (const button of ui.promotionChoices) {
+  button.addEventListener("click", () => choosePromotion(button.dataset.promotion));
+}
+ui.cancelPromotion.addEventListener("click", cancelPromotionChoice);
+ui.promotionDialog.addEventListener("close", () => { pendingPromotionMoves = []; });
 ui.newGame.addEventListener("click", newGame);
 ui.undo.addEventListener("click", undoTurn);
 ui.resign.addEventListener("click", resign);
