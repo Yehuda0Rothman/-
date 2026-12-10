@@ -3098,7 +3098,7 @@ function onBoardClick(event) {
 // קוראת את עומק החיפוש שנבחר בתיבה ומגבילה אותו לטווח 1–20.
 // כל שכבה היא חצי־מהלך אחד: תור של הלבן או תור של השחור.
 function getSearchDepth() {
-  const value = Math.max(1, Math.min(MAX_DEPTH, Math.floor(Number(ui.searchDepth.value) || 5)));
+  const value = Math.max(1, Math.min(MAX_DEPTH, Math.floor(Number(ui.searchDepth.value) || 3)));
   ui.searchDepth.value = value;
   return value;
 }
