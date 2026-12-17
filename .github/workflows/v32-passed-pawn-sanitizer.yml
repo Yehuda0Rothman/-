@@ -6,6 +6,7 @@ on:
       - experiment/v32-passed-pawn-eval
     paths:
       - ".github/workflows/v32-passed-pawn-sanitizer.yml"
+      - "chess-v32/native-engine/v32_engine.cpp"
   workflow_dispatch:
 
 permissions:
