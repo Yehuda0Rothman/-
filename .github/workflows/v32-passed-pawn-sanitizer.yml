@@ -1,0 +1,77 @@
+name: V32 passed-pawn sanitizer reproduction
+
+on:
+  push:
+    branches:
+      - experiment/v32-passed-pawn-eval
+    paths:
+      - ".github/workflows/v32-passed-pawn-sanitizer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v32-passed-pawn-sanitizer
+  cancel-in-progress: false
+
+jobs:
+  sanitizer-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install match runner
+        run: python -m pip install --disable-pip-version-check "python-chess==1.999"
+
+      - name: Build candidate with ASan and UBSan
+        run: |
+          set -euo pipefail
+          cmake -S chess-v32/native-engine -B build-sanitized -DCMAKE_BUILD_TYPE=Debug -DV32_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-sanitized --parallel 2
+          ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-sanitized --output-on-failure
+
+      - name: Build archived V32 baseline
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v32-baseline"
+          unzip -q chess-v32/native-engine/V32-Native-Engine-Overlay.zip -d "$RUNNER_TEMP/v32-baseline"
+          BASE_SRC="$(find "$RUNNER_TEMP/v32-baseline" -name CMakeLists.txt -print -quit | xargs dirname)"
+          test -n "$BASE_SRC"
+          cmake -S "$BASE_SRC" -B build-baseline -DCMAKE_BUILD_TYPE=Release -DV32_BUILD_TESTS=ON
+          cmake --build build-baseline --parallel 2
+          ctest --test-dir build-baseline --output-on-failure
+
+      - name: Reproduce first 22 games under sanitizers
+        env:
+          ASAN_OPTIONS: log_path=/tmp/v32-asan:abort_on_error=1:detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          python chess-v32/native-engine/tools/run_match.py \
+            --engine-a "$GITHUB_WORKSPACE/build-sanitized/v32-engine" \
+            --name-a "V32 passed-pawn evaluation (ASan/UBSan)" \
+            --engine-b "$GITHUB_WORKSPACE/build-baseline/v32-engine" \
+            --name-b "V32 archived baseline" \
+            --opening-limit 11 --movetime-ms 250 --hash-mb 64 \
+            --output-prefix results/v32-passed-pawn-sanitizer
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v32-passed-pawn-sanitizer-diagnostics
+          path: |
+            results/
+            /tmp/v32-asan*
+          if-no-files-found: warn
+          retention-days: 90
