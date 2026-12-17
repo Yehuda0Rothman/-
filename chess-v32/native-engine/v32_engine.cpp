@@ -231,6 +231,13 @@ void Position::removePiece(int square) {
 
 void Position::movePiece(int from, int to) {
     const int code = board_[from];
+    // A missing rook here means castling state was not restored consistently.
+    if (!code) {
+        const std::string currentFen = fen();
+        std::fprintf(stderr, "V32 movePiece found empty source: from=%d to=%d side=%d fen=%s\\n",
+                     from, to, side_, currentFen.c_str());
+        std::abort();
+    }
     removePiece(from);
     addPiece(to, code);
 }
