@@ -57,8 +57,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p results
+          # Capture engine stderr: the match runner normally discards it.
+          cat > "$RUNNER_TEMP/v32-engine-asan-wrapper" <<'EOF'
+          #!/usr/bin/env bash
+          exec "$GITHUB_WORKSPACE/build-sanitized/v32-engine" 2>>"$GITHUB_WORKSPACE/results/v32-engine-stderr.log"
+          EOF
+          chmod +x "$RUNNER_TEMP/v32-engine-asan-wrapper"
           python chess-v32/native-engine/tools/run_match.py \
-            --engine-a "$GITHUB_WORKSPACE/build-sanitized/v32-engine" \
+            --engine-a "$RUNNER_TEMP/v32-engine-asan-wrapper" \
             --name-a "V32 passed-pawn evaluation (ASan/UBSan)" \
             --engine-b "$GITHUB_WORKSPACE/build-baseline/v32-engine" \
             --name-b "V32 archived baseline" \
