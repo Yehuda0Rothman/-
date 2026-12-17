@@ -75,15 +75,25 @@ int parseSquare(std::string_view value) {
 }
 
 struct AttackTables {
+    std::array<Bitboard, 8> file{};
     std::array<Bitboard, 64> knight{};
     std::array<Bitboard, 64> king{};
     std::array<std::array<Bitboard, 64>, 2> pawn{};
+    std::array<std::array<Bitboard, 64>, 2> passedPawn{};
     std::array<std::array<Bitboard, 8>, 64> rays{};
 
     AttackTables() {
         for (int square = 0; square < 64; ++square) {
             const int file = fileOf(square);
             const int rank = rankOf(square);
+            this->file[file] |= bit(square);
+            for (int side = WHITE; side <= BLACK; ++side) {
+                const int step = side == WHITE ? 1 : -1;
+                for (int ahead = rank + step; ahead >= 0 && ahead < 8; ahead += step) {
+                    for (int targetFile = std::max(0, file - 1); targetFile <= std::min(7, file + 1); ++targetFile)
+                        passedPawn[side][square] |= bit(ahead * 8 + targetFile);
+                }
+            }
             for (int i = 0; i < 8; ++i) {
                 const int knightFile = file + KNIGHT_DF[i];
                 const int knightRank = rank + KNIGHT_DR[i];
@@ -733,6 +743,8 @@ int Engine::evaluate(const Position& position) const {
     int score = 0;
     int phase = 0;
     constexpr int phaseValue[6]{0, 1, 1, 2, 4, 0};
+    constexpr int passedPawnBonus[8]{0, 0, 3, 8, 17, 32, 58, 0};
+
     // Calculate phase from both armies before scoring either king, avoiding color-order bias.
     for (int side = 0; side < 2; ++side)
         for (int type = PAWN; type <= KING; ++type)
@@ -740,6 +752,9 @@ int Engine::evaluate(const Position& position) const {
 
     for (int side = 0; side < 2; ++side) {
         const int sign = side == WHITE ? 1 : -1;
+        const Bitboard friendlyPawns = position.pieces_[side][PAWN];
+        const Bitboard enemyPawns = position.pieces_[side ^ 1][PAWN];
+
         for (int type = PAWN; type <= KING; ++type) {
             Bitboard pieces = position.pieces_[side][type];
             while (pieces) {
@@ -750,9 +765,20 @@ int Engine::evaluate(const Position& position) const {
                 const int centerDistance = std::abs(file * 2 - 7) + std::abs(rank * 2 - 7);
                 score += sign * VALUE[type];
                 switch (type) {
-                    case PAWN:
+                    case PAWN: {
                         score += sign * (relativeRank * 8 + (3 - std::abs(3 - file)) * 2);
+
+                        // An isolated pawn has no friendly pawn on either neighboring file.
+                        const Bitboard adjacentFiles =
+                            (file > 0 ? ATTACKS.file[file - 1] : 0) |
+                            (file < 7 ? ATTACKS.file[file + 1] : 0);
+                        if (!(friendlyPawns & adjacentFiles)) score -= sign * 12;
+
+                        // A passed pawn has no enemy pawn ahead on its file or neighboring files.
+                        if (!(enemyPawns & ATTACKS.passedPawn[side][square]))
+                            score += sign * passedPawnBonus[relativeRank];
                         break;
+                    }
                     case KNIGHT:
                         score += sign * (28 - centerDistance * 4);
                         break;
@@ -774,9 +800,10 @@ int Engine::evaluate(const Position& position) const {
         }
         if (std::popcount(position.pieces_[side][BISHOP]) >= 2) score += sign * 28;
     }
-    // Small penalties for doubled pawns; the evaluation is intentionally transparent and replaceable by NNUE later.
+
+    // Doubled pawns and isolated pawns are penalized independently.
     for (int file = 0; file < 8; ++file) {
-        const Bitboard fileMask = 0x0101010101010101ULL << file;
+        const Bitboard fileMask = ATTACKS.file[file];
         for (int side = 0; side < 2; ++side) {
             const int count = std::popcount(position.pieces_[side][PAWN] & fileMask);
             if (count > 1) score += (side == WHITE ? -1 : 1) * (count - 1) * 12;
@@ -784,7 +811,6 @@ int Engine::evaluate(const Position& position) const {
     }
     return position.side_ == WHITE ? score : -score;
 }
-
 void Engine::updateHistoryValue(std::int16_t& value, int bonus) {
     // עדכון Gravity: ההשפעה של הצלחה/כישלון נחלשת כשהערך כבר קיצוני.
     constexpr int limit = 16000;
