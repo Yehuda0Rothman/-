@@ -4,6 +4,8 @@
 #include <bit>
 #include <charconv>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -433,6 +435,15 @@ Position::Undo Position::makeMove(const Move& move) {
     Undo undo;
     const int from = move.from, to = move.to;
     undo.movedPiece = board_[from];
+    // Catch an impossible generated move at its source, before undo can corrupt piece tables.
+    if (!undo.movedPiece) {
+        const std::string currentFen = fen();
+        std::fprintf(stderr,
+                     "V32 invalid move source: side=%d from=%d to=%d flags=%u promotion=%u fen=%s\\n",
+                     side_, from, to, static_cast<unsigned>(move.flags),
+                     static_cast<unsigned>(move.promotion), currentFen.c_str());
+        std::abort();
+    }
     undo.oldCastling = castling_;
     undo.oldEpSquare = epSquare_;
     undo.oldHalfmove = halfmove_;
