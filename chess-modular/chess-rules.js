@@ -181,49 +181,61 @@ function parseFEN(fen) {
   };
 }
 
-// הסבר: toFEN עושה את הפעולה ההפוכה — הופכת אובייקט עמדה לטקסט FEN.
-// הרעיון המרכזי הוא "דחיסת" משבצות ריקות:
-//   • עוברים על כל שורה ומחזיקים מונה empty של משבצות ריקות ברצף.
-//   • כשפוגשים משבצת ריקה — מגדילים את המונה.
-//   • כשפוגשים כלי — קודם כותבים את המונה (אם הוא לא אפס), מאפסים
-//     אותו, ואז כותבים את אות הכלי.
-//   • בסוף השורה — אם נשארו ריקות, כותבים את המונה.
-// אחר כך בונים את מחרוזת זכויות ההצרחה ("-" אם אין אף אחת),
-// את משבצת ההכאה דרך הילוכו, ומחברים את כל החלקים עם רווחים.
-function toFEN(position) {
-  const rows = position.board.map(row => {
-    let text = "";
+// הסבר: בניית FEN מחולקת לחלקים כדי שנוכל להשתמש באותו קוד פעמיים:
+//   1. boardPlacement מקודדת את הלוח: רצף של משבצות ריקות הופך למספר.
+//   2. castlingText מקודדת את זכויות ההצרחה בסדר הקבוע KQkq.
+//   3. toFEN מוסיפה את התור, משבצת ההכאה דרך הילוכו ושני מוני המהלכים.
+//      repetitionKey משתמשת באותם חלקים, אבל משמיטה את מוני המהלכים,
+//      כי הם אינם חלק מזהות העמדה לצורך זיהוי חזרות.
+// מקודד את הלוח לפי כתיב FEN: מספר מייצג רצף משבצות ריקות.
+// שתי הפונקציות שמתחת משתמשות באותו קידוד כדי שלא נצטרך לשכפל סריקה.
+function boardPlacement(board) {
+  let placement = "";
+  for (let row = 0; row < 8; row++) {
+    if (row) placement += "/";
     let empty = 0;
-    for (const piece of row) {
+    for (let col = 0; col < 8; col++) {
+      const piece = board[row][col];
       if (!piece) {
         empty++;
       } else {
-        if (empty) text += empty;
+        if (empty) placement += empty;
         empty = 0;
-        text += piece;
+        placement += piece;
       }
     }
-    if (empty) text += empty;
-    return text;
-  });
-
-  let castling = "";
-  for (const right of ["K", "Q", "k", "q"]) {
-    if (position.castling[right]) castling += right;
+    if (empty) placement += empty;
   }
-
-  const ep = position.enPassant ? squareName(position.enPassant.row, position.enPassant.col) : "-";
-
-  return [rows.join("/"), position.turn, castling || "-", ep,
-    position.halfmoveClock, position.fullmoveNumber].join(" ");
+  return placement;
 }
 
-// שתי עמדות נחשבות זהות לחזרה אם הלוח, התור וזכויות ההצרחה זהים.
-// En Passant נחשב רק אם קיימת ממנו הכאה חוקית בפועל.
+// זכויות ההצרחה נכתבות תמיד בסדר הקבוע KQkq, או במקף אם אין זכויות.
+function castlingText(castling) {
+  let text = "";
+  for (const right of "KQkq") {
+    if (castling[right]) text += right;
+  }
+  return text || "-";
+}
+
+// הופך עמדה שלמה למחרוזת FEN, כולל מוני חצי-המהלכים והמהלכים המלאים.
+function toFEN(position) {
+  const ep = position.enPassant
+    ? squareName(position.enPassant.row, position.enPassant.col)
+    : "-";
+  return boardPlacement(position.board) + " " + position.turn + " " +
+    castlingText(position.castling) + " " + ep + " " +
+    position.halfmoveClock + " " + position.fullmoveNumber;
+}
+
+// מפתח חזרה כולל לוח, תור, זכויות הצרחה והכאה דרך הילוכו חוקית.
+// הוא לא כולל את מוני המהלכים, ולכן אין צורך ליצור FEN מלא ולפצל אותו.
 function repetitionKey(position) {
-  const fields = toFEN(position).split(" ", 4);
-  if (fields[3] !== "-" && !hasLegalEnPassant(position)) fields[3] = "-";
-  return fields.join(" ");
+  const ep = position.enPassant && hasLegalEnPassant(position)
+    ? squareName(position.enPassant.row, position.enPassant.col)
+    : "-";
+  return boardPlacement(position.board) + " " + position.turn + " " +
+    castlingText(position.castling) + " " + ep;
 }
 
 // בודקים רק את שני הרגלים הסמוכים למשבצת En Passant.
