@@ -812,63 +812,167 @@ input:focus-visible {
 }
 
 /* ---------- מסך פתיחת משחק ---------- */
+/* ---------- מסך פתיחת משחק: ניצול מלא של שטח החלון ---------- */
 .setup-screen {
   position: fixed;
   inset: 0;
   z-index: 20;
   display: grid;
-  place-items: center;
-  padding: 20px;
+  place-items: stretch;
+  padding: clamp(12px, 2.2vw, 32px);
+  overflow: hidden;
   background: radial-gradient(circle at top, #243348 0, var(--page) 55%);
 }
 .setup-card {
-  width: min(100%, 480px);
-  max-height: calc(100dvh - 40px);
-  overflow: auto;
-  padding: 26px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(16px, 2.6vh, 30px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 3vw, 48px);
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: linear-gradient(160deg, #243348, var(--surface) 65%);
   box-shadow: 0 18px 60px #0009;
 }
-.setup-brand {
-  margin-bottom: 5px;
-  color: var(--accent);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 2rem;
-  font-weight: 800;
+.setup-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 4vw, 64px);
   text-align: center;
 }
+.setup-brand {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  font-weight: 800;
+}
+.setup-heading {
+  min-width: 0;
+}
+.setup-title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(1.4rem, 2.3vw, 2rem);
+}
 .setup-subtitle {
-  margin: 0 0 22px;
+  margin: 6px 0 0;
   color: var(--muted);
-  text-align: center;
+  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+}
+.setup-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  align-items: stretch;
+  gap: clamp(14px, 2vw, 28px);
+  min-height: 0;
 }
 .setup-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 14px 0;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(14px, 1.8vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121b2770;
 }
 .setup-field label {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: clamp(0.95rem, 1.05vw, 1.1rem);
 }
 .setup-field select,
-.setup-field input { min-height: 42px; }
+.setup-field input {
+  min-height: clamp(46px, 6vh, 62px);
+  font-size: clamp(1rem, 1.15vw, 1.12rem);
+}
 .setup-help {
-  margin: -4px 0 14px;
+  margin: 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 .setup-start {
   width: 100%;
-  min-height: 46px;
-  margin-top: 8px;
-  font-size: 1.05rem;
+  min-height: clamp(50px, 7vh, 66px);
+  margin: 0;
+  font-size: clamp(1.05rem, 1.3vw, 1.25rem);
 }
-@media (max-width: 420px) {
-  .setup-card { padding: 18px; }
+@media (max-width: 1100px) and (min-width: 801px) {
+  .setup-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .setup-card {
+    gap: 14px;
+    padding: 20px;
+  }
+  .setup-field {
+    padding: 12px 16px;
+    gap: 6px;
+  }
+  .setup-field select,
+  .setup-field input {
+    min-height: 42px;
+  }
+}
+@media (max-height: 650px) and (min-width: 801px) {
+  .setup-screen { padding: 10px; }
+  .setup-card {
+    gap: 10px;
+    padding: 14px 20px;
+  }
+  .setup-header { gap: 20px; }
+  .setup-brand { font-size: 2rem; }
+  .setup-title { font-size: 1.35rem; }
+  .setup-subtitle { margin-top: 2px; font-size: 0.85rem; }
+  .setup-options { gap: 10px; }
+  .setup-field { padding: 8px 12px; gap: 4px; }
+  .setup-field label { font-size: 0.85rem; }
+  .setup-field select,
+  .setup-field input { min-height: 36px; }
+  .setup-help { font-size: 0.7rem; }
+  .setup-start { min-height: 42px; }
+}
+@media (max-width: 800px) {
+  .setup-screen {
+    position: absolute;
+    display: grid;
+    place-items: start center;
+    min-height: 100dvh;
+    height: auto;
+    padding: 12px;
+    overflow: visible;
+  }
+  .setup-card {
+    width: min(100%, 620px);
+    height: auto;
+    grid-template-rows: auto auto auto;
+    gap: 14px;
+    padding: 18px;
+    overflow: visible;
+  }
+  .setup-header {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .setup-brand { font-size: 2rem; }
+  .setup-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .setup-field { padding: 10px 12px; gap: 5px; }
+  .setup-field select,
+  .setup-field input { min-height: 42px; }
+  .setup-start { min-height: 48px; }
 }
 
 /* ---------- שעוני המשחק ---------- */
