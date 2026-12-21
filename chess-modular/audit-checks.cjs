@@ -1579,6 +1579,25 @@ assert.ok(canPlayerMoveFunction[0].includes("if (online.active) return isOnlineP
 const returnToSetupForOptions = gameSource.match(/function returnToSetup\(\) \{[\s\S]*?\n\}/);
 assert.ok(returnToSetupForOptions?.[0].includes("updateSetupOptions();"));
 
+// The start screen uses the full desktop viewport and lays settings out in columns.
+for (const html of [
+  fs.readFileSync("index.html", "utf8"),
+  fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8")
+]) {
+  assert.ok(html.includes('class="setup-header"'));
+  assert.ok(html.includes('class="setup-options"'));
+  assert.ok(html.includes('class="setup-field" id="setupDepthRow"'));
+  assert.ok(html.includes('id="setupTime"'));
+}
+assert.ok(styleSource.includes("place-items: stretch;"));
+assert.ok(styleSource.includes("width: 100%;"));
+assert.ok(styleSource.includes("grid-template-columns: repeat(3, minmax(0, 1fr));"));
+assert.ok(styleSource.includes("@media (max-height: 650px) and (min-width: 801px)"));
+assert.ok(styleSource.includes("@media (max-width: 800px)"));
+assert.ok(!styleSource.includes("max-height: calc(100dvh - 40px);"),
+  "The desktop setup card must not become a scrollable narrow panel");
+
+
 // The computer-turn predicate is shared by move scheduling and the async search guard.
 const isComputerTurnFunction = gameSource.match(/function isComputerTurn\(\) \{[\s\S]*?\n\}/);
 assert.ok(isComputerTurnFunction, "Missing computer-turn predicate");
@@ -2701,6 +2720,7 @@ assert.equal(matePrecedence, "מט! הלבן ניצח.");
 
 // The standalone LAN page must be an exact bundle of the modular sources.
 const standaloneHtml = fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8");
+assert.ok(standaloneHtml.includes("grid-template-columns: repeat(3, minmax(0, 1fr));"));
 // Both HTML entry points must include every element used by the analysis-bar UI.
 const modularHtml = fs.readFileSync("index.html", "utf8");
 for (const id of ["analysisColumn", "analysisScore", "analysisBar", "analysisBlack", "analysisWhite"]) {
