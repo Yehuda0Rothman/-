@@ -839,6 +839,14 @@ input:focus-visible {
   font-size: clamp(2rem, 4vw, 3.6rem);
   font-weight: 800;
 }
+.setup-credit {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-family: Arial, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 500;
+}
 .setup-heading {
   min-width: 0;
 }

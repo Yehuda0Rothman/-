@@ -106,6 +106,14 @@ for (const [name, html] of [
 }
 assert.ok(!gameSource.includes("modeLabel"), "The unused mode-label UI binding must be removed");
 
+for (const [name, html] of [
+  ["split", splitHtmlSource],
+  ["standalone", standaloneHtmlSource]
+]) {
+  assert.ok(html.includes('class="setup-credit">נבנה על ידי יהודה רוטמן</span>'),
+    name + " build must display the creator credit on the setup screen");
+}
+
 const endGameFunction = gameSource.match(/function endGame\(message\) \{[\s\S]*?\n\}/);
 const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message\) \{[\s\S]*?\n\}/);
 assert.ok(endGameFunction && endGameAndRenderFunction, "Missing shared end-and-render helper");
