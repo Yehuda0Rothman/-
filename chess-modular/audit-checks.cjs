@@ -3140,4 +3140,29 @@ assert.ok(styleSource.includes("grid-template-columns: repeat(4, minmax(0, 1fr))
 assert.ok(standaloneHtml.includes(".promotion-dialog::backdrop"));
 assert.ok(standaloneHtml.includes('data-promotion="N"'));
 
+
+
+// The source ZIP must contain the complete split SHACH project and only SHACH workflows.
+const sourcePackageWorkflow = fs.readFileSync("../.github/workflows/publish-shach-html-release.yml", "utf8");
+assert.ok(sourcePackageWorkflow.includes('"SHACH-SOURCE-FILES.zip"'));
+assert.ok(sourcePackageWorkflow.includes('zip -qr "../SHACH-SOURCE-FILES.zip" .'));
+for (const requiredSourcePath of [
+  '"chess-modular"',
+  '"online-server"',
+  '"server.js"',
+  '"package.json"',
+  '"render.yaml"',
+  '"START-SHACH-LAN.bat"',
+  '"SHACH-LAN-README.txt"',
+  '"SHACH-ALL-IN-ONE.html"',
+  '".github/workflows/shach-audit-fixes-checks.yml"'
+]) {
+  assert.ok(sourcePackageWorkflow.includes(requiredSourcePath),
+    "The source ZIP must include " + requiredSourcePath);
+}
+assert.ok(sourcePackageWorkflow.includes('unzip -t "SHACH-SOURCE-FILES.zip"'),
+  "The source ZIP must be integrity-checked before publishing");
+assert.ok(sourcePackageWorkflow.includes('"SHACH-SOURCE-FILES.zip" \\'),
+  "The source ZIP must be uploaded to the existing release");
+
 console.log("SHACH audit checks passed: perft, en-passant, captures, promotion choices, material comparison, search draws, online rules, and standalone parity.");
