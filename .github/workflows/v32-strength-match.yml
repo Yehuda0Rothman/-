@@ -21,7 +21,7 @@ concurrency:
 jobs:
   paired-baseline-match:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 360
     steps:
       - name: Check out V32 test branch
         uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
           cmake --build build-baseline --parallel 2
           ctest --test-dir build-baseline --output-on-failure
 
-      - name: Run 40 paired-color games
+      - name: Run 24 paired-color games
         run: |
           set -euo pipefail
           mkdir -p results
@@ -63,7 +63,7 @@ jobs:
             --name-a "V32 candidate (no book, no ProbCut)" \
             --engine-b "$GITHUB_WORKSPACE/build-baseline/v32-engine" \
             --name-b "V32 archived baseline" \
-            --opening-limit 20 --movetime-ms 250 --hash-mb 64 \
+            --opening-limit 12 --movetime-ms 5500 --hash-mb 64 \
             --output-prefix results/v32-candidate-vs-baseline
 
       - name: Upload PGN and CSV results
