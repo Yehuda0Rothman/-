@@ -94,6 +94,18 @@ assert.equal(run('hasLegalMove(parseFEN("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"))'), fa
 // Load the actual repetition-key helpers from game.js.
 const gameSource = fs.readFileSync("game.js", "utf8");
 
+const splitHtmlSource = fs.readFileSync("index.html", "utf8");
+const standaloneHtmlSource = fs.readFileSync("../SHACH-ALL-IN-ONE.html", "utf8");
+for (const [name, html] of [
+  ["split", splitHtmlSource],
+  ["standalone", standaloneHtmlSource]
+]) {
+  assert.ok(html.includes('id="status"'), name + " build must keep the live status area");
+  assert.ok(!html.includes("mode-card") && !html.includes("modeLabel"),
+    name + " build must not include the redundant mode card");
+}
+assert.ok(!gameSource.includes("modeLabel"), "The unused mode-label UI binding must be removed");
+
 const endGameFunction = gameSource.match(/function endGame\(message\) \{[\s\S]*?\n\}/);
 const endGameAndRenderFunction = gameSource.match(/function endGameAndRender\(message\) \{[\s\S]*?\n\}/);
 assert.ok(endGameFunction && endGameAndRenderFunction, "Missing shared end-and-render helper");
@@ -502,6 +514,8 @@ assert.equal(gameSource.split("ui.searchStats.hidden =").length - 1, 1);
 assert.equal(gameSource.split("ui.onlineCard.hidden =").length - 1, 1);
 
 const styleSource = fs.readFileSync("style.css", "utf8");
+assert.ok(!styleSource.includes(".mode-card") && !styleSource.includes(".panel-label") && !styleSource.includes(".mode-label"),
+  "Removed mode-card CSS must not remain unused");
 assert.ok(/\.analysis-column\s*\{[^}]*pointer-events:\s*none/.test(styleSource), "The evaluation bar must never intercept clicks on board squares");
 assert.ok(styleSource.includes("calc(100dvh - 16px)"));
 assert.ok(!styleSource.includes("--analysis-space"));

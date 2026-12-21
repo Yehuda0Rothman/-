@@ -72,7 +72,6 @@ const ui = {
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
   claimDraw: document.getElementById("claimDraw"),
-  modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
   captureCard: document.getElementById("captureCard"),
   materialDifference: document.getElementById("materialDifference"),
@@ -265,20 +264,6 @@ function render(repetitions) {
   if (!ui.captureCard.hidden) renderCapturedMaterial();
   ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   updateClockDisplay();
-
-  if (online.active) {
-    ui.modeLabel.textContent = online.color === "w"
-      ? "אתה בלבן · היריב בשחור"
-      : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-  } else if (selectedMode === "local") {
-    ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
-  } else if (selectedMode === "online") {
-    ui.modeLabel.textContent = "משחק אונליין";
-  } else {
-    ui.modeLabel.textContent = game.playerColor === "b"
-      ? "אתה משחק בשחור · המחשב בלבן"
-      : "אתה משחק בלבן · המחשב בשחור";
-  }
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
