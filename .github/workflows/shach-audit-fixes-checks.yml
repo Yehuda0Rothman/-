@@ -8,6 +8,7 @@ on:
       - "SHACH-ALL-IN-ONE.html"
       - "online-server/**"
       - "server.js"
+      - ".github/workflows/publish-shach-html-release.yml"
       - ".github/workflows/shach-audit-fixes-checks.yml"
   pull_request:
     branches: ["main"]
@@ -16,6 +17,7 @@ on:
       - "SHACH-ALL-IN-ONE.html"
       - "online-server/**"
       - "server.js"
+      - ".github/workflows/publish-shach-html-release.yml"
       - ".github/workflows/shach-audit-fixes-checks.yml"
 
 permissions:

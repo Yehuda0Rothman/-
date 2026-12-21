@@ -54,6 +54,47 @@ jobs:
           unzip -l "SHACH-OFFLINE-LAN-WINDOWS.zip"
           echo "Offline LAN package verified: $(stat -c%s SHACH-OFFLINE-LAN-WINDOWS.zip) bytes"
 
+          # חבילת קוד המקור המפוצל: רק קובצי SHACH, בלי פרויקטים אחרים מהמאגר.
+          mkdir -p shach-source/.github/workflows
+          cp -a "chess-modular" "online-server" shach-source/
+          cp "server.js" "package.json" "render.yaml" shach-source/
+          cp "START-SHACH-LAN.bat" "SHACH-LAN-README.txt" "SHACH-ALL-IN-ONE.html" shach-source/
+          cp ".github/workflows/publish-shach-html-release.yml" \
+            ".github/workflows/shach-audit-fixes-checks.yml" \
+            shach-source/.github/workflows/
+
+          cat > shach-source/README-SOURCE.txt <<'EOF'
+          SHACH — קוד מקור מלא בקבצים נפרדים
+          ==================================
+
+          תיקיית chess-modular מכילה את ממשק המשחק, חוקי השחמט, מנוע החיפוש,
+          ניהול המשחק, תקשורת האונליין, העיצוב, סמל הסוס ובדיקות הביקורת.
+
+          תיקיית online-server מכילה את שרת משחקי האונליין.
+          server.js מפעיל את שרת האתר המקומי.
+          package.json ו-render.yaml מכילים את הגדרות הפרויקט והפריסה.
+          START-SHACH-LAN.bat ו-SHACH-LAN-README.txt מסייעים בהפעלת משחק ברשת מקומית.
+          SHACH-ALL-IN-ONE.html היא גם גרסה עצמאית, בנוסף לקבצים המפוצלים.
+          .github/workflows מכילה רק את תהליכי הבדיקה והפרסום של SHACH.
+
+          להפעלה:
+          1. התקן Node.js.
+          2. פתח מסוף בתיקיית המקור והריץ npm install.
+          3. להפעלת השרת המקומי, הרץ npm start.
+          4. להוראות משחק ברשת מקומית, עיין ב-SHACH-LAN-README.txt.
+
+          קוד המקור נשאר בקבצים נפרדים; אין צורך לחלץ ממנו קוד מתוך ה-HTML העצמאי.
+          EOF
+
+          (cd shach-source && zip -qr "../SHACH-SOURCE-FILES.zip" .)
+          unzip -t "SHACH-SOURCE-FILES.zip"
+          unzip -Z1 "SHACH-SOURCE-FILES.zip" | grep -qx "chess-modular/ai.js"
+          unzip -Z1 "SHACH-SOURCE-FILES.zip" | grep -qx "chess-modular/chess-rules.js"
+          unzip -Z1 "SHACH-SOURCE-FILES.zip" | grep -qx "chess-modular/game.js"
+          unzip -Z1 "SHACH-SOURCE-FILES.zip" | grep -qx "online-server/server.js"
+          unzip -Z1 "SHACH-SOURCE-FILES.zip" | grep -qx "server.js"
+          echo "Split source package verified: $(unzip -Z1 SHACH-SOURCE-FILES.zip | wc -l) files, $(stat -c%s SHACH-SOURCE-FILES.zip) bytes"
+
       - name: Verify the standalone HTML file
         shell: bash
         run: |
@@ -76,5 +117,6 @@ jobs:
           gh release upload "$tag" \
             "SHACH-ALL-IN-ONE.html" \
             "SHACH-OFFLINE-LAN-WINDOWS.zip" \
+            "SHACH-SOURCE-FILES.zip" \
             --clobber \
             --repo "$GITHUB_REPOSITORY"
