@@ -112,7 +112,6 @@ button {
   grid-area: moves;
 }
 
-.mode-card,
 .status,
 .control-card,
 .moves-card {
@@ -120,18 +119,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 7px;
   background: rgba(20, 30, 43, 0.72);
-}
-
-.panel-label {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.mode-label {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 .status {

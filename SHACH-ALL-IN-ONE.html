@@ -124,7 +124,6 @@ button {
   grid-area: moves;
 }
 
-.mode-card,
 .status,
 .control-card,
 .moves-card {
@@ -132,18 +131,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 7px;
   background: rgba(20, 30, 43, 0.72);
-}
-
-.panel-label {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.mode-label {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 .status {
@@ -1119,12 +1106,7 @@ input:focus-visible {
               </div>
             </section>
 
-      <!-- מצב המשחק, ההודעות, הנתונים והשעונים בעמודת הפעולות. -->
-      <section class="mode-card" aria-label="מצב המשחק">
-              <span class="panel-label">מצב המשחק</span>
-              <div id="modeLabel" class="mode-label">אתה משחק בלבן · המחשב בשחור</div>
-            </section>
-
+      
             <div id="status" class="status" aria-live="polite" hidden></div>
 
             <section class="stats" id="searchStats" aria-label="נתוני חיפוש המחשב">
@@ -2555,7 +2537,6 @@ const ui = {
   flip: document.getElementById("flip"),
   resign: document.getElementById("resign"),
   claimDraw: document.getElementById("claimDraw"),
-  modeLabel: document.getElementById("modeLabel"),
   searchStats: document.getElementById("searchStats"),
   captureCard: document.getElementById("captureCard"),
   materialDifference: document.getElementById("materialDifference"),
@@ -2748,20 +2729,6 @@ function render(repetitions) {
   if (!ui.captureCard.hidden) renderCapturedMaterial();
   ui.analysisColumn.hidden = !game.started || !computerMode || online.active;
   updateClockDisplay();
-
-  if (online.active) {
-    ui.modeLabel.textContent = online.color === "w"
-      ? "אתה בלבן · היריב בשחור"
-      : online.color === "b" ? "אתה בשחור · היריב בלבן" : "משחק אונליין";
-  } else if (selectedMode === "local") {
-    ui.modeLabel.textContent = "שני שחקנים · אותו מחשב";
-  } else if (selectedMode === "online") {
-    ui.modeLabel.textContent = "משחק אונליין";
-  } else {
-    ui.modeLabel.textContent = game.playerColor === "b"
-      ? "אתה משחק בשחור · המחשב בלבן"
-      : "אתה משחק בלבן · המחשב בשחור";
-  }
 
   // לפני תחילת המשחק אין צורך בהודעה או במסגרת מצב ריקה.
   if (!game.started) {
