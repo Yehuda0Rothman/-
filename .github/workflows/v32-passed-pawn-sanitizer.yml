@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/v32-passed-pawn-sanitizer.yml"
       - "chess-v32/native-engine/v32_engine.cpp"
+      - "chess-v32/native-engine/tests/**"
   workflow_dispatch:
 
 permissions:
