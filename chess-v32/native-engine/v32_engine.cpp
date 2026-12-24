@@ -667,6 +667,20 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
     int occupantType = promotionTypeValue;
     int side = sideToMove ^ 1;
 
+    // Test whether a king recapture would move onto a defended square.
+    // SEE is only a material estimate, but it must never count an illegal king capture.
+    auto attackedBy = [&](int square, int bySide, Bitboard occupiedAfter,
+                          const std::array<std::array<Bitboard, 6>, 2>& pieceBoards) {
+        if (pawnAttacks(square, bySide ^ 1) & pieceBoards[bySide][PAWN]) return true;
+        if (knightAttacks(square) & pieceBoards[bySide][KNIGHT]) return true;
+        if (kingAttacks(square) & pieceBoards[bySide][KING]) return true;
+        if (slidingAttacks(square, occupiedAfter, true, false)
+            & (pieceBoards[bySide][BISHOP] | pieceBoards[bySide][QUEEN])) return true;
+        if (slidingAttacks(square, occupiedAfter, false, true)
+            & (pieceBoards[bySide][ROOK] | pieceBoards[bySide][QUEEN])) return true;
+        return false;
+    };
+
     while (depth < static_cast<int>(gain.size()) - 1) {
         const Bitboard diagonal = slidingAttacks(move.to, occupied, true, false);
         const Bitboard straight = slidingAttacks(move.to, occupied, false, true);
@@ -694,6 +708,14 @@ int staticExchangeEvaluation(const Position& position, const Move& move) {
         const bool promotes = attackerType == PAWN && rankOf(move.to) == (side == WHITE ? 7 : 0);
         const int placedType = promotes ? QUEEN : attackerType;
         const int extraPromotionGain = promotes ? VALUE[QUEEN] - VALUE[PAWN] : 0;
+
+        if (attackerType == KING) {
+            auto afterCapture = pieces;
+            afterCapture[side ^ 1][occupantType] &= ~targetBit;
+            const Bitboard occupiedAfter = occupied & ~bit(attackerSquare);
+            if (attackedBy(move.to, side ^ 1, occupiedAfter, afterCapture)) break;
+        }
+
         ++depth;
         gain[depth] = VALUE[occupantType] + extraPromotionGain - gain[depth - 1];
 
