@@ -18,6 +18,18 @@ int asInt(const std::string& value, int fallback = 0) {
     return result.ec == std::errc{} ? parsed : fallback;
 }
 
+// Reserve a little time for communication and unexpected search overhead.
+// UCI clocks are milliseconds; the result is always a positive per-move budget.
+int allocateMoveTimeMs(int remainingMs, int incrementMs, int movesToGo) {
+    if (remainingMs < 0) return 0;
+    const int reserve = std::min(remainingMs / 2, std::clamp(remainingMs / 20, 10, 1000));
+    const int usable = std::max(1, remainingMs - reserve);
+    const int horizon = std::clamp(movesToGo > 0 ? movesToGo : 30, 1, 100);
+    const long long target = usable / horizon + std::max(0, incrementMs) * 3LL / 4;
+    const int cap = std::max(1, usable * 3 / 4);
+    return static_cast<int>(std::clamp(target, 1LL, static_cast<long long>(cap)));
+}
+
 void printUciScore(int score) {
     if (score > MATE_SCORE - MAX_PLY) {
         const int plies = MATE_SCORE - score;
@@ -73,7 +85,7 @@ int main() {
             stopAndJoin();
         } else if (command == "ucinewgame") {
             stopAndJoin();
-            engine.clearHash();
+            engine.newGame();
             position = Position();
         } else if (command == "setoption") {
             stopAndJoin();
@@ -128,10 +140,26 @@ int main() {
                 continue;
             }
             SearchLimits limits;
+            int whiteTime = -1, blackTime = -1;
+            int whiteIncrement = 0, blackIncrement = 0, movesToGo = 0;
             for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
-                if (tokens[i] == "depth") limits.depth = std::clamp(asInt(tokens[i + 1], 8), 1, 64);
-                else if (tokens[i] == "movetime") limits.moveTimeMs = std::max(1, asInt(tokens[i + 1], 1000));
-                else if (tokens[i] == "nodes") limits.nodeLimit = static_cast<std::uint64_t>(std::max(1, asInt(tokens[i + 1], 100000)));
+                const int value = asInt(tokens[i + 1], -1);
+                if (tokens[i] == "depth") limits.depth = std::clamp(value, 1, 64);
+                else if (tokens[i] == "movetime") limits.moveTimeMs = std::max(1, value);
+                else if (tokens[i] == "nodes") limits.nodeLimit = static_cast<std::uint64_t>(std::max(1, value));
+                else if (tokens[i] == "wtime") whiteTime = std::max(0, value);
+                else if (tokens[i] == "btime") blackTime = std::max(0, value);
+                else if (tokens[i] == "winc") whiteIncrement = std::max(0, value);
+                else if (tokens[i] == "binc") blackIncrement = std::max(0, value);
+                else if (tokens[i] == "movestogo") movesToGo = std::max(0, value);
+            }
+            // An explicit movetime takes precedence; otherwise honour the clock
+            // belonging to the side to move and its increment.
+            if (limits.moveTimeMs == 0) {
+                const bool whiteToMove = position.sideToMove() == WHITE;
+                const int remaining = whiteToMove ? whiteTime : blackTime;
+                const int increment = whiteToMove ? whiteIncrement : blackIncrement;
+                limits.moveTimeMs = allocateMoveTimeMs(remaining, increment, movesToGo);
             }
             engine.resetStop();
             Position searchPosition = position;
