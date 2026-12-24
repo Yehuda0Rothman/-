@@ -210,6 +210,16 @@ int main() {
         return 1;
     }
     std::cout << "PASS invalid FEN leaves the existing position unchanged\n";
+    if (preserved.setFen("4k3/8/8/3p4/8/8/8/4K3 w - a1 0 1", &fenError)
+        || preserved.fen() != originalFen || preserved.hash() != originalHash) {
+        std::cerr << "FAIL malformed en-passant FEN changed the existing position\n";
+        return 1;
+    }
+    if (preserved.isLegalMove(Move{})) {
+        std::cerr << "FAIL null/empty move accepted as legal\n";
+        return 1;
+    }
+    std::cout << "PASS malformed en-passant FEN and empty moves rejected\n";
 
     Position walk(start);
     struct PlayedMove { Move move; Position::Undo undo; };
