@@ -180,6 +180,28 @@ int main() {
     }
     std::cout << "PASS legal en-passant right preserved in repetition identity\n";
 
+    // An adjacent pawn pinned on its king's file cannot legally capture en passant.
+    Position pinnedEp("k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+    bool pinnedParsed = false;
+    const Move pinnedEpMove = Position::parseUciMove("e5d6", pinnedEp, &pinnedParsed);
+    if (!pinnedParsed || pinnedEp.isLegalMove(pinnedEpMove)) {
+        std::cerr << "FAIL pinned en-passant capture was accepted as legal\n";
+        return 1;
+    }
+    std::vector<HistoryMove> pinnedEpLine;
+    const char* pinnedKingCycle[] = {"e1f1", "a8b8", "f1e1", "b8a8"};
+    for (const char* uci : pinnedKingCycle) {
+        if (!playForHistory(pinnedEp, uci, pinnedEpLine)) {
+            std::cerr << "FAIL pinned en-passant repetition setup at " << uci << '\n';
+            return 1;
+        }
+    }
+    if (pinnedEp.repetitionCount() != 2) {
+        std::cerr << "FAIL pinned en-passant right changed repetition identity\n";
+        return 1;
+    }
+    std::cout << "PASS pinned en-passant right ignored for repetition\n";
+
     Position sameColorBishops("4k3/8/8/8/8/4B3/8/2B1K3 w - - 0 1");
     Position oppositeColorBishops("4k3/8/8/8/4B3/8/8/2B1K3 w - - 0 1");
     if (!sameColorBishops.isInsufficientMaterial() || oppositeColorBishops.isInsufficientMaterial()) {
