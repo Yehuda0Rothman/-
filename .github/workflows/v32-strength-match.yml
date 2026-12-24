@@ -9,6 +9,9 @@ on:
       - ".github/workflows/v32-strength-match.yml"
       - "chess-v32/native-engine/v32_engine.cpp"
       - "chess-v32/native-engine/v32_engine.hpp"
+      - "chess-v32/native-engine/main.cpp"
+      - "chess-v32/native-engine/wasm_api.cpp"
+      - "chess-v32/native-engine/tests/**"
       - "chess-v32/native-engine/tools/run_match.py"
   workflow_dispatch:
 
