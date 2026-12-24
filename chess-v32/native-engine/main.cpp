@@ -15,7 +15,7 @@ using namespace v32;
 int asInt(const std::string& value, int fallback = 0) {
     int parsed = fallback;
     const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
-    return result.ec == std::errc{} ? parsed : fallback;
+    return result.ec == std::errc{} && result.ptr == value.data() + value.size() ? parsed : fallback;
 }
 
 // Reserve a little time for communication and unexpected search overhead.
@@ -26,8 +26,8 @@ int allocateMoveTimeMs(int remainingMs, int incrementMs, int movesToGo) {
     const int usable = std::max(1, remainingMs - reserve);
     const int horizon = std::clamp(movesToGo > 0 ? movesToGo : 30, 1, 100);
     const long long target = usable / horizon + std::max(0, incrementMs) * 3LL / 4;
-    const int cap = std::max(1, usable * 3 / 4);
-    return static_cast<int>(std::clamp(target, 1LL, static_cast<long long>(cap)));
+    const long long cap = std::max(1LL, static_cast<long long>(usable) * 3 / 4);
+    return static_cast<int>(std::clamp(target, 1LL, cap));
 }
 
 void printUciScore(int score) {
