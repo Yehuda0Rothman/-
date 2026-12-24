@@ -70,7 +70,7 @@ jobs:
             --name-a "V32 passed-pawn evaluation (ASan/UBSan)" \
             --engine-b "$GITHUB_WORKSPACE/build-baseline/v32-engine" \
             --name-b "V32 archived baseline" \
-            --opening-limit 12 --movetime-ms 5500 --hash-mb 64 \
+            --opening-limit 12 --movetime-ms 5000 --hash-mb 64 \
             --output-prefix results/v32-passed-pawn-sanitizer
 
       - name: Upload diagnostics
