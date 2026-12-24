@@ -446,8 +446,40 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
 }
 
 Position::Undo Position::makeMove(const Move& move) {
-    Undo undo;
     const int from = move.from, to = move.to;
+    if (from >= 64 || to >= 64 || from == to || board_[from] == 0
+        || codeSide(board_[from]) != side_
+        || (board_[to] && (codeSide(board_[to]) == side_ || codeType(board_[to]) == KING))) {
+        throw std::invalid_argument("makeMove requires a valid pseudo-legal source and destination");
+    }
+
+    const int movingType = codeType(board_[from]);
+    if (move.promotion && (movingType != PAWN || move.promotion < KNIGHT + 1
+        || move.promotion > QUEEN + 1 || rankOf(to) != (side_ == WHITE ? 7 : 0))) {
+        throw std::invalid_argument("invalid pawn promotion move");
+    }
+    if ((move.flags & FLAG_EN_PASSANT)
+        && (movingType != PAWN || epSquare_ != to || board_[to] != 0
+            || to + (side_ == WHITE ? -8 : 8) < 0
+            || to + (side_ == WHITE ? -8 : 8) >= 64
+            || board_[to + (side_ == WHITE ? -8 : 8)] != pieceCode(side_ ^ 1, PAWN)
+            || !(pawnAttacks(from, side_) & bit(to)))) {
+        throw std::invalid_argument("invalid en-passant move");
+    }
+    if (move.flags & FLAG_CASTLE) {
+        const bool kingSide = to > from;
+        const int home = side_ == WHITE ? 4 : 60;
+        const int rookFrom = kingSide ? home + 3 : home - 4;
+        const int rookTo = kingSide ? home + 1 : home - 1;
+        const int right = side_ == WHITE ? (kingSide ? 1 : 2) : (kingSide ? 4 : 8);
+        if (movingType != KING || from != home || to != home + (kingSide ? 2 : -2)
+            || !(castling_ & right) || board_[rookFrom] != pieceCode(side_, ROOK)
+            || board_[rookTo] != 0) {
+            throw std::invalid_argument("invalid castling rook or king state");
+        }
+    }
+
+    Undo undo;
     undo.movedPiece = board_[from];
     undo.oldCastling = castling_;
     undo.oldEpSquare = epSquare_;
