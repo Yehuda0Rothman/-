@@ -1,5 +1,6 @@
 #include "v32_engine.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -147,6 +148,68 @@ int main() {
         return 1;
     }
     std::cout << "PASS threefold repetition in speculative line and history rollback\\n";
+
+    // An uncapturable en-passant target does not distinguish positions for repetition.
+    const char* kingCycle[] = {"e1f1", "e8f8", "f1e1", "f8e8"};
+    Position noEpCapture("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 1");
+    std::vector<HistoryMove> noEpLine;
+    for (const char* uci : kingCycle) {
+        if (!playForHistory(noEpCapture, uci, noEpLine)) {
+            std::cerr << "FAIL uncapturable en-passant repetition setup at " << uci << '\\n';
+            return 1;
+        }
+    }
+    if (noEpCapture.repetitionCount() != 2) {
+        std::cerr << "FAIL uncapturable en-passant square changed repetition identity\\n";
+        return 1;
+    }
+    std::cout << "PASS uncapturable en-passant square ignored for repetition\\n";
+
+    // A genuinely legal en-passant capture changes the set of legal moves and must count.
+    Position legalEpCapture("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+    std::vector<HistoryMove> legalEpLine;
+    for (const char* uci : kingCycle) {
+        if (!playForHistory(legalEpCapture, uci, legalEpLine)) {
+            std::cerr << "FAIL legal en-passant repetition setup at " << uci << '\\n';
+            return 1;
+        }
+    }
+    if (legalEpCapture.repetitionCount() != 1) {
+        std::cerr << "FAIL legal en-passant right was ignored in repetition identity\\n";
+        return 1;
+    }
+    std::cout << "PASS legal en-passant right preserved in repetition identity\\n";
+
+    Position sameColorBishops("4k3/8/8/8/8/4B3/8/2B1K3 w - - 0 1");
+    Position oppositeColorBishops("4k3/8/8/8/4B3/8/8/2B1K3 w - - 0 1");
+    if (!sameColorBishops.isInsufficientMaterial() || oppositeColorBishops.isInsufficientMaterial()) {
+        std::cerr << "FAIL bishop-only insufficient-material square-color test\\n";
+        return 1;
+    }
+    std::cout << "PASS bishop-only material test for same and opposite square colors\\n";
+
+    Position quietPromotion("7k/4P3/8/8/8/8/8/K7 w - - 0 1");
+    const auto tacticalMoves = quietPromotion.pseudoMoves(true);
+    for (std::uint8_t promotion = 2; promotion <= 5; ++promotion) {
+        const bool found = std::any_of(tacticalMoves.begin(), tacticalMoves.end(), [&](const Move& move) {
+            return move.from == 52 && move.to == 60 && move.promotion == promotion;
+        });
+        if (!found) {
+            std::cerr << "FAIL quiet promotion missing from capture-only move list\\n";
+            return 1;
+        }
+    }
+    std::cout << "PASS quiet queen/rook/bishop/knight promotions included in tactical move list\\n";
+
+    Position preserved(start);
+    const std::string originalFen = preserved.fen();
+    const auto originalHash = preserved.hash();
+    std::string fenError;
+    if (preserved.setFen("not a FEN", &fenError) || preserved.fen() != originalFen || preserved.hash() != originalHash) {
+        std::cerr << "FAIL invalid FEN changed the existing position\\n";
+        return 1;
+    }
+    std::cout << "PASS invalid FEN leaves the existing position unchanged\\n";
 
     Position walk(start);
     struct PlayedMove { Move move; Position::Undo undo; };
