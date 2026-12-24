@@ -29,5 +29,19 @@ int main() {
         return 1;
     }
     std::cout << "PASS mate in one: " << move << " score " << mate.score << '\n';
+    // Stopping during a deep search must unwind every speculative move cleanly.
+    Position castleTactics("r3k2r/ppp2ppp/2n1bn2/3pp3/3PP3/2N1BN2/PPP2PPP/R3K2R w KQkq - 0 1");
+    limits.depth = 16;
+    for (const std::uint64_t nodeLimit : {64ULL, 256ULL, 1024ULL, 4096ULL, 16384ULL}) {
+        engine.clearHash();
+        limits.nodeLimit = nodeLimit;
+        const SearchResult interrupted = engine.search(castleTactics, limits);
+        if (!interrupted.hasMove || !castleTactics.isLegalMove(interrupted.bestMove)) {
+            std::cerr << "FAIL interrupted search returned an invalid move at node limit "
+                      << nodeLimit << '\n';
+            return 1;
+        }
+    }
+    std::cout << "PASS interrupted searches unwind correctly\n";
     return 0;
 }
