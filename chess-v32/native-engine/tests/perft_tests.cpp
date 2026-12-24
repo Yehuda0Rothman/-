@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -242,6 +243,21 @@ int main() {
         return 1;
     }
     std::cout << "PASS malformed en-passant FEN and empty moves rejected\n";
+
+    Position missingCastleRook("4k3/8/8/8/8/8/8/4K3 w K - 0 1");
+    const std::string noRookFen = missingCastleRook.fen();
+    const std::uint64_t noRookHash = missingCastleRook.hash();
+    bool invalidCastleRejected = false;
+    try {
+        (void)missingCastleRook.makeMove(Move{4, 6, 0, 4});
+    } catch (const std::invalid_argument&) {
+        invalidCastleRejected = true;
+    }
+    if (!invalidCastleRejected || missingCastleRook.fen() != noRookFen || missingCastleRook.hash() != noRookHash) {
+        std::cerr << "FAIL castling with a missing rook was not rejected before state mutation\n";
+        return 1;
+    }
+    std::cout << "PASS malformed castling rejected before position mutation\n";
 
     Position walk(start);
     struct PlayedMove { Move move; Position::Undo undo; };
