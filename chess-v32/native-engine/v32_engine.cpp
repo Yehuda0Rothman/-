@@ -1037,7 +1037,14 @@ int Engine::quiescence(Position& position, int alpha, int beta, int ply, int qPl
             position.unmakeMove(move, undo);
             continue;
         }
-        const int score = -quiescence(position, -beta, -alpha, ply + 1, qPly + 1);
+        int score;
+        try {
+            score = -quiescence(position, -beta, -alpha, ply + 1, qPly + 1);
+        } catch (...) {
+            // If time or node limits stop a deeper search, restore this move before unwinding.
+            position.unmakeMove(move, undo);
+            throw;
+        }
         position.unmakeMove(move, undo);
         if (score > best) best = score;
         if (score > alpha) alpha = score;
