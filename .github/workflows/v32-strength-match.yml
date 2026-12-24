@@ -63,7 +63,7 @@ jobs:
             --name-a "V32 candidate (no book, no ProbCut)" \
             --engine-b "$GITHUB_WORKSPACE/build-baseline/v32-engine" \
             --name-b "V32 archived baseline" \
-            --opening-limit 12 --movetime-ms 5500 --hash-mb 64 \
+            --opening-limit 12 --movetime-ms 5000 --hash-mb 64 \
             --output-prefix results/v32-candidate-vs-baseline
 
       - name: Upload PGN and CSV results
