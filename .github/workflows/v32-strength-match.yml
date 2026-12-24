@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - bench/v32-engine-strength-lab
+      - experiment/v32-mechanisms-repair
     paths:
       - ".github/workflows/v32-strength-match.yml"
       - "chess-v32/native-engine/v32_engine.cpp"
@@ -23,10 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - name: Check out V32 test branch
+      - name: Check out current V32 test branch
         uses: actions/checkout@v4
-        with:
-          ref: bench/v32-engine-strength-lab
 
       - name: Set up Python
         uses: actions/setup-python@v5
