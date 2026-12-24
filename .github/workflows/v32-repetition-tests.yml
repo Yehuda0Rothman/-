@@ -32,9 +32,12 @@ jobs:
       - name: Verify UCI clock allocation
         run: |
           set -euo pipefail
-          output="$( (printf 'uci\\nisready\\nposition startpos\\ngo wtime 100 btime 100 winc 0 binc 0 movestogo 30\\n'; sleep 1; printf 'quit\\n') | timeout 5s ./build-release/v32-engine )"
-          printf '%s\\n' "$output"
+          output="$( (printf 'uci\nisready\nposition startpos\ngo wtime 100 btime 100 winc 0 binc 0 movestogo 30\n'; sleep 1; printf 'quit\n') | timeout 5s ./build-release/v32-engine )"
+          printf '%s\n' "$output"
           grep -q '^bestmove ' <<< "$output"
+          search_ms="$(grep '^info ' <<< "$output" | sed -E 's/.* time ([0-9]+) .*/\\1/' | tail -n1)"
+          test -n "$search_ms"
+          test "$search_ms" -lt 700
 
       - name: Build and test with address and undefined-behavior sanitizers
         run: |
