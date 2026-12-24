@@ -161,7 +161,7 @@ int promotionType(char c) {
 int parseInt(std::string_view text, int fallback) {
     int value = fallback;
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    return result.ec == std::errc{} ? value : fallback;
+    return result.ec == std::errc{} && result.ptr == text.data() + text.size() ? value : fallback;
 }
 
 bool hasLegalMove(Position& position) {
@@ -295,6 +295,15 @@ bool Position::setFenUnchecked(const std::string& fenText, std::string* error) {
     }
     epSquare_ = ep == "-" ? NO_SQUARE : parseSquare(ep);
     if (ep != "-" && epSquare_ == NO_SQUARE) { if (error) *error = "Invalid en-passant square in FEN"; return false; }
+    if (epSquare_ != NO_SQUARE) {
+        const int expectedRank = side_ == WHITE ? 5 : 2;
+        const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+        if (rankOf(epSquare_) != expectedRank || board_[epSquare_] != 0
+            || board_[capturedSquare] != pieceCode(side_ ^ 1, PAWN)) {
+            if (error) *error = "Inconsistent en-passant field in FEN";
+            return false;
+        }
+    }
     halfmove_ = std::max(0, parseInt(half, 0));
     fullmove_ = std::max(1, parseInt(full, 1));
     if (std::popcount(pieces_[WHITE][KING]) != 1 || std::popcount(pieces_[BLACK][KING]) != 1) {
