@@ -53,5 +53,20 @@ int main() {
         return 1;
     }
     std::cout << "PASS TT distinguishes halfmove clocks and avoids 50-move score leakage\n";
+
+    // ucinewgame must clear all learned move-ordering state, not only the TT.
+    Engine resetEngine(16);
+    Position trainingPosition("7k/6pp/5K1Q/8/8/8/8/8 w - - 0 1");
+    (void)resetEngine.search(trainingPosition, limits);
+    resetEngine.newGame();
+    Position resetStart;
+    const SearchResult afterNewGame = resetEngine.search(resetStart, limits);
+    Engine cleanAfterNewGame(16);
+    const SearchResult cleanStart = cleanAfterNewGame.search(start, limits);
+    if (afterNewGame.score != cleanStart.score || !(afterNewGame.bestMove == cleanStart.bestMove)) {
+        std::cerr << "FAIL newGame left learned search state from the previous game\\n";
+        return 1;
+    }
+    std::cout << "PASS newGame clears hash and all learned search histories\\n";
     return 0;
 }
