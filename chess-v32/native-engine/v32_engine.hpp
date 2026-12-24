@@ -119,6 +119,8 @@ private:
     std::uint8_t nullMoveDepth_ = 0;
 
     void clear();
+    bool setFenUnchecked(const std::string& fen, std::string* error);
+    [[nodiscard]] std::uint64_t repetitionKey() const;
     void addPiece(int square, int pieceCode);
     void removePiece(int square);
     void movePiece(int from, int to);
@@ -131,6 +133,8 @@ public:
     explicit Engine(std::size_t hashMegabytes = 32);
     void setHashSize(std::size_t hashMegabytes);
     void clearHash();
+    // Reset transposition data and learned move-ordering heuristics between games.
+    void newGame();
     void requestStop() { stop_.store(true, std::memory_order_relaxed); }
     void resetStop() { stop_.store(false, std::memory_order_relaxed); }
     [[nodiscard]] SearchResult search(Position position, const SearchLimits& limits);
