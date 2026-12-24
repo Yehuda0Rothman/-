@@ -8,7 +8,9 @@ on:
     paths:
       - "chess-v32/native-engine/v32_engine.cpp"
       - "chess-v32/native-engine/v32_engine.hpp"
-      - "chess-v32/native-engine/tests/perft_tests.cpp"
+      - "chess-v32/native-engine/main.cpp"
+      - "chess-v32/native-engine/wasm_api.cpp"
+      - "chess-v32/native-engine/tests/**"
       - ".github/workflows/v32-repetition-tests.yml"
   workflow_dispatch:
 
