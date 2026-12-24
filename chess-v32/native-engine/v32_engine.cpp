@@ -7,6 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace v32 {
 namespace {
@@ -33,6 +34,8 @@ struct ZobristKeys {
     std::uint64_t side = 0;
     std::uint64_t castle[16]{};
     std::uint64_t epFile[8]{};
+    // The 50-move clock is part of TT identity, capped at the draw threshold.
+    std::uint64_t halfmove[101]{};
     ZobristKeys() {
         std::uint64_t state = 0x9e3779b97f4a7c15ULL;
         auto next = [&state]() {
@@ -47,6 +50,7 @@ struct ZobristKeys {
         side = next();
         for (auto& value : castle) value = next();
         for (auto& value : epFile) value = next();
+        for (auto& value : halfmove) value = next();
     }
 };
 
@@ -219,12 +223,14 @@ void Position::removePiece(int square) {
 
 void Position::movePiece(int from, int to) {
     const int code = board_[from];
+    // Defensive guard: an invalid castle/undo must never turn code 0 into a piece index.
+    if (code == 0) return;
     removePiece(from);
     addPiece(to, code);
 }
 
 void Position::recomputeHash() {
-    hash_ = Z.castle[castling_];
+    hash_ = Z.castle[castling_] ^ Z.halfmove[std::clamp(halfmove_, 0, 100)];
     pawnHash_ = 0;
     if (side_ == BLACK) hash_ ^= Z.side;
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
@@ -237,7 +243,16 @@ void Position::recomputeHash() {
 }
 
 bool Position::setFen(const std::string& fenText, std::string* error) {
-    clear();
+    // Parse into a temporary position so a bad FEN cannot destroy the current game.
+    Position candidate = *this;
+    candidate.clear();
+    if (!candidate.setFenUnchecked(fenText, error)) return false;
+    *this = std::move(candidate);
+    return true;
+}
+
+bool Position::setFenUnchecked(const std::string& fenText, std::string* error) {
+    if (error) error->clear();
     std::istringstream input(fenText);
     std::string placement, active, castling, ep, half, full;
     if (!(input >> placement >> active >> castling >> ep >> half >> full)) {
@@ -287,7 +302,7 @@ bool Position::setFen(const std::string& fenText, std::string* error) {
         return false;
     }
     recomputeHash();
-    history_.push_back(hash_);
+    history_.push_back(repetitionKey());
     return true;
 }
 
@@ -349,10 +364,12 @@ std::vector<Move> Position::pseudoMoves(bool capturesOnly) const {
         const int promotionRank = side_ == WHITE ? 7 : 0;
         const int startRank = side_ == WHITE ? 1 : 6;
         const int to = from + step;
-        if (!capturesOnly && to >= 0 && to < 64 && !(occ & bit(to))) {
+        if (to >= 0 && to < 64 && !(occ & bit(to))) {
+            // Quiet promotions are tactical and must remain visible to quiescence.
             if (rankOf(to) == promotionRank) {
-                for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT}) moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), static_cast<std::uint8_t>(promo + 1), 0});
-            } else {
+                for (int promo : {QUEEN, ROOK, BISHOP, KNIGHT})
+                    moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), static_cast<std::uint8_t>(promo + 1), 0});
+            } else if (!capturesOnly) {
                 moves.push_back({static_cast<std::uint8_t>(from), static_cast<std::uint8_t>(to), 0, 0});
                 const int to2 = from + step * 2;
                 if (rankOf(from) == startRank && !(occ & bit(to2)))
@@ -430,6 +447,8 @@ Position::Undo Position::makeMove(const Move& move) {
     undo.oldKingSquare = kingSquare_[side_];
     undo.oldHash = hash_;
 
+    // Remove the old clock component before changing the halfmove counter.
+    hash_ ^= Z.halfmove[std::clamp(halfmove_, 0, 100)];
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
     hash_ ^= Z.castle[castling_];
     epSquare_ = NO_SQUARE;
@@ -464,7 +483,8 @@ Position::Undo Position::makeMove(const Move& move) {
     hash_ ^= Z.side;
     hash_ ^= Z.castle[castling_];
     if (epSquare_ != NO_SQUARE) hash_ ^= Z.epFile[fileOf(epSquare_)];
-    history_.push_back(hash_);
+    hash_ ^= Z.halfmove[std::clamp(halfmove_, 0, 100)];
+    history_.push_back(repetitionKey());
     return undo;
 }
 
@@ -527,6 +547,9 @@ std::vector<Move> Position::legalMoves() {
 }
 
 bool Position::isLegalMove(const Move& move) {
+    // This public API accepts arbitrary Move values; verify the move is pseudo-legal first.
+    const auto candidates = pseudoMoves(false);
+    if (std::find(candidates.begin(), candidates.end(), move) == candidates.end()) return false;
     const int movingSide = side_;
     const Undo undo = makeMove(move);
     const bool valid = !inCheck(movingSide);
@@ -534,12 +557,38 @@ bool Position::isLegalMove(const Move& move) {
     return valid;
 }
 
+std::uint64_t Position::repetitionKey() const {
+    // Repetition ignores the halfmove clock; TT identity does not.
+    std::uint64_t key = hash_ ^ Z.halfmove[std::clamp(halfmove_, 0, 100)];
+    if (epSquare_ == NO_SQUARE || board_[epSquare_] != 0) return key;
+
+    // FIDE repetition identity includes en-passant rights only when a legal
+    // en-passant capture actually exists (a pinned pawn does not count).
+    Bitboard pawns = pieces_[side_][PAWN];
+    while (pawns) {
+        const int from = popLsb(pawns);
+        if (!(pawnAttacks(from, side_) & bit(epSquare_))) continue;
+        const int capturedSquare = epSquare_ + (side_ == WHITE ? -8 : 8);
+        if (board_[capturedSquare] != pieceCode(side_ ^ 1, PAWN)) continue;
+
+        Position probe = *this;
+        probe.removePiece(from);
+        probe.removePiece(capturedSquare);
+        probe.addPiece(epSquare_, pieceCode(side_, PAWN));
+        if (!probe.inCheck(side_)) return key;
+    }
+    // The raw FEN/TT hash may retain an uncapturable EP square; repetition must not.
+    return key ^ Z.epFile[fileOf(epSquare_)];
+}
+
 int Position::repetitionCount() const {
     // Repetition has no legal meaning inside a branch created by a synthetic null move.
     if (nullMoveDepth_ != 0) return 0;
     int count = 0;
     const int reversible = std::min<int>(halfmove_ + 1, static_cast<int>(history_.size()));
-    for (int i = 1; i <= reversible; ++i) if (history_[history_.size() - i] == hash_) ++count;
+    const std::uint64_t currentKey = repetitionKey();
+    for (int i = 1; i <= reversible; ++i)
+        if (history_[history_.size() - i] == currentKey) ++count;
     return count;
 }
 
@@ -555,7 +604,9 @@ bool Position::isInsufficientMaterial() const {
         Bitboard remaining = bishops;
         while (remaining) {
             const int square = popLsb(remaining);
-            if (((fileOf(square) + rankOf(square)) & 1) != color) return false;
+            const int squareColor = (fileOf(square) + rankOf(square)) & 1;
+            if (color == -1) color = squareColor;
+            else if (squareColor != color) return false;
         }
         return true;
     }
@@ -691,6 +742,24 @@ void Engine::setHashSize(std::size_t hashMegabytes) {
 void Engine::clearHash() {
     std::fill(tt_.begin(), tt_.end(), TTEntry{});
     age_ = 0;
+}
+
+void Engine::newGame() {
+    clearHash();
+    killers_ = {};
+    history_ = {};
+    pieceHistory_ = {};
+    captureHistory_ = {};
+    std::fill(continuationHistory_.begin(), continuationHistory_.end(), 0);
+    std::fill(continuation2History_.begin(), continuation2History_.end(), 0);
+    std::fill(continuation4History_.begin(), continuation4History_.end(), 0);
+    std::fill(pawnHistory_.begin(), pawnHistory_.end(), PawnHistoryBucket{});
+    correctionHistory_ = {};
+    lowPlyHistory_ = {};
+    counterMoves_ = {};
+    nodes_ = 0;
+    nodeLimit_ = 0;
+    stop_.store(false, std::memory_order_relaxed);
 }
 
 void Engine::checkStop() {
@@ -1045,13 +1114,13 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
     // Reverse Futility Pruning: אם ההערכה כבר גבוהה בהרבה מהסף, חיפוש מלא מיותר.
     if (!check && !pvNode && depth <= 5 && beta < MATE_SCORE - MAX_PLY) {
         const int margin = 92 * depth;
-        if (staticEval - margin >= beta) return staticEval - margin;
+        if (staticEval - margin >= beta && hasLegalMove(position)) return staticEval - margin;
     }
 
     // Razoring: בעומק קטן, אם ההערכה רחוקה מתחת ל-alpha, בדיקת שקט קובעת אם אפשר לחתוך.
     if (!check && !pvNode && depth <= 3 && staticEval + 135 * depth <= alpha) {
         const int razorScore = quiescence(position, alpha, beta, ply, 0);
-        if (razorScore <= alpha) return razorScore;
+        if (razorScore <= alpha && hasLegalMove(position)) return razorScore;
     }
 
     // Null-move pruning is disabled in check and in pawn-only / low-material endings.
@@ -1064,7 +1133,7 @@ int Engine::negamax(Position& position, int depth, int alpha, int beta, int ply,
         try { score = -negamax(position, depth - 1 - reduction, -beta, -beta + 1, ply + 1, false, 0, SearchHistoryContext{}); }
         catch (...) { position.unmakeNullMove(undo); throw; }
         position.unmakeNullMove(undo);
-        if (score >= beta) return beta;
+        if (score >= beta && hasLegalMove(position)) return beta;
     }
 
     auto moves = position.pseudoMoves(false);
